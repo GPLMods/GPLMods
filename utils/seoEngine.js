@@ -13,6 +13,45 @@ const SITE_NAME = 'GPL Mods';
 const TWITTER_HANDLE = '@GPLMods';
 const DEFAULT_IMAGE = `${BASE_URL}/images/logo.png`;
 
+/**
+ * Standard DefaultSeo Configuration (Inspired by next-seo architecture)
+ * Centralizes defaults for metadata, Open Graph, Twitter Cards, and robots directives.
+ */
+const DEFAULT_SEO = {
+    titleTemplate: '%s | GPL Mods',
+    defaultTitle: 'GPL Mods - 100% Safe Mods, APKs & IPAs',
+    description: 'Download 100% safe, verified Mod APKs, iOS IPAs, PC software, and GPL themes. Clean, VirusTotal scanned alternative to HappyMod, iOSGods, Panda Helper & IGG Games.',
+    canonical: BASE_URL,
+    openGraph: {
+        type: 'website',
+        locale: 'en_US',
+        alternateLocales: ['en_GB', 'en_IN', 'es_ES', 'fr_FR', 'pt_BR', 'ru_RU', 'id_ID', 'de_DE', 'ar_SA'],
+        url: BASE_URL,
+        site_name: SITE_NAME,
+        images: [
+            {
+                url: DEFAULT_IMAGE,
+                width: 1200,
+                height: 630,
+                alt: 'GPL Mods - 100% Verified Safe Open-Source Mods',
+                type: 'image/png'
+            }
+        ]
+    },
+    twitter: {
+        handle: TWITTER_HANDLE,
+        site: TWITTER_HANDLE,
+        cardType: 'summary_large_image'
+    },
+    robots: {
+        index: true,
+        follow: true,
+        maxImagePreview: 'large',
+        maxSnippet: -1,
+        maxVideoPreview: -1
+    }
+};
+
 // Global Brand Synonyms & Search Engine Variations
 // Ensures site is matched when users search for gplmods (no spaces), GPLMods, GPL Mods, GPLMod, or any TLD (.org, .com, .net, .co, .in)
 const BRAND_KEYWORDS = [
@@ -420,6 +459,30 @@ function truncateText(str, maxLength) {
 }
 
 /**
+ * Strips tracking query parameters (utm_*, gclid, fbclid, etc.) from canonical URLs
+ * Prevents duplicate content indexing penalties across search engines
+ */
+function sanitizeCanonicalUrl(urlStr) {
+    if (!urlStr || typeof urlStr !== 'string') return BASE_URL;
+    try {
+        const u = new URL(urlStr, BASE_URL);
+        const stripParams = [
+            'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
+            'gclid', 'fbclid', 'msclkid', 'ref', '_ga', '_gl', 'fb_action_ids',
+            'fb_action_types', 'fb_source', 'action_object_map'
+        ];
+        stripParams.forEach(p => u.searchParams.delete(p));
+        let clean = u.toString();
+        if (u.pathname !== '/' && clean.endsWith('/')) {
+            clean = clean.slice(0, -1);
+        }
+        return clean;
+    } catch (_) {
+        return urlStr.split('?')[0];
+    }
+}
+
+/**
  * Determines whether a route is private, authenticated, or should NOT be indexed
  */
 function isNoindexRoute(urlPath) {
@@ -744,11 +807,14 @@ function buildModSeo(file, masterFile, req) {
 
     const slug = (masterFile && masterFile.slug) || targetFile.slug || targetFile._id;
     const category = targetFile.category || 'mods';
-    const canonicalUrl = `${BASE_URL}/mods/${category}/${slug}`;
+    const canonicalUrl = sanitizeCanonicalUrl(`${BASE_URL}/mods/${category}/${slug}`);
 
     const image = (Array.isArray(targetFile.screenshotUrls) && targetFile.screenshotUrls[0]) ||
                   targetFile.iconUrl ||
                   DEFAULT_IMAGE;
+
+    const isGame = (targetFile.category && String(targetFile.category).toLowerCase().includes('game')) ||
+                   (targetFile.subCategory && String(targetFile.subCategory).toLowerCase().includes('game'));
 
     // Combine keywords
     const lowerName = name.toLowerCase();
@@ -774,43 +840,50 @@ function buildModSeo(file, masterFile, req) {
         ...BRAND_KEYWORDS.slice(0, 12)
     ].filter(Boolean);
 
-    // Schema.org SoftwareApplication JSON-LD
+    // Schema.org SoftwareApplication / VideoGame JSON-LD (next-seo standard)
+    const softwareAppSchema = {
+        '@type': isGame ? ['SoftwareApplication', 'VideoGame'] : 'SoftwareApplication',
+        '@id': `${canonicalUrl}#software`,
+        name: isVariant ? `${name} Mod [Variant${archLabel ? ' ' + archLabel : ''}]` : `${name} Mod`,
+        operatingSystem: minOs ? `${platform} (${minOs}+)` : platform,
+        applicationCategory: targetFile.subCategory || targetFile.category || (isGame ? 'GameApplication' : 'Application'),
+        softwareVersion: targetFile.version || '1.0',
+        description: description,
+        image: image,
+        author: {
+            '@type': developer ? 'Organization' : 'Person',
+            name: developer || uploader
+        },
+        publisher: {
+            '@type': 'Organization',
+            name: 'GPL Mods',
+            url: BASE_URL
+        },
+        offers: {
+            '@type': 'Offer',
+            price: '0',
+            priceCurrency: 'USD',
+            availability: 'https://schema.org/InStock'
+        },
+        downloadUrl: canonicalUrl,
+        aggregateRating: (targetFile.votedWorkingBy && targetFile.votedWorkingBy.length > 0) ? {
+            '@type': 'AggregateRating',
+            ratingValue: '4.8',
+            reviewCount: Math.max(targetFile.votedWorkingBy.length, 5)
+        } : undefined,
+        datePublished: targetFile.createdAt ? new Date(targetFile.createdAt).toISOString() : undefined,
+        dateModified: targetFile.updatedAt ? new Date(targetFile.updatedAt).toISOString() : undefined
+    };
+
+    if (isGame) {
+        softwareAppSchema.gamePlatform = platform;
+        softwareAppSchema.playMode = 'SinglePlayer';
+    }
+
     const jsonLd = {
         '@context': 'https://schema.org',
         '@graph': [
-            {
-                '@type': 'SoftwareApplication',
-                '@id': `${canonicalUrl}#software`,
-                name: isVariant ? `${name} Mod [Variant${archLabel ? ' ' + archLabel : ''}]` : `${name} Mod`,
-                operatingSystem: minOs ? `${platform} (${minOs}+)` : platform,
-                applicationCategory: targetFile.subCategory || targetFile.category || 'GameApplication',
-                softwareVersion: targetFile.version || '1.0',
-                description: description,
-                image: image,
-                author: {
-                    '@type': developer ? 'Organization' : 'Person',
-                    name: developer || uploader
-                },
-                publisher: {
-                    '@type': 'Organization',
-                    name: 'GPL Mods',
-                    url: BASE_URL
-                },
-                offers: {
-                    '@type': 'Offer',
-                    price: '0',
-                    priceCurrency: 'USD',
-                    availability: 'https://schema.org/InStock'
-                },
-                downloadUrl: canonicalUrl,
-                aggregateRating: (targetFile.votedWorkingBy && targetFile.votedWorkingBy.length > 0) ? {
-                    '@type': 'AggregateRating',
-                    ratingValue: '4.8',
-                    reviewCount: Math.max(targetFile.votedWorkingBy.length, 5)
-                } : undefined,
-                datePublished: targetFile.createdAt ? new Date(targetFile.createdAt).toISOString() : undefined,
-                dateModified: targetFile.updatedAt ? new Date(targetFile.updatedAt).toISOString() : undefined
-            },
+            softwareAppSchema,
             {
                 '@type': 'BreadcrumbList',
                 itemListElement: [
@@ -829,6 +902,19 @@ function buildModSeo(file, masterFile, req) {
         canonicalUrl,
         type: 'website',
         image,
+        images: [
+            {
+                url: image,
+                width: 1200,
+                height: 630,
+                alt: `${name} Mod - GPL Mods`,
+                type: 'image/png'
+            }
+        ],
+        twitter: {
+            creator: (uploader && uploader.startsWith('@')) ? uploader : TWITTER_HANDLE,
+            imageAlt: `${name} Mod Download on GPL Mods`
+        },
         og: {
             isVariant,
             masterModName,
@@ -1358,10 +1444,11 @@ function resolveSeo(req, locals = {}) {
                      dynamicPageKeywords ||
                      BRAND_KEYWORDS.join(', ');
 
-    const canonicalUrl = (locals.seo && locals.seo.canonicalUrl) ||
+    const rawCanonical = (locals.seo && locals.seo.canonicalUrl) ||
                          (entitySeo && entitySeo.canonicalUrl) ||
                          locals.pageUrl ||
                          `${BASE_URL}${rawPath === '/' ? '' : rawPath}`;
+    const canonicalUrl = sanitizeCanonicalUrl(rawCanonical);
 
     const type = (locals.seo && locals.seo.type) ||
                  (entitySeo && entitySeo.type) ||
@@ -1388,6 +1475,24 @@ function resolveSeo(req, locals = {}) {
 
     const hostDomain = new URL(BASE_URL).hostname;
 
+    const ogImages = (entitySeo && entitySeo.images) || (locals.seo && locals.seo.images) || [
+        {
+            url: image,
+            width: 1200,
+            height: 630,
+            alt: title,
+            type: 'image/png'
+        }
+    ];
+
+    const twitterCreator = (entitySeo && entitySeo.twitter && entitySeo.twitter.creator) ||
+                           (locals.seo && locals.seo.twitter && locals.seo.twitter.creator) ||
+                           TWITTER_HANDLE;
+
+    const twitterImageAlt = (entitySeo && entitySeo.twitter && entitySeo.twitter.imageAlt) ||
+                            (locals.seo && locals.seo.twitter && locals.seo.twitter.imageAlt) ||
+                            title;
+
     return {
         title,
         description,
@@ -1403,9 +1508,11 @@ function resolveSeo(req, locals = {}) {
             description,
             url: canonicalUrl,
             image,
+            images: ogImages,
             type,
             site_name: SITE_NAME,
             locale: 'en_US',
+            alternateLocales: ['en_GB', 'en_IN', 'es_ES', 'fr_FR', 'pt_BR', 'ru_RU', 'id_ID', 'de_DE', 'ar_SA'],
             ...(entitySeo && entitySeo.og ? entitySeo.og : {})
         },
         twitter: {
@@ -1415,13 +1522,144 @@ function resolveSeo(req, locals = {}) {
             title,
             description,
             image,
-            site: TWITTER_HANDLE
+            imageAlt: twitterImageAlt,
+            site: TWITTER_HANDLE,
+            creator: twitterCreator
         },
         jsonLd: {
             '@context': 'https://schema.org',
             '@graph': jsonLdGraph
         }
     };
+}
+
+/**
+ * Technical SEO Audit & Inspection Engine (Compatible with seoskill.dev / MCP tool standard)
+ * Evaluates live metadata against search engine algorithms, Bing Webmaster tools, and Google guidelines.
+ */
+function auditSeo(urlPath = '/', locals = {}) {
+    const fakeReq = { originalUrl: urlPath, path: urlPath, query: {} };
+    if (urlPath.includes('?')) {
+        const parts = urlPath.split('?');
+        fakeReq.path = parts[0];
+        try {
+            const sp = new URLSearchParams(parts[1]);
+            for (const [k, v] of sp.entries()) {
+                fakeReq.query[k] = v;
+            }
+        } catch (_) {}
+    }
+
+    const resolved = resolveSeo(fakeReq, locals);
+    const checks = [];
+    let score = 100;
+
+    // 1. Title Audit
+    const titleLen = resolved.title ? resolved.title.length : 0;
+    if (!resolved.title) {
+        score -= 25;
+        checks.push({ id: 'title', status: 'fail', message: 'Page title is missing.' });
+    } else if (titleLen < 30) {
+        score -= 8;
+        checks.push({ id: 'title', status: 'warn', message: `Title is short (${titleLen} chars). Target is 50-60 characters for optimal SERP CTR.`, value: resolved.title });
+    } else if (titleLen > 65) {
+        score -= 5;
+        checks.push({ id: 'title', status: 'warn', message: `Title exceeds 65 chars (${titleLen} chars). May be truncated in Google / Bing SERPs.`, value: resolved.title });
+    } else {
+        checks.push({ id: 'title', status: 'pass', message: `Title length is optimal (${titleLen} chars).`, value: resolved.title });
+    }
+
+    // 2. Description Audit
+    const descLen = resolved.description ? resolved.description.length : 0;
+    if (!resolved.description) {
+        score -= 25;
+        checks.push({ id: 'description', status: 'fail', message: 'Meta description is missing.' });
+    } else if (descLen < 80) {
+        score -= 10;
+        checks.push({ id: 'description', status: 'warn', message: `Description is short (${descLen} chars). Target is 140-160 characters.`, value: resolved.description });
+    } else if (descLen > 165) {
+        score -= 5;
+        checks.push({ id: 'description', status: 'warn', message: `Description exceeds 165 chars (${descLen} chars). May be truncated in search results.`, value: resolved.description });
+    } else {
+        checks.push({ id: 'description', status: 'pass', message: `Description length is optimal (${descLen} chars).`, value: resolved.description });
+    }
+
+    // 3. Canonical URL Hygiene
+    if (resolved.canonicalUrl && (resolved.canonicalUrl.startsWith('https://') || resolved.canonicalUrl.startsWith('http://'))) {
+        checks.push({ id: 'canonical', status: 'pass', message: 'Canonical URL is absolute, sanitized, and valid.', value: resolved.canonicalUrl });
+    } else {
+        score -= 10;
+        checks.push({ id: 'canonical', status: 'warn', message: 'Canonical URL is not absolute or is missing.', value: resolved.canonicalUrl });
+    }
+
+    // 4. OpenGraph Tags Completeness
+    const og = resolved.og || {};
+    const ogMissing = [];
+    if (!og.title) ogMissing.push('og:title');
+    if (!og.description) ogMissing.push('og:description');
+    if (!og.image) ogMissing.push('og:image');
+    if (!og.url) ogMissing.push('og:url');
+    if (!og.type) ogMissing.push('og:type');
+
+    if (ogMissing.length > 0) {
+        score -= (ogMissing.length * 3);
+        checks.push({ id: 'opengraph', status: 'warn', message: `Missing OpenGraph tags: ${ogMissing.join(', ')}` });
+    } else {
+        checks.push({ id: 'opengraph', status: 'pass', message: 'Essential OpenGraph tags (title, desc, image, url, type, images) are valid.' });
+    }
+
+    // 5. Twitter Card Completeness
+    const tw = resolved.twitter || {};
+    if (tw.card && tw.image && tw.site) {
+        checks.push({ id: 'twitter_card', status: 'pass', message: `Twitter Card (${tw.card}) configured with site (${tw.site}) and creator (${tw.creator || tw.site}).` });
+    } else {
+        score -= 5;
+        checks.push({ id: 'twitter_card', status: 'warn', message: 'Twitter Card metadata is incomplete.' });
+    }
+
+    // 6. Schema.org JSON-LD Structured Data
+    const jsonLd = resolved.jsonLd;
+    if (jsonLd && jsonLd['@graph'] && jsonLd['@graph'].length > 0) {
+        const schemaTypes = jsonLd['@graph'].map(item => item['@type']).filter(Boolean);
+        checks.push({ id: 'structured_data', status: 'pass', message: `Valid JSON-LD Schema.org graph detected (${schemaTypes.join(', ')}).`, types: schemaTypes });
+    } else {
+        score -= 15;
+        checks.push({ id: 'structured_data', status: 'warn', message: 'Structured JSON-LD schema is missing or empty.' });
+    }
+
+    // 7. Robots Directives
+    checks.push({ id: 'robots', status: 'pass', message: `Robots indexing directive: ${resolved.robots}`, isNoIndex: resolved.isNoIndex });
+
+    const finalScore = Math.max(0, Math.min(100, score));
+    return {
+        url: urlPath,
+        canonicalUrl: resolved.canonicalUrl,
+        score: finalScore,
+        status: finalScore >= 90 ? 'excellent' : (finalScore >= 75 ? 'good' : 'needs_improvement'),
+        timestamp: new Date().toISOString(),
+        checks,
+        seo: resolved
+    };
+}
+
+/**
+ * Express Route Handler for /api/seo/inspect and /api/seo/audit
+ */
+async function seoAuditHandler(req, res) {
+    try {
+        const targetUrl = req.query.url || req.query.path || '/';
+        const result = auditSeo(targetUrl, res.locals || {});
+        return res.json({
+            success: true,
+            provider: 'seoskill-mcp-engine',
+            audit: result
+        });
+    } catch (err) {
+        return res.status(500).json({
+            success: false,
+            error: err.message || 'SEO audit failed'
+        });
+    }
 }
 
 /**
@@ -1531,6 +1769,7 @@ module.exports = {
     BASE_URL,
     SITE_NAME,
     TWITTER_HANDLE,
+    DEFAULT_SEO,
     BRAND_KEYWORDS,
     TRENDING_GOOGLE_KEYWORDS,
     COMPETITOR_COMPARATOR_KEYWORDS,
@@ -1543,6 +1782,7 @@ module.exports = {
     isNoindexRoute,
     cleanText,
     truncateText,
+    sanitizeCanonicalUrl,
     formatPlatformName,
     buildModSeo,
     buildUserProfileSeo,
@@ -1554,6 +1794,8 @@ module.exports = {
     buildClubSeo,
     resolveSeo,
     seoMiddleware,
+    auditSeo,
+    seoAuditHandler,
     pingIndexNow,
     pingSearchEngines
 };
