@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "seoskill": {
+      "type": "http",
+      "url": "https://seoskill.dev/mcp",
+      "headers": {},
+      "env": {}
+    }
+  }
+}
+

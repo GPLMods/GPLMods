@@ -458,6 +458,7 @@ async function initializeSearchBar() {
     }
 
     searchInput.addEventListener('focus', () => {
+        if (window.GPLHeaderCoordinator) window.GPLHeaderCoordinator.closeAll('search');
         if(searchBar) searchBar.classList.add('active');
         updateClearBtnVisibility();
         // Only show history if the input is empty
@@ -927,6 +928,131 @@ async function fetchAndDisplaySuggestions(query) {
 
 /**
  * ==================================================================================
+ * 5b. GLOBAL HEADER COORDINATOR & MUTUAL EXCLUSION MANAGER
+ * Automatically closes any open dropdown/menu when another header icon is clicked.
+ * Handles language menu, notifications popup, mobile navigation drawer, and search.
+ * ==================================================================================
+ */
+window.GPLHeaderCoordinator = {
+    closeAll(except) {
+        // 1. Language Menu
+        const langMenu = document.getElementById('lang-menu');
+        const langBtn = document.getElementById('lang-btn');
+        if (langMenu && except !== 'lang') {
+            langMenu.classList.remove('show');
+            if (langBtn) langBtn.setAttribute('aria-expanded', 'false');
+        }
+
+        // 2. Notification Dropdown
+        const notifDrop = document.getElementById('headerNotifDropdown');
+        const bellLink = document.getElementById('nav-bell-link');
+        if (notifDrop && except !== 'notif') {
+            notifDrop.style.display = 'none';
+            notifDrop.classList.remove('show');
+            if (bellLink) bellLink.setAttribute('aria-expanded', 'false');
+        }
+
+        // 3. Mobile Navigation Drawer
+        const mobileNav = document.getElementById('mobileNav');
+        const hamburger = document.getElementById('hamburger');
+        if (mobileNav && except !== 'mobileNav') {
+            mobileNav.style.display = 'none';
+            mobileNav.classList.remove('open');
+            if (hamburger) {
+                hamburger.classList.remove('open');
+                hamburger.innerHTML = '<i class="fas fa-bars"></i>';
+                hamburger.setAttribute('aria-expanded', 'false');
+            }
+        }
+
+        // 4. Search Suggestions & History
+        if (except !== 'search') {
+            const suggestions = document.getElementById('searchSuggestions');
+            const history = document.getElementById('searchHistory');
+            if (suggestions) suggestions.style.display = 'none';
+            if (history) history.style.display = 'none';
+        }
+
+        // 5. Profile Dropdown
+        if (except !== 'profile') {
+            document.querySelectorAll('.profile-dropdown.active, #profileDropdown.active').forEach(p => p.classList.remove('active'));
+        }
+    },
+
+    toggleLanguage(e) {
+        if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        const langMenu = document.getElementById('lang-menu');
+        const langBtn = document.getElementById('lang-btn');
+        if (!langMenu) return;
+        const willOpen = !langMenu.classList.contains('show');
+        this.closeAll(willOpen ? 'lang' : null);
+        if (willOpen) {
+            langMenu.classList.add('show');
+            if (langBtn) langBtn.setAttribute('aria-expanded', 'true');
+        } else {
+            langMenu.classList.remove('show');
+            if (langBtn) langBtn.setAttribute('aria-expanded', 'false');
+        }
+    },
+
+    toggleNotifications(e) {
+        if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        const drop = document.getElementById('headerNotifDropdown');
+        const bell = document.getElementById('nav-bell-link');
+        if (!drop) return;
+        const willOpen = (drop.style.display !== 'block' && !drop.classList.contains('show'));
+        this.closeAll(willOpen ? 'notif' : null);
+        if (willOpen) {
+            drop.style.display = 'block';
+            drop.classList.add('show');
+            if (bell) bell.setAttribute('aria-expanded', 'true');
+        } else {
+            drop.style.display = 'none';
+            drop.classList.remove('show');
+            if (bell) bell.setAttribute('aria-expanded', 'false');
+        }
+    },
+
+    toggleMobileNav(e) {
+        if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        const mobileNav = document.getElementById('mobileNav');
+        const hamburger = document.getElementById('hamburger');
+        if (!mobileNav || !hamburger) return;
+        const willOpen = (mobileNav.style.display !== 'block' && !mobileNav.classList.contains('open'));
+        this.closeAll(willOpen ? 'mobileNav' : null);
+        if (willOpen) {
+            mobileNav.style.display = 'block';
+            mobileNav.classList.add('open');
+            hamburger.classList.add('open');
+            hamburger.innerHTML = '<i class="fas fa-times"></i>';
+            hamburger.setAttribute('aria-expanded', 'true');
+        } else {
+            mobileNav.style.display = 'none';
+            mobileNav.classList.remove('open');
+            hamburger.classList.remove('open');
+            hamburger.innerHTML = '<i class="fas fa-bars"></i>';
+            hamburger.setAttribute('aria-expanded', 'false');
+        }
+    }
+};
+
+window.toggleHeaderNotifDropdown = function(e) {
+    if (window.GPLHeaderCoordinator) {
+        window.GPLHeaderCoordinator.toggleNotifications(e);
+    }
+};
+
+/**
+ * ==================================================================================
  * 6. ROBUST MOBILE NAVIGATION
  * ==================================================================================
  */
@@ -940,24 +1066,33 @@ function initializeMobileMenu() {
     }
 
     const openNav = () => {
+        if (window.GPLHeaderCoordinator) window.GPLHeaderCoordinator.closeAll('mobileNav');
         mobileNav.style.display = 'block';
+        mobileNav.classList.add('open');
         hamburger.classList.add('open');
         hamburger.innerHTML = '<i class="fas fa-times"></i>'; // Show an 'X' icon
+        hamburger.setAttribute('aria-expanded', 'true');
     };
 
     const closeNav = () => {
         mobileNav.style.display = 'none';
+        mobileNav.classList.remove('open');
         hamburger.classList.remove('open');
         hamburger.innerHTML = '<i class="fas fa-bars"></i>'; // Show the hamburger icon
+        hamburger.setAttribute('aria-expanded', 'false');
     };
 
-    // Toggle on hamburger click
+    // Toggle on hamburger click with mutual exclusion
     hamburger.addEventListener('click', (e) => {
-        e.stopPropagation(); // Stop the click from bubbling up to the document listener
-        if (mobileNav.style.display === 'block') {
-            closeNav();
+        if (window.GPLHeaderCoordinator) {
+            window.GPLHeaderCoordinator.toggleMobileNav(e);
         } else {
-            openNav();
+            e.stopPropagation();
+            if (mobileNav.style.display === 'block') {
+                closeNav();
+            } else {
+                openNav();
+            }
         }
     });
 
@@ -983,19 +1118,29 @@ function initializeMobileMenu() {
         });
     });
 
-    // Close when clicking outside the nav or hamburger
+    // Close when clicking outside any header element
     document.addEventListener('click', (event) => {
-        if (mobileNav.style.display === 'block' &&
-            !mobileNav.contains(event.target) &&
-            !hamburger.contains(event.target)) {
-            closeNav();
+        if (!event.target.closest('#mobileNav') &&
+            !event.target.closest('#hamburger') &&
+            !event.target.closest('.lang-dropdown-wrapper') &&
+            !event.target.closest('.header-notif-wrapper') &&
+            !event.target.closest('.search-bar')) {
+            if (window.GPLHeaderCoordinator) {
+                window.GPLHeaderCoordinator.closeAll();
+            } else {
+                closeNav();
+            }
         }
     });
     
     // Close safely on Escape key
     document.addEventListener('keydown', (ev) => {
-        if (ev.key === 'Escape' && mobileNav.style.display === 'block') {
-            closeNav();
+        if (ev.key === 'Escape') {
+            if (window.GPLHeaderCoordinator) {
+                window.GPLHeaderCoordinator.closeAll();
+            } else if (mobileNav.style.display === 'block') {
+                closeNav();
+            }
         }
     });
 }
@@ -2152,15 +2297,20 @@ function initializeLanguageSystem() {
     
     if (!langBtn || !langMenu) return;
 
-    // --- 1. Custom UI Logic ---
+    // --- 1. Custom UI Logic with Header Coordinator Mutual Exclusion ---
     langBtn.addEventListener('click', (e) => {
-        e.preventDefault();
-        langMenu.classList.toggle('show');
+        if (window.GPLHeaderCoordinator) {
+            window.GPLHeaderCoordinator.toggleLanguage(e);
+        } else {
+            e.preventDefault();
+            langMenu.classList.toggle('show');
+        }
     });
 
     document.addEventListener('click', (e) => {
         if (!langBtn.contains(e.target) && !langMenu.contains(e.target)) {
             langMenu.classList.remove('show');
+            langBtn.setAttribute('aria-expanded', 'false');
         }
     });
 

@@ -22,3 +22,5 @@ Bugs/
 trends/
 pocketclassics-pocketclassics/
 uploads/
+.mcp.json
+scoskill-mcp-config.json

@@ -22484,6 +22484,12 @@ const startServer = async () => {
         app.use('/api/notifications', notificationsRoutes);
 
         // ===================================
+        // TECHNICAL SEO & AUDIT ROUTES (seoskill.dev & next-seo)
+        // ===================================
+        const seoRoutes = require('./routes/seoRoutes');
+        app.use('/api/seo', seoRoutes);
+
+        // ===================================
         // OWNER ROUTES (INFRASTRUCTURE DASHBOARD)
         // ===================================
         const ownerRoutes = require('./routes/owner');
