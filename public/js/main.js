@@ -143,7 +143,7 @@ console.log("GPL Mods main.js is loading...");
         return modal;
     }
 
-    window.showDynamicAlert = function(type, title, message, errorData = {}) {
+    window.showDynamicAlert = function (type, title, message, errorData = {}) {
         const log = stringifyLog({
             Type: type || 'Error',
             ...errorData,
@@ -166,7 +166,7 @@ console.log("GPL Mods main.js is loading...");
         activeAlert = true;
     };
 
-    window.onerror = function(message, source, lineno, colno, error) {
+    window.onerror = function (message, source, lineno, colno, error) {
         if (shouldIgnore(message)) return false;
         setTimeout(() => window.showDynamicAlert(
             'Runtime Error',
@@ -195,20 +195,20 @@ console.log("GPL Mods main.js is loading...");
 // ==================================================================================
 document.addEventListener('DOMContentLoaded', () => {
     console.log("DOM loaded. Running initializers...");
-    
-    const runInitializers = async () => {        
-try { initializeMobileMenu(); } catch (e) { console.error("Mobile Menu Error:", e); }
-try { initializeStarRatings(); } catch (e) { console.error("Star Ratings Error:", e); }
-try { initializeHomepageTabs(); } catch (e) { console.error("Homepage Tabs Error:", e); }
-try { initializeSmartAudioHandler(); } catch (e) { console.error("Smart Audio Error:", e); }
-try { initializePolicyBanner(); } catch (e) { console.error("Policy Banner Error:", e); }
-try { initializeMusicPlayer(); } catch (e) { console.error("Music Player Error:", e); }
-try { initializeNewsletter(); } catch (e) { console.error("Newsletter Error:", e); }
-try { initializeNotificationsAndPWA(); } catch (e) { console.error("PWA/Notif Error:", e); }
-try { window.GplVpnCheckPromise = initializeVpnDetector(); } catch (e) { console.error("VPN Detector Error:", e); }
-try { await initializeSearchBar(); } catch (e) { console.error("Search Bar Error:", e); }
-try { initializeLanguageSystem(); } catch (e) { console.error("Language System Error:", e); }
-try { initializeSocialCarousels(); } catch (e) { console.error("Carousel Error:", e); }
+
+    const runInitializers = async () => {
+        try { initializeMobileMenu(); } catch (e) { console.error("Mobile Menu Error:", e); }
+        try { initializeStarRatings(); } catch (e) { console.error("Star Ratings Error:", e); }
+        try { initializeHomepageTabs(); } catch (e) { console.error("Homepage Tabs Error:", e); }
+        try { initializeSmartAudioHandler(); } catch (e) { console.error("Smart Audio Error:", e); }
+        try { initializePolicyBanner(); } catch (e) { console.error("Policy Banner Error:", e); }
+        try { initializeMusicPlayer(); } catch (e) { console.error("Music Player Error:", e); }
+        try { initializeNewsletter(); } catch (e) { console.error("Newsletter Error:", e); }
+        try { initializeNotificationsAndPWA(); } catch (e) { console.error("PWA/Notif Error:", e); }
+        try { window.GplVpnCheckPromise = initializeVpnDetector(); } catch (e) { console.error("VPN Detector Error:", e); }
+        try { await initializeSearchBar(); } catch (e) { console.error("Search Bar Error:", e); }
+        try { initializeLanguageSystem(); } catch (e) { console.error("Language System Error:", e); }
+        try { initializeSocialCarousels(); } catch (e) { console.error("Carousel Error:", e); }
         console.log("All initializers finished.");
     };
 
@@ -269,7 +269,7 @@ function initializeHomepageTabs() {
                         iosTabNav.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
                         defaultSubTab.classList.add('active');
                         moveHighlight(defaultSubTab, iosTabHighlight);
-                        
+
                         allTabContents.forEach(content => content.classList.remove('active'));
                         document.getElementById('ios-jailed-mods').classList.add('active');
                     } else {
@@ -299,7 +299,7 @@ function initializeHomepageTabs() {
     window.addEventListener('resize', () => {
         const activeMain = mainTabNav.querySelector('.tab-button.active');
         if (activeMain) moveHighlight(activeMain, mainTabHighlight);
-        
+
         if (iosTabNav && iosSubTabsContainer.style.display === 'block') {
             const activeIos = iosTabNav.querySelector('.tab-button.active');
             if (activeIos) moveHighlight(activeIos, iosTabHighlight);
@@ -346,7 +346,7 @@ async function initializeVpnDetector() {
 
     // 1. Check if they already dismissed it
     if (!vpnModal || !understoodBtn || exemptPaths.includes(window.location.pathname) || localStorage.getItem('gplmods_vpn_dismissed') === 'true') {
-        return; 
+        return;
     }
 
     try {
@@ -355,7 +355,7 @@ async function initializeVpnDetector() {
 
         if (isVpnDetected) {
             console.log("VPN/Proxy/Datacenter IP Detected.");
-            
+
             // Show the modal
             const showVpnModal = () => {
                 vpnModal.style.display = 'flex';
@@ -378,13 +378,13 @@ async function initializeVpnDetector() {
     // 3. Handle the "Understood!" Button Click and Confetti
     understoodBtn.addEventListener('click', () => {
         localStorage.setItem('gplmods_vpn_dismissed', 'true');
-        
+
         const contentBox = vpnModal.querySelector('.policy-modal-content');
         if (contentBox) contentBox.classList.remove('active');
-        
+
         setTimeout(() => {
             vpnModal.classList.remove('show');
-            vpnModal.style.display = 'none'; 
+            vpnModal.style.display = 'none';
             if (window.GplModalCoordinator) window.GplModalCoordinator.complete('vpn');
         }, 300);
 
@@ -398,7 +398,7 @@ async function initializeVpnDetector() {
                 angle: 60,
                 spread: 55,
                 origin: { x: 0 },
-                colors: ['#FFD700', '#c0c0c0', '#2196F3', '#e53935', '#43a047'] 
+                colors: ['#FFD700', '#c0c0c0', '#2196F3', '#e53935', '#43a047']
             });
             confetti({
                 particleCount: 5,
@@ -459,7 +459,7 @@ async function initializeSearchBar() {
 
     searchInput.addEventListener('focus', () => {
         if (window.GPLHeaderCoordinator) window.GPLHeaderCoordinator.closeAll('search');
-        if(searchBar) searchBar.classList.add('active');
+        if (searchBar) searchBar.classList.add('active');
         updateClearBtnVisibility();
         // Only show history if the input is empty
         if (searchInput.value.trim() === '') {
@@ -473,7 +473,7 @@ async function initializeSearchBar() {
             if (searchBar) searchBar.classList.remove('active');
             if (suggestionsBox) suggestionsBox.style.display = 'none';
             if (searchHistoryBox) searchHistoryBox.style.display = 'none';
-        }, 200); 
+        }, 200);
     });
 
     if (searchClearBtn) {
@@ -493,10 +493,10 @@ async function initializeSearchBar() {
         const query = searchInput.value.trim();
         if (query.length > 1) {
             fetchAndDisplaySuggestions(query);
-            if(searchHistoryBox) searchHistoryBox.style.display = 'none';
+            if (searchHistoryBox) searchHistoryBox.style.display = 'none';
         } else {
-            if(suggestionsBox) suggestionsBox.style.display = 'none';
-            if(query.length === 0) displaySearchHistory(); // Show history again if cleared
+            if (suggestionsBox) suggestionsBox.style.display = 'none';
+            if (query.length === 0) displaySearchHistory(); // Show history again if cleared
         }
     });
 
@@ -557,7 +557,7 @@ async function initializeSearchBar() {
         if (link) {
             // Cancel the blur timeout so the box doesn't disappear
             clearTimeout(blurTimeout);
-            
+
             try {
                 const url = new URL(link.href);
                 const queryParam = url.searchParams.get('q');
@@ -565,7 +565,7 @@ async function initializeSearchBar() {
                     saveSearchTerm(queryParam);
                 }
             } catch (err) {
-                 saveSearchTerm(link.textContent);
+                saveSearchTerm(link.textContent);
             }
         }
     };
@@ -579,7 +579,7 @@ async function initializeSearchBar() {
 
 
     // --- 6. Dynamic Typing Animation ---
-    let searchTerms = ["Search for mods..."]; 
+    let searchTerms = ["Search for mods..."];
     try {
         const response = await fetch('/api/trending-searches');
         if (response.ok) {
@@ -601,7 +601,7 @@ async function initializeSearchBar() {
 
     const themeColors = ["var(--gold)", "var(--silver)"];
     let termIndex = 0, letterIndex = 0, currentTerm = '', isDeleting = false, typingTimeout;
-    let colorIndex = 0; 
+    let colorIndex = 0;
 
     function typeAnimation() {
         if (document.activeElement === searchInput) return;
@@ -661,7 +661,7 @@ var MAX_HISTORY_ITEMS = window.MAX_HISTORY_ITEMS || 5;
 
 function getSearchHistory() {
     const historyJSON = localStorage.getItem(SEARCH_HISTORY_KEY);
-    return historyJSON ? JSON.parse(historyJSON) :[];
+    return historyJSON ? JSON.parse(historyJSON) : [];
 }
 
 function normalizeSearchTerm(term) {
@@ -710,7 +710,7 @@ function displaySearchHistory() {
         });
         historyBox.appendChild(list);
         historyBox.style.display = 'block';
-        if(suggestionsBox) suggestionsBox.style.display = 'none';
+        if (suggestionsBox) suggestionsBox.style.display = 'none';
     } else {
         historyBox.style.display = 'none';
     }
@@ -1045,7 +1045,7 @@ window.GPLHeaderCoordinator = {
     }
 };
 
-window.toggleHeaderNotifDropdown = function(e) {
+window.toggleHeaderNotifDropdown = function (e) {
     if (window.GPLHeaderCoordinator) {
         window.GPLHeaderCoordinator.toggleNotifications(e);
     }
@@ -1059,7 +1059,7 @@ window.toggleHeaderNotifDropdown = function(e) {
 function initializeMobileMenu() {
     const hamburger = document.getElementById('hamburger');
     const mobileNav = document.getElementById('mobileNav');
-    
+
     if (!hamburger || !mobileNav) {
         console.warn("Mobile menu elements not found.");
         return;
@@ -1112,7 +1112,7 @@ function initializeMobileMenu() {
     // Handle collapsible sub-menus
     const collapsibleTriggers = mobileNav.querySelectorAll('.collapsible-trigger');
     collapsibleTriggers.forEach(trigger => {
-        trigger.addEventListener('click', function(e) {
+        trigger.addEventListener('click', function (e) {
             e.preventDefault();
             this.parentElement.classList.toggle('open');
         });
@@ -1132,7 +1132,7 @@ function initializeMobileMenu() {
             }
         }
     });
-    
+
     // Close safely on Escape key
     document.addEventListener('keydown', (ev) => {
         if (ev.key === 'Escape') {
@@ -1210,7 +1210,7 @@ function initializePolicyBanner() {
         return;
     }
 
-    window.acceptGplPolicy = function() {
+    window.acceptGplPolicy = function () {
         localStorage.setItem('gplmods_policy_accepted', 'true');
         localStorage.setItem('gplmods_policy_accepted_at', Date.now().toString());
         if (window.GPLPopupCoordinator) {
@@ -1229,7 +1229,7 @@ function initializePolicyBanner() {
         }
     };
 
-    window.declineGplPolicy = function() {
+    window.declineGplPolicy = function () {
         if (policyModal) {
             const contentBox = policyModal.querySelector('.policy-modal-content');
             if (contentBox) {
@@ -1312,9 +1312,9 @@ function initializePolicyBanner() {
  * ORCHESTRATOR: Handles the timing of PWA and Newsletter banners
  */
 function startEngagementSequence() {
-    const pwaDelay = 3 * 60 * 1000; 
-    const newsletterFallbackDelay = 5 * 60 * 1000; 
-    const newsletterAfterPwaDelay = 2 * 60 * 1000; 
+    const pwaDelay = 3 * 60 * 1000;
+    const newsletterFallbackDelay = 5 * 60 * 1000;
+    const newsletterAfterPwaDelay = 2 * 60 * 1000;
 
     // --- PWA LOGIC ---
     let deferredPrompt;
@@ -1322,9 +1322,9 @@ function startEngagementSequence() {
     const pwaBanner = document.getElementById('pwa-install-banner');
     const installBtn = document.getElementById('pwa-install');
     const dismissBtn = document.getElementById('pwa-dismiss');
-    
+
     // Globally accessible PWA installed detector
-    window.isGplPwaInstalled = function() {
+    window.isGplPwaInstalled = function () {
         try {
             const urlParams = new URLSearchParams(window.location.search);
             return Boolean(
@@ -1337,7 +1337,7 @@ function startEngagementSequence() {
                 urlParams.get('source') === 'pwa' ||
                 urlParams.get('mode') === 'pwa'
             );
-        } catch(e) {
+        } catch (e) {
             return false;
         }
     };
@@ -1397,7 +1397,7 @@ function startEngagementSequence() {
         pwaAppOrigin.textContent = window.location.host || 'gplmods.com';
     }
 
-    window.openGplPwaModal = function() {
+    window.openGplPwaModal = function () {
         if (!pwaModal) return;
         pwaModal.style.display = 'flex';
         requestAnimationFrame(() => {
@@ -1406,7 +1406,7 @@ function startEngagementSequence() {
         document.body.style.overflow = 'hidden';
     };
 
-    window.closeGplPwaModal = function() {
+    window.closeGplPwaModal = function () {
         if (!pwaModal) return;
         pwaModal.classList.remove('show');
         document.body.style.overflow = '';
@@ -1476,7 +1476,7 @@ function startEngagementSequence() {
         }
     });
 
-    window.triggerPwaInstallPrompt = async function(instructionsId) {
+    window.triggerPwaInstallPrompt = async function (instructionsId) {
         const promptToUse = window.gplDeferredPrompt || deferredPrompt;
         if (promptToUse) {
             window.openGplPwaModal();
@@ -1545,7 +1545,7 @@ function startEngagementSequence() {
 
         const dismissedTime = localStorage.getItem('gplmods_newsletter_dismissed');
         const now = new Date().getTime();
-        
+
         let shouldShow = true;
         if (dismissedTime && (now - parseInt(dismissedTime)) < (3 * 24 * 60 * 60 * 1000)) {
             shouldShow = false;
@@ -1650,7 +1650,7 @@ function initializeMusicPlayer() {
     const firstScriptTag = document.getElementsByTagName('script')[0];
     firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
 
-    window.onYouTubeIframeAPIReady = function() {
+    window.onYouTubeIframeAPIReady = function () {
         ytPlayer = new YT.Player('yt-player-container', {
             height: '0', width: '0',
             videoId: ytVideoId || '',
@@ -1786,7 +1786,7 @@ function initializeMusicPlayer() {
 
     playPauseBtn.addEventListener('click', () => {
         const isPlaying = (currentSource === 'local' && !audioPlayer.paused) ||
-                          (currentSource === 'youtube' && isYtReady && ytPlayer && typeof ytPlayer.getPlayerState === 'function' && ytPlayer.getPlayerState() === 1);
+            (currentSource === 'youtube' && isYtReady && ytPlayer && typeof ytPlayer.getPlayerState === 'function' && ytPlayer.getPlayerState() === 1);
         if (isPlaying) pauseMusic();
         else playMusic();
     });
@@ -1843,7 +1843,7 @@ function initializeMusicPlayer() {
     audioPlayer.addEventListener('ended', () => {
         if (isSingleTrackLoop) {
             audioPlayer.currentTime = 0;
-            audioPlayer.play().catch(() => {});
+            audioPlayer.play().catch(() => { });
         } else if (nextBtn) {
             nextBtn.click();
         }
@@ -1863,7 +1863,7 @@ function initializeMusicPlayer() {
                 localStorage.setItem('customYtId', ytVideoId);
                 audioPlayer.pause();
                 if (isYtReady) {
-                    ytPlayer.loadVideoById({videoId: ytVideoId});
+                    ytPlayer.loadVideoById({ videoId: ytVideoId });
                     playMusic();
                 }
                 customYtInput.value = '';
@@ -1891,7 +1891,7 @@ function initializeMusicPlayer() {
                     localStorage.setItem('customYtId', ytVideoId);
                     audioPlayer.pause();
                     if (isYtReady) {
-                        ytPlayer.loadVideoById({videoId: ytVideoId});
+                        ytPlayer.loadVideoById({ videoId: ytVideoId });
                         playMusic();
                     }
                     trackNameDisplay.textContent = track.title || "YouTube Track";
@@ -1980,19 +1980,19 @@ function initializeSmartAudioHandler() {
     if (!backgroundAudio) return;
     const mediaPlayers = document.querySelectorAll('iframe[src*="youtube.com"], iframe[src*="vimeo.com"], video');
     mediaPlayers.forEach(player => {
-        player.addEventListener('mouseenter', () => { 
-            if (!backgroundAudio.paused) { 
-                backgroundAudio.dataset.wasPlaying = 'true'; 
-                backgroundAudio.pause(); 
+        player.addEventListener('mouseenter', () => {
+            if (!backgroundAudio.paused) {
+                backgroundAudio.dataset.wasPlaying = 'true';
+                backgroundAudio.pause();
             }
         });
-        player.addEventListener('mouseleave', () => { 
-            if (backgroundAudio.dataset.wasPlaying === 'true') { 
+        player.addEventListener('mouseleave', () => {
+            if (backgroundAudio.dataset.wasPlaying === 'true') {
                 const playPromise = backgroundAudio.play();
                 if (playPromise !== undefined) {
-                    playPromise.catch(() => {});
+                    playPromise.catch(() => { });
                 }
-                backgroundAudio.dataset.wasPlaying = 'false'; 
+                backgroundAudio.dataset.wasPlaying = 'false';
             }
         });
     });
@@ -2045,7 +2045,7 @@ function initializeNotificationsAndPWA() {
     }
 
     // Expose global refresh function to be called from any page or action
-    window.refreshNotificationBadge = async function(updatedCounts) {
+    window.refreshNotificationBadge = async function (updatedCounts) {
         if (!bellLink) return;
         if (updatedCounts) {
             if (typeof updatedCounts.unreadPersonal !== 'undefined') {
@@ -2143,8 +2143,8 @@ function initializeNewsletter() {
                     msgDiv.textContent = data.message;
                     msgDiv.classList.add('success');
                     localStorage.setItem('gplmods_subscribed', 'true');
-                    setTimeout(() => { 
-                        popup.classList.remove('show'); 
+                    setTimeout(() => {
+                        popup.classList.remove('show');
                         if (window.GPLPopupCoordinator) window.GPLPopupCoordinator.unregister('newsletter');
                     }, 3000);
                 } else {
@@ -2159,7 +2159,7 @@ function initializeNewsletter() {
                 submitBtn.disabled = false;
                 submitBtn.textContent = 'Subscribe Now';
             }
-       });
+        });
     }
 }
 
@@ -2178,12 +2178,12 @@ function initializeSocialCarousels() {
         const prevBtn = container.querySelector('.social-nav-btn[title="Previous"]');
         const nextBtn = container.querySelector('.social-nav-btn[title="Next"]');
         const windowEl = container.querySelector('.social-icons-window');
-        
+
         if (!track || !prevBtn || !nextBtn) return;
 
         const icons = track.querySelectorAll('a');
         const totalIcons = icons.length;
-        
+
         const visibleIconsCount = 4;
         const iconPitch = 48; // 32px icon + 16px gap
 
@@ -2191,7 +2191,7 @@ function initializeSocialCarousels() {
         if (totalIcons <= visibleIconsCount) {
             prevBtn.style.display = 'none';
             nextBtn.style.display = 'none';
-            return; 
+            return;
         }
 
         let currentIndex = 0;
@@ -2239,7 +2239,7 @@ function setupCustomSelect(wrapperId, nativeSelectId) {
     const wrapper = document.getElementById(wrapperId);
     const nativeSelect = document.getElementById(nativeSelectId);
     if (!wrapper || !nativeSelect) return;
-    
+
     const customSelect = wrapper.querySelector('.custom-select');
     const selectedText = wrapper.querySelector('.selected-text');
     const optionsContainer = wrapper.querySelector('.custom-options');
@@ -2256,27 +2256,27 @@ function setupCustomSelect(wrapperId, nativeSelectId) {
     // Toggle dropdown
     customSelect.addEventListener('click', (e) => {
         // Close others
-        document.querySelectorAll('.custom-select-wrapper.open').forEach(w => { 
-            if (w !== wrapper) w.classList.remove('open'); 
+        document.querySelectorAll('.custom-select-wrapper.open').forEach(w => {
+            if (w !== wrapper) w.classList.remove('open');
         });
         wrapper.classList.toggle('open');
-        e.stopPropagation(); 
+        e.stopPropagation();
     });
 
     // Handle selection
     optionsContainer.addEventListener('click', (e) => {
         const optionEl = e.target.closest('.custom-option');
         if (!optionEl) return;
-        
+
         // Update UI
         selectedText.textContent = optionEl.textContent;
         wrapper.querySelectorAll('.custom-option').forEach(opt => opt.classList.remove('selected'));
         optionEl.classList.add('selected');
         wrapper.classList.remove('open');
-        
+
         // Update the hidden native select value!
         nativeSelect.value = optionEl.getAttribute('data-value');
-        
+
         // Disptach a 'change' event on the native select in case other scripts are listening to it!
         nativeSelect.dispatchEvent(new Event('change', { bubbles: true }));
     });
@@ -2294,7 +2294,7 @@ document.addEventListener('click', () => {
 function initializeLanguageSystem() {
     const langBtn = document.getElementById('lang-btn');
     const langMenu = document.getElementById('lang-menu');
-    
+
     if (!langBtn || !langMenu) return;
 
     // --- 1. Custom UI Logic with Header Coordinator Mutual Exclusion ---
@@ -2337,7 +2337,7 @@ function initializeLanguageSystem() {
             // Translate on next tick
             setTimeout(() => executeTranslation(userLangCode), 100);
         }
-    } 
+    }
     // Translate if language is set and is not English
     else if (currentLang !== 'en') {
         executeTranslation(currentLang);
@@ -2346,18 +2346,18 @@ function initializeLanguageSystem() {
 
 async function executeTranslation(targetLang, rootElement = document.body) {
     console.log(`[DeepL] Translating to ${targetLang}...`);
-    
+
     const CACHE_KEY = `gpl_lang_dict_${targetLang}`;
     let localDict = {};
-    try { localDict = JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch(e) {}
+    try { localDict = JSON.parse(localStorage.getItem(CACHE_KEY)) || {}; } catch (e) { }
 
     const walker = document.createTreeWalker(rootElement, NodeFilter.SHOW_TEXT, null, false);
     let node;
     const ignoreTags = ['SCRIPT', 'STYLE', 'NOSCRIPT', 'CODE', 'PRE'];
-    
+
     const nodesToFetch = [];
     const textsToFetch = [];
-    
+
     let cacheUpdated = false;
 
     while (node = walker.nextNode()) {
@@ -2367,7 +2367,7 @@ async function executeTranslation(targetLang, rootElement = document.body) {
         const parentTag = parentElement.tagName;
         const text = node.nodeValue.trim();
         const isNotranslate = parentElement.closest('.notranslate') !== null;
-        
+
         if (text && !ignoreTags.includes(parentTag) && !isNotranslate) {
             // Apply instantly if in cache
             if (localDict[text]) {
@@ -2382,7 +2382,7 @@ async function executeTranslation(targetLang, rootElement = document.body) {
     if (textsToFetch.length === 0) return; // Everything was cached!
 
     // Send missing strings to API in chunks
-    const CHUNK_SIZE = 100; 
+    const CHUNK_SIZE = 100;
     for (let i = 0; i < textsToFetch.length; i += CHUNK_SIZE) {
         const chunk = textsToFetch.slice(i, i + CHUNK_SIZE);
         const nodeChunk = nodesToFetch.slice(i, i + CHUNK_SIZE);
@@ -2407,8 +2407,8 @@ async function executeTranslation(targetLang, rootElement = document.body) {
             console.error('Translation chunk failed:', err);
         }
     }
-    
+
     if (cacheUpdated) {
-        try { localStorage.setItem(CACHE_KEY, JSON.stringify(localDict)); } catch(e) { console.error('Cache full', e); }
+        try { localStorage.setItem(CACHE_KEY, JSON.stringify(localDict)); } catch (e) { console.error('Cache full', e); }
     }
 }
