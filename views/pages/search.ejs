@@ -37,7 +37,7 @@
             <!-- ============================================== -->
             <!-- TAB 1: MODS & PLATFORM                         -->
             <!-- ============================================== -->
-            <form action="/search" method="GET" class="filter-section" id="searchFilterForm" style="display: grid; grid-template-columns: 2fr 1fr 1fr 1fr auto; gap: 20px; align-items: center; background-color: var(--dark-gray); padding: 25px; border-radius: 15px; margin-bottom: 40px;">
+            <form action="/search" method="GET" class="filter-section search-filter-section" id="searchFilterForm">
                 <input type="hidden" name="q" value="<%= query %>">
                 <input type="hidden" name="tab" value="mods">
 
@@ -315,7 +315,7 @@
                 </h2>
 
                 <% if (typeof clubResults !== 'undefined' && clubResults.length > 0) { %>
-                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px;">
+                    <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 20px;">
                         <% clubResults.forEach(club => { %>
                             <div style="background: var(--dark-gray); border: 1px solid #333; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column;">
                                 <div <%- `style="height: 90px; background-size: cover; background-position: center; background-image: url('${club.bannerUrl || '/images/default-banner.jpg'}'); position: relative;"` %>>
@@ -517,20 +517,6 @@
                 }
             });
         }
-
-        // Make it responsive for mobile (Matches the category page media queries)
-        const style = document.createElement('style');
-        style.textContent = `
-            @media (max-width: 992px) {
-                #searchFilterForm { grid-template-columns: 1fr 1fr !important; }
-                .results-count { grid-column: 1 / -1; }
-            }
-            @media (max-width: 768px) {
-                #searchFilterForm { grid-template-columns: 1fr !important; }
-                .filter-button { width: 100%; margin-top: 10px; }
-            }
-        `;
-        document.head.appendChild(style);
     });
     function shareClub(clubId, clubName, clubUrl) {
         const fullShareUrl = window.location.origin + clubUrl;

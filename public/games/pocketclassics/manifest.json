@@ -23,5 +23,21 @@
       "purpose": "any maskable"
     }
   ],
+  "screenshots": [
+    {
+      "src": "/games/pocketclassics/assets/screen-hub.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Pocket Classics Arcade Hub"
+    },
+    {
+      "src": "/games/pocketclassics/games/chess/ss2.png",
+      "sizes": "1280x720",
+      "type": "image/png",
+      "form_factor": "wide",
+      "label": "Chess Live Gameplay"
+    }
+  ],
   "categories": ["games", "entertainment"]
 }

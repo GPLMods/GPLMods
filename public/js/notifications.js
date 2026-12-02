@@ -3,6 +3,18 @@
  * GPL MODS DYNAMIC NOTIFICATION & PWA PUSH CLIENT
  * Manages Web Push subscription, audio alerts (/sfx/notification.mp3),
  * 7-day prompt cooldown, and real-time in-app toast alerts.
+ *
+ * Table of Contents:
+ * 1.  Audio Manager (/sfx/notification.mp3)
+ * 2.  Base64 URL to Uint8Array for VAPID Key
+ * 3.  Prompt Visibility Logic (7-Day Cooldown)
+ * 4.  Render Prompt UI & Confirmation Modal
+ * 5.  Web Push Subscription & Unsubscription
+ * 6.  In-App Floating Toast Notifications
+ * 7.  Service Worker & Socket.IO Push Listeners
+ * 8.  Test Push Function (Settings)
+ * 9.  Initialization on Page Load
+ * 10. PWA Notification Settings Deep-Link Helper
  * ============================================================================
  */
 

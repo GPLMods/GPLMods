@@ -1,8 +1,14 @@
 /* ==========================================================================
    GPL MODS DYNAMIC NOTIFICATIONS & PWA PUSH STYLES
+   ==========================================================================
+   Table of Contents:
+   1. Floating In-App Toast Container & Variants
+   2. Custom Permission Prompt Card (7-day Dismiss Cooldown)
+   3. Responsive Toast & Header Notification Dropdown Rules
    ========================================================================== */
 
-/* 1. Floating In-App Toast Container */
+/* 1. Floating In-App Toast Container & Variants
+-------------------------------------------------------------------------- */
 .gpl-toast-container {
     position: fixed;
     top: 80px;
@@ -174,7 +180,8 @@
     transition: width 0.1s linear;
 }
 
-/* 2. Custom Permission Prompt Card (7-day dismiss cooldown) */
+/* 2. Custom Permission Prompt Card (7-day Dismiss Cooldown)
+-------------------------------------------------------------------------- */
 .gpl-notif-prompt-card {
     position: fixed;
     bottom: 24px;
@@ -332,10 +339,11 @@
     box-shadow: 0 6px 20px rgba(255, 215, 0, 0.5);
 }
 
-/* Mobile Responsive */
+/* 3. Responsive Toast & Header Notification Dropdown Rules
+-------------------------------------------------------------------------- */
 @media (max-width: 600px) {
     .gpl-toast-container {
-        top: 60px;
+        top: 112px;
         right: 12px;
         left: 12px;
         max-width: none;

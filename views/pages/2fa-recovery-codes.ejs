@@ -1,7 +1,7 @@
 <%-include('../partials/header') %>
 <main class="container" style="min-height: 70vh; padding: 40px 0;">
     <%- include('../partials/go-back-button', { fallback: '/settings' }) %>
-    <div style="background: var(--dark-gray); padding: 40px; border-radius: 15px; border: 1px solid var(--gold); max-width: 500px; width: 100%; margin: 0 auto; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5);">
+    <div style="background: var(--dark-gray); padding: clamp(20px, 5vw, 40px); border-radius: 15px; border: 1px solid var(--gold); max-width: 500px; width: 100%; margin: 0 auto; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); box-sizing: border-box;">
         
         <i class="fas fa-exclamation-triangle" style="font-size: 3em; color: var(--gold); margin-bottom: 20px;"></i>
         <h2 style="color: var(--white); margin-bottom: 15px;">Save Your Backup Codes</h2>
@@ -11,7 +11,7 @@
         </p>
 
         <!-- The Codes Grid -->
-        <div style="background: var(--black); padding: 20px; border-radius: 10px; border: 1px solid #333; margin-bottom: 30px; display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+        <div style="background: var(--black); padding: 16px; border-radius: 10px; border: 1px solid #333; margin-bottom: 30px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr)); gap: 12px;">
             <% codes.forEach(code => { %>
                 <span class="recovery-code-item" style="font-family: monospace; color: var(--gold); font-size: 1.2em; letter-spacing: 2px;"><%= code %></span>
             <% }) %>

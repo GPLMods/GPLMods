@@ -1,8 +1,16 @@
 /**
- * GPL Mods - Global Dynamic Currency Exchange Engine
+ * ============================================================================
+ * GPL MODS - GLOBAL DYNAMIC CURRENCY EXCHANGE ENGINE
  * Supports INR (Base), USD, EUR, GBP, AED, CAD, AUD, JPY
  * Persists selection via localStorage ('gpl_currency')
  * Automatically converts all elements with [data-inr-price] or [data-base-inr]
+ *
+ * Table of Contents:
+ * 1. Exchange Rates, Symbols & Formatters
+ * 2. LocalStorage Persistence & Event Dispatch
+ * 3. Price Conversion & DOM Updating
+ * 4. Event Binding, Public API (window.GPLCurrency) & Auto-Init
+ * ============================================================================
  */
 (function() {
     const RATES = {

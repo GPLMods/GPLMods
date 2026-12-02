@@ -2,7 +2,20 @@
    GPL Mods AdminJS Custom Stylesheet
    - Typography: Poppins Font across all AdminJS interfaces
    - Dynamic Colorful Badges & Tags for Ranks, Platforms, Memberships & Statuses
-   - Mobile UI & Touch Optimizations
+   - Mobile UI, Tooltips & Brand Logo Glow Optimizations
+
+   Table of Contents:
+   1.  Global Typography (Poppins) & Crisp White Readability
+   2.  Base Badges & Tags Machine Texture Styling
+   3.  Roles & Ranks
+   4.  Membership Tiers
+   5.  Platforms & Categories
+   6.  Status Badges & Extended Tags
+   7.  AdminJS Mobile & Touch Optimizations
+   8.  Extended Machine-Textured Statuses, Booleans & Ratings
+   9.  AdminJS Logout Confirmation Popup
+   10. AdminJS Tooltip, Popover & Help Text Contrast Readability Fix
+   11. AdminJS Logo & Branding Glow
    ========================================================================== */
 
 @import url('https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap');
@@ -617,9 +630,7 @@ span[class*="Badge"]:is([title*="variant" i]):not([title*="master" i]) {
     transform: scale(1) !important;
 }
 
-/* ==========================================================================
-   AdminJS Tooltip, Popover & Help Text Contrast Readability Fix
-   ========================================================================== */
+/* --- 10. ADMINJS TOOLTIP, POPOVER & HELP TEXT CONTRAST READABILITY FIX --- */
 div[id^="TOOLTIP"],
 div[id^="TOOLTIP"] > *,
 div[id*="TOOLTIP"],
@@ -706,9 +717,7 @@ div[data-radix-popper-content-wrapper] > * {
     color: #ffffff !important;
 }
 
-/* ==========================================================================
-   AdminJS Logo & Branding Glow (Matches GPLMods Original Theme)
-   ========================================================================== */
+/* --- 11. ADMINJS LOGO & BRANDING GLOW (Matches Canonical GPL Mods Theme) --- */
 a[href*="/admin"] img,
 [data-testid="sidebar-branding"] img,
 .adminjs_Sidebar img,
@@ -729,7 +738,7 @@ a[href*="/admin"]:hover img,
 .adminjs_Sidebar h1,
 .adminjs_Sidebar span {
     color: #FFD700 !important;
-    text-shadow: 0 0 10px rgba(255, 215, 0, 0.5) !important;
+    text-shadow: 0 0 10px rgba(255, 215, 0, 0.5), 0 0 20px rgba(255, 215, 0, 0.5) !important;
 }
 
 
