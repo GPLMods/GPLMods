@@ -1,8 +1,16 @@
 /**
- * GPL Mods AdminJS Badges, Textures, Avatar & Action Interceptor
- * - Machine-textured badges for roles, memberships, statuses, age ratings, booleans, and variants
+ * ============================================================================
+ * GPL MODS ADMINJS BADGES, TEXTURES, AVATAR & ACTION INTERCEPTOR
+ * - Machine-textured badges for roles, memberships, statuses, age ratings & booleans
  * - Admin top-bar avatar loader
  * - Admin logout confirmation popup
+ *
+ * Table of Contents:
+ * 1. Cookie Helper & Badge Classification Maps
+ * 2. Badge & Table Cell Styling Mutators
+ * 3. Admin Top-Bar Avatar Enhancer
+ * 4. AdminJS Logout Confirmation Modal & MutationObserver
+ * ============================================================================
  */
 (function() {
     // Helper to read cookies

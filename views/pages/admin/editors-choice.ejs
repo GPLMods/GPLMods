@@ -88,7 +88,7 @@
     .search-result-item:hover { background: #222; }
 
     /* App Cards Grid & Mod Card Styling */
-    .council-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 20px; }
+    .council-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 20px; }
     .council-card {
         background: linear-gradient(145deg, #18191f 0%, #121317 100%);
         border: 1px solid #2d313a;
@@ -188,8 +188,8 @@
         color: var(--silver);
     }
 
-        .logo-gold-glow { color: var(--gold); text-shadow: 0 0 10px rgba(255, 215, 0, 0.5); }
-        .logo-silver-glow { color: var(--silver); text-shadow: 0 0 10px rgba(192, 192, 192, 0.55); }
+        .logo-gold-glow { color: var(--gold, #FFD700) !important; text-shadow: 0 0 10px var(--glow-gold, rgba(255, 215, 0, 0.5)), 0 0 20px var(--glow-gold, rgba(255, 215, 0, 0.5)) !important; }
+        .logo-silver-glow { color: #f0f4f8 !important; text-shadow: 0 0 10px var(--glow-silver, rgba(192, 192, 192, 0.55)), 0 0 20px rgba(255, 255, 255, 0.3) !important; }
         </style>
 
 <div class="council-header">

@@ -82,12 +82,12 @@
         gap: 4px;
     }
     .card-logo .logo-gold-glow {
-        color: var(--gold);
-        text-shadow: 0 0 10px rgba(255, 215, 0, 0.5);
+        color: var(--gold, #FFD700) !important;
+        text-shadow: 0 0 10px var(--glow-gold, rgba(255, 215, 0, 0.5)), 0 0 20px var(--glow-gold, rgba(255, 215, 0, 0.5)) !important;
     }
     .card-logo .logo-silver-glow {
-        color: var(--silver, #c0c0c0);
-        text-shadow: 0 0 10px rgba(192, 192, 192, 0.55);
+        color: #f0f4f8 !important;
+        text-shadow: 0 0 10px var(--glow-silver, rgba(192, 192, 192, 0.55)), 0 0 20px rgba(255, 255, 255, 0.3) !important;
     }
     .card-role-badge { 
         padding: 4px 12px; 

@@ -22,7 +22,7 @@
     .status-count-badge { font-size: 0.8em; padding: 2px 7px; border-radius: 10px; background: rgba(0,0,0,0.3); font-weight: 700; }
     .status-filter-btn.active .status-count-badge { background: rgba(0,0,0,0.25); color: var(--black); }
 
-    .uploads-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 25px; }
+    .uploads-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 25px; }
     .upload-item { background-color: var(--dark-gray); border-radius: 15px; overflow: hidden; display: flex; flex-direction: column; border: 1px solid #333; transition: transform 0.3s ease, box-shadow 0.3s ease; }
     .upload-item:hover { transform: translateY(-5px); border-color: var(--gold); box-shadow: 0 10px 25px rgba(255, 215, 0, 0.15); }
 

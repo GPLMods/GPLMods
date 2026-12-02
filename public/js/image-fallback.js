@@ -1,8 +1,14 @@
 /**
  * ============================================================================
- * GPL MODS — B2 CLOUD IMAGE FALLBACK & FAILOVER SYSTEM
+ * GPL MODS - B2 CLOUD IMAGE FALLBACK & FAILOVER SYSTEM
  * Automatically routes broken B2/S3 cloud images to backup InfinityFree mirror.
  * Connects directly to Failback.js/index.html for live diagnostics and telemetry.
+ *
+ * Table of Contents:
+ * 1. Mirror Configuration & Monitored Cloud Folders
+ * 2. Failover Telemetry & Circuit Breaker Cookies
+ * 3. URL Rewriting & Automatic Element Swap
+ * 4. Diagnostics API (window.GPLFailbackSystem) & Event Listeners
  * ============================================================================
  */
 

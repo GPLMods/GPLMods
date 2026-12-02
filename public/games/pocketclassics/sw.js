@@ -1,5 +1,5 @@
 // Pocket Classics Dedicated Service Worker (Standalone Scope /games/)
-const CACHE_NAME = 'pocket-classics-v1';
+const CACHE_NAME = 'pocket-classics-v2';
 const PRECACHE_URLS = [
     '/games/hub',
     '/games/pocketclassics/css/arcade.css',
@@ -7,6 +7,7 @@ const PRECACHE_URLS = [
     '/games/pocketclassics/assets/logo-192.png',
     '/games/pocketclassics/assets/logo-512.png',
     '/games/pocketclassics/assets/logo.png',
+    '/games/pocketclassics/assets/screen-hub.png',
     '/games/pocketclassics/js/arcade-helper.js',
     '/games/pocketclassics/js/audio-manager.js',
     '/games/pocketclassics/js/theme-manager.js'

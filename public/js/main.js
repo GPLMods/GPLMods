@@ -3,21 +3,23 @@
  * GPL MODS GLOBAL JAVASCRIPT
  * ==================================================================================
  * Table of Contents:
- * 0. Document Ready Initializer (with Try/Catch Safety)
- * 1. Homepage Tab Navigation
- * 2. Star Rating System
- * 3. VPN DETECTION SYSTEM (Timezone Mismatch Method)
- * 4. Search Bar Handler (Dynamic Animation)
- * 5. Search History & Suggestions
- * 6. Mobile Navigation Handler
- * 7. Policy Acceptance Banner and PWA  and Newsletter Sequence
- * 8. Robust Footer Music Player
- * 9. Smart Audio Handler (YouTube/Vimeo pauses BG music)
- * 10. Notifications Logic
- * 11. Newsletter Logic
- * 12. REUSABLE SOCIAL CAROUSEL LOGIC
- * 13. GLOBAL CUSTOM SELECT DROPDOWNS
- * 14. CUSTOM MULTI-LANGUAGE ENGINE (VIA MICROSOFT AZURE API)
+ * 0.  Global Error Interceptor
+ * 1.  Document Ready Initializer (with Try/Catch Safety)
+ * 2.  Homepage 2-Tier Tab Navigation
+ * 3.  Star Rating System
+ * 4.  VPN Detection System (Multi-API)
+ * 5.  Search Bar Handler (Dynamic Animation & Suggestions)
+ * 6.  Search History & Suggestions
+ * 7.  Global Header Coordinator & Mutual Exclusion Manager
+ * 8.  Mobile Navigation Handler
+ * 9.  Global Popup Coordinator, Policy Banner & PWA Sequence
+ * 10. Floating Dual-Source Music Player with Timeline
+ * 11. Smart Audio Handler
+ * 12. Notifications & PWA Service Worker Bridge
+ * 13. Newsletter Form Handler
+ * 14. Reusable Social Carousel Logic
+ * 15. Global Custom Select Dropdowns
+ * 16. Custom Multi-Language Engine (via DeepL API)
  * ==================================================================================
  */
 
@@ -217,7 +219,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
 /**
  * ==================================================================================
- * 1. HOMEPAGE 2-TIER TAB NAVIGATION
+ * 2. HOMEPAGE 2-TIER TAB NAVIGATION
  * Handles main tabs and iOS sub-tabs
  * ==================================================================================
  */
@@ -309,7 +311,7 @@ function initializeHomepageTabs() {
 
 /**
  * ==================================================================================
- * 2. STAR RATING SYSTEM
+ * 3. STAR RATING SYSTEM
  * ==================================================================================
  */
 function initializeStarRatings() {
@@ -336,7 +338,7 @@ function initializeStarRatings() {
 
 /**
  * ==================================================================================
- * 3. VPN DETECTION SYSTEM (Multi-API Reliable Detection Method)
+ * 4. VPN DETECTION SYSTEM (Multi-API Reliable Detection Method)
  * ==================================================================================
  */
 async function initializeVpnDetector() {
@@ -437,7 +439,7 @@ async function checkVpnStatus() {
 }
 /**
  * ==================================================================================
- * 4. SEARCH BAR HANDLER (DYNAMIC ANIMATION & SUGGESTIONS)
+ * 5. SEARCH BAR HANDLER (DYNAMIC ANIMATION & SUGGESTIONS)
  * ==================================================================================
  */
 async function initializeSearchBar() {
@@ -653,7 +655,7 @@ async function initializeSearchBar() {
 
 /**
  * ==================================================================================
- * 5. SEARCH HISTORY & SUGGESTIONS
+ * 6. SEARCH HISTORY & SUGGESTIONS
  * ==================================================================================
  */
 var SEARCH_HISTORY_KEY = window.SEARCH_HISTORY_KEY || 'gplmods_search_history';
@@ -928,7 +930,7 @@ async function fetchAndDisplaySuggestions(query) {
 
 /**
  * ==================================================================================
- * 5b. GLOBAL HEADER COORDINATOR & MUTUAL EXCLUSION MANAGER
+ * 7. GLOBAL HEADER COORDINATOR & MUTUAL EXCLUSION MANAGER
  * Automatically closes any open dropdown/menu when another header icon is clicked.
  * Handles language menu, notifications popup, mobile navigation drawer, and search.
  * ==================================================================================
@@ -954,13 +956,15 @@ window.GPLHeaderCoordinator = {
 
         // 3. Mobile Navigation Drawer
         const mobileNav = document.getElementById('mobileNav');
+        const mobileNavBackdrop = document.getElementById('mobileNavBackdrop');
         const hamburger = document.getElementById('hamburger');
         if (mobileNav && except !== 'mobileNav') {
             mobileNav.style.display = 'none';
             mobileNav.classList.remove('open');
+            mobileNav.setAttribute('aria-hidden', 'true');
+            if (mobileNavBackdrop) mobileNavBackdrop.classList.remove('show');
             if (hamburger) {
                 hamburger.classList.remove('open');
-                hamburger.innerHTML = '<i class="fas fa-bars"></i>';
                 hamburger.setAttribute('aria-expanded', 'false');
             }
         }
@@ -1025,6 +1029,7 @@ window.GPLHeaderCoordinator = {
             e.stopPropagation();
         }
         const mobileNav = document.getElementById('mobileNav');
+        const mobileNavBackdrop = document.getElementById('mobileNavBackdrop');
         const hamburger = document.getElementById('hamburger');
         if (!mobileNav || !hamburger) return;
         const willOpen = (mobileNav.style.display !== 'block' && !mobileNav.classList.contains('open'));
@@ -1032,14 +1037,16 @@ window.GPLHeaderCoordinator = {
         if (willOpen) {
             mobileNav.style.display = 'block';
             mobileNav.classList.add('open');
+            mobileNav.setAttribute('aria-hidden', 'false');
+            if (mobileNavBackdrop) mobileNavBackdrop.classList.add('show');
             hamburger.classList.add('open');
-            hamburger.innerHTML = '<i class="fas fa-times"></i>';
             hamburger.setAttribute('aria-expanded', 'true');
         } else {
             mobileNav.style.display = 'none';
             mobileNav.classList.remove('open');
+            mobileNav.setAttribute('aria-hidden', 'true');
+            if (mobileNavBackdrop) mobileNavBackdrop.classList.remove('show');
             hamburger.classList.remove('open');
-            hamburger.innerHTML = '<i class="fas fa-bars"></i>';
             hamburger.setAttribute('aria-expanded', 'false');
         }
     }
@@ -1053,12 +1060,13 @@ window.toggleHeaderNotifDropdown = function (e) {
 
 /**
  * ==================================================================================
- * 6. ROBUST MOBILE NAVIGATION
+ * 8. MOBILE NAVIGATION HANDLER
  * ==================================================================================
  */
 function initializeMobileMenu() {
     const hamburger = document.getElementById('hamburger');
     const mobileNav = document.getElementById('mobileNav');
+    const mobileNavBackdrop = document.getElementById('mobileNavBackdrop');
 
     if (!hamburger || !mobileNav) {
         console.warn("Mobile menu elements not found.");
@@ -1069,16 +1077,18 @@ function initializeMobileMenu() {
         if (window.GPLHeaderCoordinator) window.GPLHeaderCoordinator.closeAll('mobileNav');
         mobileNav.style.display = 'block';
         mobileNav.classList.add('open');
+        mobileNav.setAttribute('aria-hidden', 'false');
+        if (mobileNavBackdrop) mobileNavBackdrop.classList.add('show');
         hamburger.classList.add('open');
-        hamburger.innerHTML = '<i class="fas fa-times"></i>'; // Show an 'X' icon
         hamburger.setAttribute('aria-expanded', 'true');
     };
 
     const closeNav = () => {
         mobileNav.style.display = 'none';
         mobileNav.classList.remove('open');
+        mobileNav.setAttribute('aria-hidden', 'true');
+        if (mobileNavBackdrop) mobileNavBackdrop.classList.remove('show');
         hamburger.classList.remove('open');
-        hamburger.innerHTML = '<i class="fas fa-bars"></i>'; // Show the hamburger icon
         hamburger.setAttribute('aria-expanded', 'false');
     };
 
@@ -1103,10 +1113,13 @@ function initializeMobileMenu() {
         }
     });
 
-    // Close on explicit close button click
+    // Close on explicit close button or backdrop click
     const closeBtn = document.getElementById('closeMobileNav');
     if (closeBtn) {
         closeBtn.addEventListener('click', closeNav);
+    }
+    if (mobileNavBackdrop) {
+        mobileNavBackdrop.addEventListener('click', closeNav);
     }
 
     // Handle collapsible sub-menus
@@ -1147,7 +1160,7 @@ function initializeMobileMenu() {
 
 /**
  * ==================================================================================
- * 7. GLOBAL POPUP COORDINATOR & MUTUAL EXCLUSION MANAGER
+ * 9. GLOBAL POPUP COORDINATOR, POLICY BANNER & PWA SEQUENCE
  * Guarantees no two popups appear simultaneously, queues lower priority prompts,
  * and ensures zero popunder or intrusive ad collisions.
  * ==================================================================================
@@ -1571,7 +1584,7 @@ function startEngagementSequence() {
 
 /**
  * ==================================================================================
- * 8. ROBUST DUAL-SOURCE MUSIC PLAYER WITH TIMELINE
+ * 10. FLOATING DUAL-SOURCE MUSIC PLAYER WITH TIMELINE
  * ==================================================================================
  */
 function initializeMusicPlayer() {
@@ -1971,7 +1984,7 @@ function initializeMusicPlayer() {
 
 /**
  * ==================================================================================
- * 9. SMART AUDIO HANDLER
+ * 11. SMART AUDIO HANDLER
  * Pauses background music dynamically if user interacts with media players.
  * ==================================================================================
  */
@@ -2000,7 +2013,7 @@ function initializeSmartAudioHandler() {
 
 /**
  * ==================================================================================
- * 10. NOTIFICATIONS (Just the Bell Logic)
+ * 12. NOTIFICATIONS & PWA SERVICE WORKER BRIDGE
  * ==================================================================================
  */
 function initializeNotificationsAndPWA() {
@@ -2101,7 +2114,7 @@ function initializeNotificationsAndPWA() {
 }
 /**
  * ==================================================================================
- * 11. NEWSLETTER FORM HANDLER
+ * 13. NEWSLETTER FORM HANDLER
  * ==================================================================================
  */
 function initializeNewsletter() {
@@ -2165,7 +2178,7 @@ function initializeNewsletter() {
 
 /**
  * ==================================================================================
- * 12. REUSABLE SOCIAL CAROUSEL LOGIC
+ * 14. REUSABLE SOCIAL CAROUSEL LOGIC
  * Handles the sliding animation for social icon groups (Footer, Profiles, etc.)
  * ==================================================================================
  */
@@ -2231,7 +2244,7 @@ function initializeSocialCarousels() {
 }
 /**
  * ==================================================================================
- * 13. GLOBAL CUSTOM SELECT DROPDOWNS
+ * 15. GLOBAL CUSTOM SELECT DROPDOWNS
  * Replaces native <select> elements with stylable divs.
  * ==================================================================================
  */
@@ -2288,7 +2301,7 @@ document.addEventListener('click', () => {
 });
 /**
  * ==================================================================================
- * 14. CUSTOM MULTI-LANGUAGE ENGINE (VIA DEEPL API)
+ * 16. CUSTOM MULTI-LANGUAGE ENGINE (VIA DEEPL API)
  * ==================================================================================
  */
 function initializeLanguageSystem() {

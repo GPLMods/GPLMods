@@ -429,7 +429,7 @@
                                                                 base64Url=Buffer.from(rawUrl).toString('base64'); %>
 
                                                                 <div
-                                                                    style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                                                                    style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: 10px;">
 
                                                                     <% if (file.category==='ios-jailed' ) { %>
                                                                         <!-- JAILED IPA APPS -->

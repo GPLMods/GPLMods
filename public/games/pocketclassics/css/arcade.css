@@ -1,6 +1,17 @@
 /* ==========================================================================
    POCKET CLASSICS - GPLMODS ARCADE DESIGN SYSTEM & THEMES
+   ==========================================================================
+   Table of Contents:
+   1. Arcade Visual Themes (Classic Gold, Cyber Neon, India Tiranga)
+   2. Base Resets, Protection & Container Layout
+   3. Arcade Header, Category Filter Bar & Game Grid
+   4. Modals, Toggle Switches, PWA Card & Toast Notifications
+   5. Splash Screen, Game Viewport Container & Responsive Media Queries
+   6. Cinematic Opening Transition & Desktop Game Feel Overrides
    ========================================================================== */
+
+/* 1. Arcade Visual Themes
+-------------------------------------------------------------------------- */
 
 :root,
 body[data-theme="classic"] {
@@ -54,7 +65,7 @@ body[data-theme="india"] {
     --arc-brand: #FF9933;
 }
 
-/* Base Resets & Anti-Download Protection */
+/* 2. Base Resets & Anti-Download Protection */
 * {
     box-sizing: border-box;
     margin: 0;
@@ -273,7 +284,7 @@ canvas.protect-asset,
 /* Game Grid */
 .arcade-game-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(260px, 100%), 1fr));
     gap: 20px;
     margin-bottom: 40px;
 }

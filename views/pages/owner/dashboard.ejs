@@ -5,7 +5,7 @@
     .owner-header h1 span { color: #f44336; text-shadow: 0 0 4px rgba(244, 67, 54, 0.6); }
     .owner-header p { color: var(--silver); max-width: 650px; margin: 10px auto; font-size: 0.95em; }
     
-    .owner-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; max-width: 1200px; margin: 0 auto 60px auto; padding: 0 20px; }
+    .owner-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 20px; max-width: 1200px; margin: 0 auto 60px auto; padding: 0 20px; }
     
     .owner-card { background: #1a1a1a; border: 1px solid #333; border-radius: 12px; padding: 22px; transition: all 0.3s ease; display: flex; flex-direction: column; gap: 12px; position: relative; overflow: hidden; }
     .owner-card::before { content: ''; position: absolute; top: 0; left: 0; width: 4px; height: 100%; background: #444; transition: 0.3s; }
