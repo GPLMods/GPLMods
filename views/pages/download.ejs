@@ -1,4 +1,4 @@
-<%-include('.. /partials/header') %>
+<%- include('../partials/header') %>
 
 
 
@@ -195,7 +195,7 @@
 
                                             <!-- ======== DYNAMIC MAIN DOWNLOAD BUTTON & AGE GATE ======== -->
 
-                                            <% // Calculate User Age from DOB let userAge=0; let hasDOB=false; if (user
+                                            <% /* Calculate User Age from DOB */ let userAge=0; let hasDOB=false; if (user
                                                 && user.dateOfBirth) { hasDOB=true; const diff_ms=Date.now() - new
                                                 Date(user.dateOfBirth).getTime(); const age_dt=new Date(diff_ms);
                                                 userAge=Math.abs(age_dt.getUTCFullYear() - 1970); } %>
@@ -780,13 +780,7 @@
                                                                                             onclick="openPromoteModal()"
                                                                                             style="width: 100%; justify-content: center; margin-bottom: 10px;">
                                                                                             <i class="fas fa-bolt"></i>
-                                                                                            <%= (file.isPromoted &&
-                                                                                                file.promotedUntil &&
-                                                                                                new
-                                                                                                Date(file.promotedUntil)>
-                                                                                                new Date()) ? 'Extend
-                                                                                                Promotion' : 'Promote
-                                                                                                Mod' %>
+                                                                                            <%= (file.isPromoted && file.promotedUntil && new Date(file.promotedUntil) > new Date()) ? 'Extend Promotion' : 'Promote Mod' %>
                                                                                         </button>
                                                                                         <% } %>
                                                                                             <button type="button"
@@ -1179,13 +1173,7 @@
                                                                                             class="meta-value">
                                                                                             <%= file.version || 'N/A' %>
                                                                                         </span></li>
-                                                                                    <li><span>Category:</span><span
-                                                                                            class="meta-value">
-                                                                                            <%= file.platforms &&
-                                                                                                file.platforms.length ?
-                                                                                                file.platforms.join(', ') : '
-                                                                                                N/A' %>
-                                                                                        </span></li>
+                                                                                    <li><span>Category:</span><span class="meta-value"><%= (file.platforms && file.platforms.length) ? file.platforms.join(', ') : 'N/A' %></span></li>
                                                                                     <% if (file.minOsVersion &&
                                                                                         file.minOsVersion.trim() !=='' )
                                                                                         { %>
@@ -1615,32 +1603,20 @@
                                                         </div>
 
                                                         <!-- ✅ FIX: Smart Lottie Animation Logic -->
-                                                        <% if (file.modFeatures && file.modFeatures.trim() !=='' ) { %>
-                                                            <% // Check if the user used bullet points (Quill outputs
-                                                                <li> tags)
-                                                                const isList = file.modFeatures.includes('<li'); %>
+                                                        <% if (file.modFeatures && file.modFeatures.trim() !== '' ) { %>
+                                                            <% /* Check if the user used bullet points (Quill outputs li tags) */
+                                                               const isList = file.modFeatures.includes('<li'); %>
 
                                                                     <% if (isList) { %>
                                                                         <!-- If it's a list, inject the Lottie icons -->
                                                                         <ul class="features-list">
-                                                                            <% // Split the HTML by li tags to isolate
-                                                                                list items const
-                                                                                listItems=file.modFeatures.split(/<li[^>
-                                                                                ]*>/);
-                                                                                listItems.forEach(function(item) {
-                                                                                if (!item.startsWith('<ul') &&
-                                                                                    !item.startsWith('<ol')) { let
-                                                                                    cleanText=item.replace(/<\/li>/gi,
-                                                                                    '').replace(/<\ /ul>/gi,
-                                                                                        '').replace(/<\ /ol>/gi, '');
-                                                                                            let strippedText =
-                                                                                            cleanText.replace(/<[^>
-                                                                                                ]*>/g,
-                                                                                                '').replace(/&nbsp;/gi,
-                                                                                                ' ').trim();
-                                                                                                if (strippedText !== ''
-                                                                                                || cleanText.includes('
-                                                                                                <img')) { %>
+                                                                            <% /* Split the HTML by li tags to isolate list items */
+                                                                               const listItems = file.modFeatures.split(/<li[^>]*>/);
+                                                                               listItems.forEach(function(item) {
+                                                                                   if (!item.startsWith('<ul') && !item.startsWith('<ol')) {
+                                                                                       let cleanText = item.replace(/<\/li>/gi, '').replace(/<\/ul>/gi, '').replace(/<\/ol>/gi, '');
+                                                                                       let strippedText = cleanText.replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim();
+                                                                                       if (strippedText !== '' || cleanText.includes('<img')) { %>
                                                                                                     <li>
                                                                                                         <!-- The Lottie Animation -->
                                                                                                         <div
@@ -1672,35 +1648,23 @@
                                                     </div>
                                                 </div>
                                                 <!-- ======== NEW: IMPORTANT NOTE BOX (ANIMATED LIST) ======== -->
-                                                <% if (file.importantNote && file.importantNote.trim() !=='' &&
-                                                    file.importantNote !=='<p><br></p>' ) { %>
+                                                <% if (file.importantNote && file.importantNote.trim() !== '' && file.importantNote !== '<p><br></p>') { %>
                                                     <div class="info-box important-note-panel"
                                                         style="border-left: 3px solid var(--red); box-shadow: 0 0 15px rgba(229, 57, 53, 0.05);">
                                                         <h2 style="color: var(--red);">Important Note:</h2>
 
-                                                        <% // Check if the admin used bullet points (Quill outputs <li>
-                                                            tags)
-                                                            const isNoteList = file.importantNote.includes('<li'); %>
+                                                        <% /* Check if the admin used bullet points (Quill outputs li tags) */
+                                                           const isNoteList = file.importantNote.includes('<li'); %>
 
                                                                 <% if (isNoteList) { %>
                                                                     <ul class="features-list">
-                                                                        <% // Split the HTML by li tags to isolate list
-                                                                            items const
-                                                                            noteItems=file.importantNote.split(/<li[^>
-                                                                            ]*>/);
-                                                                            noteItems.forEach(function(item) {
-                                                                            if (!item.startsWith('<ul') &&
-                                                                                !item.startsWith('<ol')) { let
-                                                                                cleanText=item.replace(/<\/li>/gi,
-                                                                                '').replace(/<\ /ul>/gi, '').replace(/<\
-                                                                                        /ol>/gi, '');
-                                                                                        let strippedText =
-                                                                                        cleanText.replace(/<[^>]*>/g,
-                                                                                            '').replace(/&nbsp;/gi, '
-                                                                                            ').trim();
-                                                                                            if (strippedText !== '' ||
-                                                                                            cleanText.includes('<img'))
-                                                                                                { %>
+                                                                        <% /* Split the HTML by li tags to isolate list items */
+                                                                           const noteItems = file.importantNote.split(/<li[^>]*>/);
+                                                                           noteItems.forEach(function(item) {
+                                                                               if (!item.startsWith('<ul') && !item.startsWith('<ol')) {
+                                                                                   let cleanText = item.replace(/<\/li>/gi, '').replace(/<\/ul>/gi, '').replace(/<\/ol>/gi, '');
+                                                                                   let strippedText = cleanText.replace(/<[^>]*>/g, '').replace(/&nbsp;/gi, ' ').trim();
+                                                                                   if (strippedText !== '' || cleanText.includes('<img')) { %>
                                                                                                 <li>
                                                                                                     <!-- The Red Lottie Arrow Wrapper -->
                                                                                                     <div
@@ -1773,19 +1737,10 @@
 
                                                                             <% if (isUpdateList) { %>
                                                                                 <ul class="features-list">
-                                                                                    <% const
-                                                                                        updateItems=file.whatsNew.split(/<li[^>
-                                                                                        ]*>/);
-                                                                                        updateItems.forEach(item => {
-                                                                                        if (item.trim() !== '' &&
-                                                                                        !item.startsWith('<ul') &&
-                                                                                            !item.startsWith('<ol')) {
-                                                                                            let
-                                                                                            cleanUpdateText=item.replace('<\/li>
-                                                                                            ', '').replace('<\ /ul>',
-                                                                                                '').replace('<\ /ol>',
-                                                                                                    '');
-                                                                                                    %>
+                                                                                    <% const updateItems = file.whatsNew.split(/<li[^>]*>/);
+                                                                                       updateItems.forEach(item => {
+                                                                                           if (item.trim() !== '' && !item.startsWith('<ul') && !item.startsWith('<ol')) {
+                                                                                               let cleanUpdateText = item.replace(/<\/li>/gi, '').replace(/<\/ul>/gi, '').replace(/<\/ol>/gi, ''); %>
                                                                                                     <li>
                                                                                                         <div
                                                                                                             class="lottie-icon-wrapper">
