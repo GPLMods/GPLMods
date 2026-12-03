@@ -1,18 +1,13 @@
 <!DOCTYPE html>
 <html lang="en" data-color-mode="dark">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>
-        <%= targetDoc.name || masterDoc.name %> v<%= targetDoc.version || masterDoc.version %> — Get It on GPLMods
-    </title>
-    <meta name="description"
-        content="Official lightweight GPLMods download mirror for <%= targetDoc.name || masterDoc.name %>. 24-hour IP-protected download link with screenshots and full mod info.">
+    <title><%= targetDoc.name || masterDoc.name %> v<%= targetDoc.version || masterDoc.version %> — Get It on GPLMods</title>
+    <meta name="description" content="Official lightweight GPLMods download mirror for <%= targetDoc.name || masterDoc.name %>. 24-hour IP-protected download link with screenshots and full mod info.">
     <meta name="robots" content="noindex, follow">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
-        crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
     <style>
         :root {
             --bg: #0f1117;
@@ -25,7 +20,6 @@
             --accent-ink: #111827;
             --green: #22c55e;
         }
-
         html[data-mirror-theme="light"] {
             --bg: #F7F7F5;
             --surface: #FFFFFF;
@@ -37,13 +31,7 @@
             --accent-ink: #FFFFFF;
             --green: #2E7D32;
         }
-
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
-
+        * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
             font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
             background: var(--bg);
@@ -52,7 +40,6 @@
             min-height: 100vh;
             padding: 20px 14px 48px;
         }
-
         .mirror-shell {
             max-width: 880px;
             margin: 0 auto;
@@ -60,7 +47,6 @@
             flex-direction: column;
             gap: 18px;
         }
-
         .mirror-topbar {
             display: flex;
             align-items: center;
@@ -72,7 +58,6 @@
             border: 1px solid var(--border);
             border-radius: 14px;
         }
-
         .brand-pill {
             display: inline-flex;
             align-items: center;
@@ -82,13 +67,7 @@
             font-weight: 800;
             font-size: 1.05rem;
         }
-
-        .brand-pill img {
-            width: 28px;
-            height: 28px;
-            border-radius: 7px;
-        }
-
+        .brand-pill img { width: 28px; height: 28px; border-radius: 7px; }
         .mirror-badge {
             font-size: 0.72rem;
             text-transform: uppercase;
@@ -100,14 +79,7 @@
             border: 1px solid var(--accent);
             font-weight: 700;
         }
-
-        .topbar-actions {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
+        .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
         .btn-ghost {
             padding: 7px 12px;
             border-radius: 8px;
@@ -119,21 +91,18 @@
             text-decoration: none;
             cursor: pointer;
         }
-
         .mirror-card {
             background: var(--surface);
             border: 1px solid var(--border);
             border-radius: 16px;
             padding: 22px;
         }
-
         .mod-hero {
             display: flex;
             gap: 18px;
             align-items: flex-start;
             flex-wrap: wrap;
         }
-
         .mod-icon {
             width: 88px;
             height: 88px;
@@ -143,26 +112,9 @@
             background: var(--surface-alt);
             flex-shrink: 0;
         }
-
-        .mod-meta-col {
-            flex: 1;
-            min-width: 220px;
-        }
-
-        .mod-title {
-            font-size: 1.65rem;
-            font-weight: 800;
-            line-height: 1.2;
-            margin-bottom: 8px;
-        }
-
-        .chip-row {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-            align-items: center;
-        }
-
+        .mod-meta-col { flex: 1; min-width: 220px; }
+        .mod-title { font-size: 1.65rem; font-weight: 800; line-height: 1.2; margin-bottom: 8px; }
+        .chip-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
         .info-chip {
             font-size: 0.78rem;
             padding: 4px 10px;
@@ -172,17 +124,8 @@
             color: var(--text);
             font-weight: 600;
         }
-
-        .info-chip.gold {
-            border-color: var(--accent);
-            color: var(--accent);
-        }
-
-        .info-chip.green {
-            border-color: var(--green);
-            color: var(--green);
-        }
-
+        .info-chip.gold { border-color: var(--accent); color: var(--accent); }
+        .info-chip.green { border-color: var(--green); color: var(--green); }
         .variant-switcher {
             margin-top: 16px;
             padding-top: 14px;
@@ -192,7 +135,6 @@
             gap: 8px;
             align-items: center;
         }
-
         .variant-pill {
             padding: 6px 12px;
             border-radius: 999px;
@@ -203,13 +145,11 @@
             color: var(--text);
             border: 1px solid var(--border);
         }
-
         .variant-pill.active {
             background: var(--accent);
             color: var(--accent-ink);
             border-color: var(--accent);
         }
-
         .download-zone {
             margin-top: 20px;
             padding: 18px;
@@ -222,7 +162,6 @@
             flex-wrap: wrap;
             gap: 14px;
         }
-
         .btn-download-primary {
             display: inline-flex;
             align-items: center;
@@ -238,18 +177,13 @@
             border: none;
             cursor: pointer;
         }
-
-        .btn-download-primary:hover {
-            filter: brightness(1.06);
-        }
-
+        .btn-download-primary:hover { filter: brightness(1.06); }
         .mirrors-row {
             margin-top: 12px;
             display: flex;
             flex-wrap: wrap;
             gap: 8px;
         }
-
         .section-heading {
             font-size: 1.08rem;
             font-weight: 700;
@@ -258,19 +192,12 @@
             align-items: center;
             gap: 8px;
         }
-
-        .prose-block {
-            color: var(--text);
-            font-size: 0.94rem;
-            white-space: pre-line;
-        }
-
+        .prose-block { color: var(--text); font-size: 0.94rem; white-space: pre-line; }
         .screenshots-rail {
             display: grid;
             grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
             gap: 12px;
         }
-
         .screenshot-thumb {
             width: 100%;
             aspect-ratio: 16 / 10;
@@ -279,7 +206,6 @@
             border: 1px solid var(--border);
             background: var(--surface-alt);
         }
-
         .promo-banner {
             background: linear-gradient(135deg, rgba(245, 184, 0, 0.14), rgba(59, 130, 246, 0.1));
             border: 1px solid var(--accent);
@@ -291,7 +217,6 @@
             flex-wrap: wrap;
             gap: 14px;
         }
-
         .cache-bar {
             display: flex;
             justify-content: space-between;
@@ -302,19 +227,12 @@
             color: var(--muted);
             padding: 0 4px;
         }
-
         @media (max-width: 600px) {
-            .mod-title {
-                font-size: 1.35rem;
-            }
-
-            .btn-download-primary {
-                width: 100%;
-            }
+            .mod-title { font-size: 1.35rem; }
+            .btn-download-primary { width: 100%; }
         }
     </style>
 </head>
-
 <body>
     <div class="mirror-shell" data-mod-id="<%= String(targetDoc._id) %>">
         <header class="mirror-topbar">
@@ -324,158 +242,125 @@
             </a>
             <div class="topbar-actions">
                 <span class="mirror-badge"><i class="fas fa-bolt"></i> Static Mirror</span>
-                <button type="button" id="mirrorThemeToggle" class="btn-ghost" title="Toggle Light / Dark Mirror"><i
-                        class="fas fa-adjust"></i> Theme</button>
-                <a href="<%= mainPageUrl %>" class="btn-ghost" target="_blank" rel="noopener"><i
-                        class="fas fa-external-link-alt"></i> Main Mod Page</a>
+                <button type="button" id="mirrorThemeToggle" class="btn-ghost" title="Toggle Light / Dark Mirror"><i class="fas fa-adjust"></i> Theme</button>
+                <a href="<%= mainPageUrl %>" class="btn-ghost" target="_blank" rel="noopener"><i class="fas fa-external-link-alt"></i> Main Mod Page</a>
             </div>
         </header>
 
         <section class="mirror-card">
             <div class="mod-hero">
-                <img src="<%= iconUrl %>" alt="<%= targetDoc.name || masterDoc.name %>" class="mod-icon"
-                    onerror="this.src='/images/default-app-icon.png'">
+                <img src="<%= iconUrl %>" alt="<%= targetDoc.name || masterDoc.name %>" class="mod-icon" onerror="this.src='/images/default-app-icon.png'">
                 <div class="mod-meta-col">
-                    <h1 class="mod-title" id="mirrorModTitle">
-                        <%= targetDoc.name || masterDoc.name %>
-                    </h1>
+                    <h1 class="mod-title" id="mirrorModTitle"><%= targetDoc.name || masterDoc.name %></h1>
                     <div class="chip-row">
-                        <span class="info-chip gold" id="mirrorVersionBadge">v<%= targetDoc.version || masterDoc.version
-                                || 'Latest' %></span>
-                        <span class="info-chip">
-                            <%= (targetDoc.category || masterDoc.category || 'mod' ).toUpperCase() %>
-                        </span>
-                        <span class="info-chip">
-                            <%= fileSizeFormatted %>
-                        </span>
+                        <span class="info-chip gold" id="mirrorVersionBadge">v<%= targetDoc.version || masterDoc.version || 'Latest' %></span>
+                        <span class="info-chip"><%= (targetDoc.category || masterDoc.category || 'mod').toUpperCase() %></span>
+                        <span class="info-chip"><%= fileSizeFormatted %></span>
                         <% if (targetDoc.isVariant) { %>
-                            <span class="info-chip" style="border-color:#a855f7; color:#c084fc;"><i
-                                    class="fas fa-code-branch"></i> Specific Variant</span>
-                            <% } else { %>
-                                <span class="info-chip"><i class="fas fa-cube"></i> Main Release</span>
-                                <% } %>
-                                    <% if (targetDoc.certification==='certified' ) { %>
-                                        <span class="info-chip green"><i class="fas fa-check-circle"></i>
-                                            Certified</span>
-                                        <% } %>
+                            <span class="info-chip" style="border-color:#a855f7; color:#c084fc;"><i class="fas fa-code-branch"></i> Specific Variant</span>
+                        <% } else { %>
+                            <span class="info-chip"><i class="fas fa-cube"></i> Main Release</span>
+                        <% } %>
+                        <% if (targetDoc.certification === 'certified') { %>
+                            <span class="info-chip green"><i class="fas fa-check-circle"></i> Certified</span>
+                        <% } %>
                     </div>
                 </div>
             </div>
 
-            <% if (siblingVariants && siblingVariants.length> 0) { %>
+            <% if (siblingVariants && siblingVariants.length > 0) { %>
                 <div class="variant-switcher">
-                    <span
-                        style="font-size:0.78rem; color:var(--muted); font-weight:700; text-transform:uppercase;">Select
-                        Build:</span>
-                    <a href="/embed/mod/<%= String(masterDoc._id) %>"
-                        class="variant-pill <%= String(targetDoc._id) === String(masterDoc._id) ? 'active' : '' %>">
+                    <span style="font-size:0.78rem; color:var(--muted); font-weight:700; text-transform:uppercase;">Select Build:</span>
+                    <a href="/embed/mod/<%= String(masterDoc._id) %>" class="variant-pill <%= String(targetDoc._id) === String(masterDoc._id) ? 'active' : '' %>">
                         Main (<%= masterDoc.version || 'Latest' %>)
                     </a>
-                    <% siblingVariants.forEach(v=> { %>
-                        <a href="/embed/mod/<%= String(v._id) %>"
-                            class="variant-pill <%= String(targetDoc._id) === String(v._id) ? 'active' : '' %>">
+                    <% siblingVariants.forEach(v => { %>
+                        <a href="/embed/mod/<%= String(v._id) %>" class="variant-pill <%= String(targetDoc._id) === String(v._id) ? 'active' : '' %>">
                             <%= v.name || 'Variant' %> (<%= v.version || 'Alt' %>)
                         </a>
-                        <% }); %>
+                    <% }); %>
                 </div>
-                <% } %>
+            <% } %>
 
-                    <div class="download-zone">
-                        <div>
-                            <div style="font-weight:700; font-size:0.98rem;">
-                                <i class="fas fa-shield-alt" style="color:var(--green);"></i>
-                                24-Hour IP-Protected Download (<%= links.providerName %>)
-                            </div>
-                            <div style="font-size:0.82rem; color:var(--muted); margin-top:3px;">
-                                Bound to your IP for 24 hours &bull; External cloud URLs masked for security
-                            </div>
-                        </div>
-                        <a href="<%= links.primaryUrl %>" id="mirrorPrimaryDownloadBtn" class="btn-download-primary"
-                            rel="nofollow noopener">
-                            <i class="fas fa-download"></i> Download Now (<%= fileSizeFormatted %>)
-                        </a>
+            <div class="download-zone">
+                <div>
+                    <div style="font-weight:700; font-size:0.98rem;">
+                        <i class="fas fa-shield-alt" style="color:var(--green);"></i>
+                        24-Hour IP-Protected Download (<%= links.providerName %>)
                     </div>
+                    <div style="font-size:0.82rem; color:var(--muted); margin-top:3px;">
+                        Bound to your IP for 24 hours &bull; External cloud URLs masked for security
+                    </div>
+                </div>
+                <a href="<%= links.primaryUrl %>" id="mirrorPrimaryDownloadBtn" class="btn-download-primary" rel="nofollow noopener">
+                    <i class="fas fa-download"></i> Download Now (<%= fileSizeFormatted %>)
+                </a>
+            </div>
 
-                    <% if (links.mirrors && links.mirrors.length> 0) { %>
-                        <div class="mirrors-row">
-                            <span
-                                style="font-size:0.8rem; color:var(--muted); align-self:center; font-weight:600;">Cloud
-                                Mirrors:</span>
-                            <% links.mirrors.forEach(m=> { %>
-                                <a href="<%= m.url %>" target="_blank" rel="nofollow noopener noreferrer"
-                                    class="btn-ghost">
-                                    <i class="fas fa-cloud-download-alt"></i>
-                                    <%= m.providerName %>
-                                </a>
-                                <% }); %>
-                        </div>
-                        <% } %>
+            <% if (links.mirrors && links.mirrors.length > 0) { %>
+                <div class="mirrors-row">
+                    <span style="font-size:0.8rem; color:var(--muted); align-self:center; font-weight:600;">Cloud Mirrors:</span>
+                    <% links.mirrors.forEach(m => { %>
+                        <a href="<%= m.url %>" target="_blank" rel="nofollow noopener noreferrer" class="btn-ghost">
+                            <i class="fas fa-cloud-download-alt"></i> <%= m.providerName %>
+                        </a>
+                    <% }); %>
+                </div>
+            <% } %>
         </section>
 
         <section class="mirror-card">
-            <h2 class="section-heading"><i class="fas fa-sliders-h" style="color:var(--accent);"></i> Mod Features &amp;
-                Description</h2>
-            <div class="prose-block" id="mirrorFeaturesBlock">
-                <%= targetDoc.modFeatures || masterDoc.modFeatures || '' %>
-            </div>
+            <h2 class="section-heading"><i class="fas fa-sliders-h" style="color:var(--accent);"></i> Mod Features &amp; Description</h2>
+            <div class="prose-block" id="mirrorFeaturesBlock"><%= targetDoc.modFeatures || masterDoc.modFeatures || '' %></div>
             <% if (targetDoc.modDescription || masterDoc.modDescription) { %>
                 <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
-                <div class="prose-block" id="mirrorDescriptionBlock">
-                    <%= targetDoc.modDescription || masterDoc.modDescription %>
+                <div class="prose-block" id="mirrorDescriptionBlock"><%= targetDoc.modDescription || masterDoc.modDescription %></div>
+            <% } %>
+            <% if (targetDoc.whatsNew) { %>
+                <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
+                <h3 style="font-size:0.95rem; margin-bottom:6px; color:var(--accent);">What's New</h3>
+                <div class="prose-block"><%= targetDoc.whatsNew %></div>
+            <% } %>
+            <% if (targetDoc.importantNote) { %>
+                <div style="margin-top:14px; padding:12px 14px; border-radius:10px; border:1px solid var(--accent); background:rgba(245,184,0,0.08); font-size:0.88rem;">
+                    <strong>Important Note:</strong> <%= targetDoc.importantNote %>
                 </div>
-                <% } %>
-                    <% if (targetDoc.whatsNew) { %>
-                        <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
-                        <h3 style="font-size:0.95rem; margin-bottom:6px; color:var(--accent);">What's New</h3>
-                        <div class="prose-block">
-                            <%= targetDoc.whatsNew %>
-                        </div>
-                        <% } %>
-                            <% if (targetDoc.importantNote) { %>
-                                <div
-                                    style="margin-top:14px; padding:12px 14px; border-radius:10px; border:1px solid var(--accent); background:rgba(245,184,0,0.08); font-size:0.88rem;">
-                                    <strong>Important Note:</strong>
-                                    <%= targetDoc.importantNote %>
-                                </div>
-                                <% } %>
+            <% } %>
         </section>
 
-        <% if (screenshotUrls && screenshotUrls.length> 0) { %>
+        <% if (screenshotUrls && screenshotUrls.length > 0) { %>
             <section class="mirror-card">
-                <h2 class="section-heading"><i class="fas fa-images" style="color:var(--accent);"></i> Screenshots (<%=
-                        screenshotUrls.length %>)</h2>
+                <h2 class="section-heading"><i class="fas fa-images" style="color:var(--accent);"></i> Screenshots (<%= screenshotUrls.length %>)</h2>
                 <div class="screenshots-rail">
-                    <% screenshotUrls.forEach((src, i)=> { %>
+                    <% screenshotUrls.forEach((src, i) => { %>
                         <a href="<%= src %>" target="_blank" rel="noopener">
                             <img src="<%= src %>" alt="Screenshot <%= i + 1 %>" class="screenshot-thumb" loading="lazy">
                         </a>
-                        <% }); %>
+                    <% }); %>
                 </div>
             </section>
-            <% } %>
+        <% } %>
 
-                <!-- Promotional Banner Required Under Download Mirror -->
-                <section class="promo-banner">
-                    <div style="flex:1; min-width:220px;">
-                        <div style="font-weight:800; font-size:1.05rem; margin-bottom:4px;">
-                            <i class="fas fa-star" style="color:var(--accent);"></i>
-                            This download is powered by GPLMods
-                        </div>
-                        <p style="font-size:0.88rem; color:var(--muted);">
-                            Visit our main site to download more amazing verified mods, apps, games, and developer
-                            releases.
-                        </p>
-                    </div>
-                    <a href="<%= baseUrl %>" target="_blank" rel="noopener" class="btn-download-primary"
-                        style="padding:10px 18px; font-size:0.9rem;">
-                        <i class="fas fa-compass"></i> Visit GPLMods Main Site
-                    </a>
-                </section>
-
-                <div class="cache-bar">
-                    <span id="mirrorSyncStatus">Local mirror cache ready • Auto-updates enabled</span>
-                    <span>Synced with GPLMods Live Registry</span>
+        <!-- Promotional Banner Required Under Download Mirror -->
+        <section class="promo-banner">
+            <div style="flex:1; min-width:220px;">
+                <div style="font-weight:800; font-size:1.05rem; margin-bottom:4px;">
+                    <i class="fas fa-star" style="color:var(--accent);"></i>
+                    This download is powered by GPLMods
                 </div>
+                <p style="font-size:0.88rem; color:var(--muted);">
+                    Visit our main site to download more amazing verified mods, apps, games, and developer releases.
+                </p>
+            </div>
+            <a href="<%= baseUrl %>" target="_blank" rel="noopener" class="btn-download-primary" style="padding:10px 18px; font-size:0.9rem;">
+                <i class="fas fa-compass"></i> Visit GPLMods Main Site
+            </a>
+        </section>
+
+        <div class="cache-bar">
+            <span id="mirrorSyncStatus">Local mirror cache ready • Auto-updates enabled</span>
+            <span>Synced with GPLMods Live Registry</span>
+        </div>
     </div>
 
     <script>
@@ -493,19 +378,19 @@
             }
 
             // Local snapshot caching + automatic background refresh
-            var modId = <% - JSON.stringify(String(targetDoc._id)).replace(/</g, '\\u003c') %>;
+            var modId = <%- JSON.stringify(String(targetDoc._id)).replace(/</g, '\\u003c') %>;
             var cacheKey = 'gpl_mirror_snapshot_' + modId;
             var statusEl = document.getElementById('mirrorSyncStatus');
 
             function saveLocalSnapshot(payload) {
                 try {
                     localStorage.setItem(cacheKey, JSON.stringify(payload));
-                } catch (e) { }
+                } catch (e) {}
             }
 
             saveLocalSnapshot({
                 id: modId,
-                version: <% - JSON.stringify(targetDoc.version || masterDoc.version || '').replace(/</g, '\\u003c') %>,
+                version: <%- JSON.stringify(targetDoc.version || masterDoc.version || '').replace(/</g, '\\u003c') %>,
                 cachedAt: Date.now()
             });
 
@@ -526,9 +411,8 @@
                         statusEl.textContent = 'Local snapshot synced (' + new Date().toLocaleTimeString() + ') • Auto-refresh active';
                     }
                 })
-                .catch(function () { });
+                .catch(function () {});
         })();
     </script>
 </body>
-
 </html>
