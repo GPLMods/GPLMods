@@ -1,0 +1,64 @@
+<%- include('../partials/header', { title: 'Authorize Application | GPL Mods' }) %>
+
+<main style="min-height: 75vh; display: flex; align-items: center; justify-content: center; padding: 30px 16px;">
+    <div class="settings-section" style="max-width: 520px; width: 100%; flex-direction: column; align-items: stretch; gap: 18px;">
+        <% if (error || !app) { %>
+            <div style="text-align: center; padding: 12px 0;">
+                <i class="fas fa-exclamation-triangle" style="font-size: 2.5rem; color: var(--red); margin-bottom: 12px;"></i>
+                <h1 style="font-size: 1.5rem; margin-bottom: 8px;">Authorization Error</h1>
+                <p style="color: var(--text-secondary);"><%= error || 'Invalid OAuth client request.' %></p>
+                <a href="/" class="btn btn-primary" style="margin-top: 18px; display: inline-flex; padding: 10px 20px; border-radius: 8px;">Return Home</a>
+            </div>
+        <% } else { %>
+            <div style="text-align: center;">
+                <span style="display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:999px; background:var(--glow-gold); border:1px solid var(--gold); color:var(--gold); font-size:0.75rem; font-weight:700; text-transform:uppercase;">
+                    <i class="fas fa-key"></i> GPLMods Account SSO
+                </span>
+                <h1 style="font-size: 1.55rem; margin-top: 12px;"><strong><%= app.name %></strong> wants to access your account</h1>
+                <p style="color: var(--text-secondary); font-size: 0.9rem; margin-top: 4px;">
+                    Developed by @<%= (app.owner && app.owner.username) ? app.owner.username : 'Verified Developer' %>
+                </p>
+            </div>
+
+            <div style="padding: 14px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--surface-secondary);">
+                <div style="font-size: 0.8rem; color: var(--text-secondary); margin-bottom: 8px; text-transform: uppercase; font-weight: 700;">Signed In As</div>
+                <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                    <div>
+                        <strong style="font-size: 1rem;">@<%= user.username %></strong>
+                        <div style="font-size: 0.8rem; color: var(--text-secondary);"><%= user.email %></div>
+                    </div>
+                    <span style="padding: 4px 10px; border-radius: 999px; background: var(--glow-gold); color: var(--gold); font-size: 0.78rem; font-weight: 700; text-transform: uppercase;">
+                        <%= user.membership || 'free' %>
+                    </span>
+                </div>
+            </div>
+
+            <div>
+                <div style="font-size: 0.82rem; color: var(--text-secondary); font-weight: 700; margin-bottom: 8px; text-transform: uppercase;">Requested Permissions</div>
+                <ul style="list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px;">
+                    <% scopeList.forEach(item => { %>
+                        <li style="display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--surface-secondary); font-size: 0.88rem;">
+                            <i class="fas fa-check-circle" style="color: var(--green); margin-top: 3px;"></i>
+                            <span><%= item.label %></span>
+                        </li>
+                    <% }); %>
+                </ul>
+            </div>
+
+            <form action="/oauth/authorize" method="POST" style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <input type="hidden" name="client_id" value="<%= client_id %>">
+                <input type="hidden" name="redirect_uri" value="<%= redirect_uri %>">
+                <input type="hidden" name="scope" value="<%= scope %>">
+                <input type="hidden" name="state" value="<%= state %>">
+                <button type="submit" name="decision" value="deny" class="btn btn-secondary" style="flex: 1; padding: 12px; border-radius: 10px; font-weight: 600;">Cancel</button>
+                <button type="submit" name="decision" value="allow" class="btn btn-primary" style="flex: 2; padding: 12px; border-radius: 10px; font-weight: 700;">Allow &amp; Continue</button>
+            </form>
+
+            <p style="font-size: 0.75rem; color: var(--text-secondary); text-align: center;">
+                Redirect target: <code style="word-break: break-all;"><%= redirect_uri %></code>
+            </p>
+        <% } %>
+    </div>
+</main>
+
+<%- include('../partials/footer') %>

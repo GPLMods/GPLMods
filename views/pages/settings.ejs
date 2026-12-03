@@ -4,8 +4,8 @@
     .settings-container { max-width: 800px; margin: 2rem auto 4rem auto; }
     .settings-section { background: var(--dark-gray); border: 1px solid #333; border-radius: 12px; padding: 30px; margin-bottom: 25px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 20px; transition: box-shadow 0.3s ease; }
     .settings-section:hover { box-shadow: 0 5px 20px rgba(0,0,0,0.4); }
-    .settings-info h3 { margin: 0 0 8px 0; color: var(--white); font-size: 1.4em; display: flex; align-items: center; gap: 10px; }
-    .settings-info p { margin: 0; color: var(--silver); font-size: 1em; line-height: 1.5; max-width: 500px; }
+    .settings-info h3 { margin: 0 0 8px 0; color: var(--text-primary); font-size: 1.4em; display: flex; align-items: center; gap: 10px; }
+    .settings-info p { margin: 0; color: var(--text-secondary); font-size: 1em; line-height: 1.5; max-width: 500px; }
     
     .btn-danger-outline { background: transparent; border: 2px solid var(--red); color: var(--red); padding: 12px 25px; border-radius: 8px; font-weight: bold; cursor: pointer; transition: 0.3s; font-family: 'Poppins', sans-serif; font-size: 1em; }
     .btn-danger-outline:hover { background: var(--red); color: var(--white); box-shadow: 0 0 15px var(--glow-red); }
@@ -35,7 +35,7 @@
         <!-- ======================================== -->
 
         <div style="text-align: center; padding: 10px 0 40px;">
-            <h1 style="color: var(--white); font-size: 2.8em; margin-bottom: 10px;">Account <span style="color: var(--gold); text-shadow: 0 0 4px var(--glow-gold);">Settings</span></h1>
+            <h1 style="color: var(--text-primary); font-size: 2.8em; margin-bottom: 10px;">Account <span style="color: var(--gold); text-shadow: 0 0 4px var(--glow-gold);">Settings</span></h1>
         </div>
 
         <!-- Membership & Subscription Status Section -->
@@ -80,6 +80,21 @@
                 maxFileSizeText = '5.0 GB';
                 isLifetimeVIP = true;
                 statusBadgeText = 'Partner Access';
+            } else if (user.membership === 'developer' || user.membership === 'GPLDeveloper') {
+                displayTierName = 'GPL Developer';
+                uploadSlotText = '25 Slots';
+                maxFileSizeText = '4.0 GB';
+                if ((user.membershipPlan && user.membershipPlan.includes('lifetime')) || !user.membershipExpiresAt) {
+                    isLifetimeVIP = true;
+                    tierSubtitle = 'Permanent Developer API Access • OAuth + GPL2Go + Search API';
+                    timeRemainingText = 'Permanent';
+                    statusBadgeText = 'Developer VIP';
+                } else {
+                    const daysLeft = Math.max(0, Math.ceil((new Date(user.membershipExpiresAt).getTime() - Date.now()) / (1000 * 60 * 60 * 24)));
+                    tierSubtitle = 'Active Developer Subscription • Cycle ends: ' + new Date(user.membershipExpiresAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+                    timeRemainingText = daysLeft + ' Days';
+                    statusBadgeText = 'Active Developer';
+                }
             } else if (user.membership === 'plus' || user.membership === 'premium') {
                 displayTierName = 'GPL Plus';
                 if ((user.membershipPlan && user.membershipPlan.includes('lifetime')) || !user.membershipExpiresAt) {
@@ -118,7 +133,7 @@
                     <h3 style="color: var(--gold); display: flex; align-items: center; gap: 8px; margin-bottom: 4px;">
                         <i class="fas fa-crown"></i> Membership &amp; Subscription Status
                     </h3>
-                    <div style="font-size: 1.15rem; font-weight: 700; color: #fff; margin-top: 2px;">
+                    <div style="font-size: 1.15rem; font-weight: 700; color: var(--text-primary); margin-top: 2px;">
                         Current Tier: <span style="color: var(--gold);"><%= displayTierName %></span>
                     </div>
                     <p style="margin: 4px 0 0 0; color: var(--silver); font-size: 0.88em;">
@@ -129,32 +144,37 @@
                     <span <%- `style="background: ${isLifetimeVIP ? 'rgba(255, 215, 0, 0.18)' : 'rgba(46, 204, 113, 0.18)'}; color: ${isLifetimeVIP ? 'var(--gold)' : '#2ecc71'}; border: 1px solid ${isLifetimeVIP ? 'var(--gold)' : '#2ecc71'}; padding: 5px 12px; border-radius: 20px; font-size: 0.82rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;"` %>>
                         <i class="fas <%= isLifetimeVIP ? 'fa-infinity' : 'fa-check-circle' %>"></i> <%= statusBadgeText %>
                     </span>
-                    <a href="/my-membership" class="btn" style="background: var(--gold); color: #000; font-weight: 700; padding: 8px 16px; border-radius: 8px; text-decoration: none; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px;">
+                    <a href="/my-membership" class="btn" style="background: var(--gold); color: var(--accent-contrast, #000); font-weight: 700; padding: 8px 16px; border-radius: 8px; text-decoration: none; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px;">
                         <i class="fas fa-id-card"></i> Manage Membership
                     </a>
-                    <a href="/membership" class="btn" style="background: rgba(255,255,255,0.08); color: #fff; border: 1px solid #444; font-weight: 600; padding: 8px 14px; border-radius: 8px; text-decoration: none; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px;">
+                    <a href="/membership" class="btn" style="background: var(--surface-secondary); color: var(--text-primary); border: 1px solid var(--border-color); font-weight: 600; padding: 8px 14px; border-radius: 8px; text-decoration: none; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px;">
                         <i class="fas fa-gem"></i> All Plans
                     </a>
+                    <% if (user.membership === 'developer' || user.membership === 'GPLDeveloper' || ['admin', 'owner'].includes(user.role)) { %>
+                        <a href="/developer/api" class="btn" style="background: linear-gradient(135deg, #a855f7, #6366f1); color: #fff; font-weight: 700; padding: 8px 14px; border-radius: 8px; text-decoration: none; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px;">
+                            <i class="fas fa-terminal"></i> Developer API Portal
+                        </a>
+                    <% } %>
                 </div>
             </div>
 
             <!-- Detailed Quota & Membership Sync Grid -->
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; background: rgba(0, 0, 0, 0.4); border: 1px solid #282828; border-radius: 10px; padding: 14px;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; background: var(--surface-secondary); border: 1px solid var(--border-color); border-radius: 10px; padding: 14px;">
                 <div style="display: flex; flex-direction: column; gap: 3px;">
-                    <span style="font-size: 0.75rem; color: var(--silver); text-transform: uppercase; letter-spacing: 0.5px;">Membership Tier</span>
+                    <span style="font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px;">Membership Tier</span>
                     <span style="font-size: 0.95rem; font-weight: 700; color: var(--gold);"><%= displayTierName %></span>
                 </div>
                 <div style="display: flex; flex-direction: column; gap: 3px;">
-                    <span style="font-size: 0.75rem; color: var(--silver); text-transform: uppercase; letter-spacing: 0.5px;">Time Remaining</span>
+                    <span style="font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px;">Time Remaining</span>
                     <span <%- `style="font-size: 0.95rem; font-weight: 700; color: ${isLifetimeVIP ? 'var(--gold)' : '#2ecc71'};"` %>><%= timeRemainingText %></span>
                 </div>
                 <div style="display: flex; flex-direction: column; gap: 3px;">
-                    <span style="font-size: 0.75rem; color: var(--silver); text-transform: uppercase; letter-spacing: 0.5px;">Upload Cap Slot</span>
-                    <span style="font-size: 0.95rem; font-weight: 700; color: #fff;"><%= uploadSlotText %></span>
+                    <span style="font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px;">Upload Cap Slot</span>
+                    <span style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary);"><%= uploadSlotText %></span>
                 </div>
                 <div style="display: flex; flex-direction: column; gap: 3px;">
-                    <span style="font-size: 0.75rem; color: var(--silver); text-transform: uppercase; letter-spacing: 0.5px;">Max File Size</span>
-                    <span style="font-size: 0.95rem; font-weight: 700; color: #fff;"><%= maxFileSizeText %></span>
+                    <span style="font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px;">Max File Size</span>
+                    <span style="font-size: 0.95rem; font-weight: 700; color: var(--text-primary);"><%= maxFileSizeText %></span>
                 </div>
             </div>
         </div>
@@ -179,6 +199,294 @@
                     <i class="fas fa-link"></i> Manage Social Links
                 </a>
             </div>
+        </div>
+
+        <!-- Custom Appearance & Background Pattern Studio -->
+        <div class="settings-section" id="appearance-studio" style="flex-direction: column; align-items: stretch; gap: 18px;">
+            <%
+                const userThemePrefs = user.themePreferences || {};
+                const ct = userThemePrefs.customTheme || {};
+                const activeColorMode = userThemePrefs.colorMode || 'dark';
+                const activeSiteTheme = userThemePrefs.siteTheme || 'classic-gold';
+            %>
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px;">
+                <div class="settings-info">
+                    <h3><i class="fas fa-paint-brush" style="color: var(--gold);"></i> Appearance &amp; Custom Theme Studio</h3>
+                    <p>Design your own theme palette with custom colors, geometric SVG patterns, or your own background image.</p>
+                </div>
+                <span style="padding: 5px 12px; border-radius: 999px; background: var(--glow-gold); border: 1px solid var(--gold); color: var(--gold); font-size: 0.78rem; font-weight: 700;">
+                    Active: <span id="studioActiveThemeLabel"><%= activeSiteTheme %></span>
+                </span>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; width: 100%;">
+                <div>
+                    <label style="display:block; font-size:0.82rem; font-weight:600; color:var(--text-secondary); margin-bottom:6px;">Display Mode</label>
+                    <select id="studioColorMode" class="gpl-select">
+                        <option value="dark" <%= activeColorMode === 'dark' ? 'selected' : '' %>>Dark Mode (Default)</option>
+                        <option value="light" <%= activeColorMode === 'light' ? 'selected' : '' %>>Light Mode</option>
+                        <option value="auto" <%= activeColorMode === 'auto' ? 'selected' : '' %>>Sync with Device (Auto)</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="display:block; font-size:0.82rem; font-weight:600; color:var(--text-secondary); margin-bottom:6px;">Theme Preset</label>
+                    <select id="studioSiteTheme" class="gpl-select">
+                        <option value="classic-gold" <%= activeSiteTheme === 'classic-gold' ? 'selected' : '' %>>Classic Gold</option>
+                        <option value="cyber-neon" <%= activeSiteTheme === 'cyber-neon' ? 'selected' : '' %>>Cyber Neon</option>
+                        <option value="emerald-matrix" <%= activeSiteTheme === 'emerald-matrix' ? 'selected' : '' %>>Emerald Matrix</option>
+                        <option value="crimson-obsidian" <%= activeSiteTheme === 'crimson-obsidian' ? 'selected' : '' %>>Crimson Obsidian</option>
+                        <option value="royal-amethyst" <%= activeSiteTheme === 'royal-amethyst' ? 'selected' : '' %>>Royal Amethyst</option>
+                        <option value="arctic-cobalt" <%= activeSiteTheme === 'arctic-cobalt' ? 'selected' : '' %>>Arctic Cobalt</option>
+                        <option value="custom" <%= activeSiteTheme === 'custom' ? 'selected' : '' %>>Custom Theme Studio (My Colors)</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="display:block; font-size:0.82rem; font-weight:600; color:var(--text-secondary); margin-bottom:6px;">Background Pattern Overlay</label>
+                    <select id="studioBgPattern" class="gpl-select">
+                        <option value="none" <%= (ct.bgPattern || 'none') === 'none' ? 'selected' : '' %>>None (Clean Solid)</option>
+                        <option value="circuit-grid" <%= ct.bgPattern === 'circuit-grid' ? 'selected' : '' %>>Circuit Grid</option>
+                        <option value="hex-mesh" <%= ct.bgPattern === 'hex-mesh' ? 'selected' : '' %>>Hexagon Mesh</option>
+                        <option value="dots-matrix" <%= ct.bgPattern === 'dots-matrix' ? 'selected' : '' %>>Dots Matrix</option>
+                        <option value="diagonal-stripes" <%= ct.bgPattern === 'diagonal-stripes' ? 'selected' : '' %>>Diagonal Stripes</option>
+                        <option value="carbon-weave" <%= ct.bgPattern === 'carbon-weave' ? 'selected' : '' %>>Carbon Weave</option>
+                        <option value="aurora-waves" <%= ct.bgPattern === 'aurora-waves' ? 'selected' : '' %>>Aurora Waves</option>
+                        <option value="custom-image" <%= ct.bgPattern === 'custom-image' ? 'selected' : '' %>>Custom Image / Texture</option>
+                    </select>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; padding: 14px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--surface-secondary);">
+                <div class="gpl-swatch-card">
+                    <span style="font-size:0.78rem; color:var(--text-secondary); font-weight:600;">Accent Color</span>
+                    <label class="gpl-swatch-trigger">
+                        <span class="gpl-swatch-dot" id="dotAccentColor" style="background:<%= ct.accentColor || '#FFD700' %>;"></span>
+                        <span class="gpl-swatch-hex" id="hexAccentColor"><%= (ct.accentColor || '#FFD700').toUpperCase() %></span>
+                        <input type="color" id="studioAccentColor" class="gpl-swatch-input-overlay" value="<%= ct.accentColor || '#FFD700' %>">
+                    </label>
+                </div>
+                <div class="gpl-swatch-card">
+                    <span style="font-size:0.78rem; color:var(--text-secondary); font-weight:600;">Hover Accent</span>
+                    <label class="gpl-swatch-trigger">
+                        <span class="gpl-swatch-dot" id="dotHoverColor" style="background:<%= ct.accentHoverColor || '#f5b800' %>;"></span>
+                        <span class="gpl-swatch-hex" id="hexHoverColor"><%= (ct.accentHoverColor || '#f5b800').toUpperCase() %></span>
+                        <input type="color" id="studioAccentHoverColor" class="gpl-swatch-input-overlay" value="<%= ct.accentHoverColor || '#f5b800' %>">
+                    </label>
+                </div>
+                <div class="gpl-swatch-card">
+                    <label style="display:flex; align-items:center; justify-content:space-between; font-size:0.78rem; color:var(--text-secondary); font-weight:600; cursor:pointer;">
+                        <span>Page Background</span>
+                        <input type="checkbox" id="studioUseCustomBg" <%= ct.backgroundColor ? 'checked' : '' %> title="Enable custom page background color">
+                    </label>
+                    <label class="gpl-swatch-trigger">
+                        <span class="gpl-swatch-dot" id="dotBgColor" style="background:<%= ct.backgroundColor || '#0a0a0a' %>;"></span>
+                        <span class="gpl-swatch-hex" id="hexBgColor"><%= (ct.backgroundColor || '#0a0a0a').toUpperCase() %></span>
+                        <input type="color" id="studioBgColor" class="gpl-swatch-input-overlay" value="<%= ct.backgroundColor || '#0a0a0a' %>">
+                    </label>
+                </div>
+                <div class="gpl-swatch-card">
+                    <label style="display:flex; align-items:center; justify-content:space-between; font-size:0.78rem; color:var(--text-secondary); font-weight:600; cursor:pointer;">
+                        <span>Card Surface</span>
+                        <input type="checkbox" id="studioUseCustomSurface" <%= ct.surfaceColor ? 'checked' : '' %> title="Enable custom card color">
+                    </label>
+                    <label class="gpl-swatch-trigger">
+                        <span class="gpl-swatch-dot" id="dotSurfaceColor" style="background:<%= ct.surfaceColor || '#141414' %>;"></span>
+                        <span class="gpl-swatch-hex" id="hexSurfaceColor"><%= (ct.surfaceColor || '#141414').toUpperCase() %></span>
+                        <input type="color" id="studioSurfaceColor" class="gpl-swatch-input-overlay" value="<%= ct.surfaceColor || '#141414' %>">
+                    </label>
+                </div>
+                <div class="gpl-swatch-card">
+                    <label style="display:flex; align-items:center; justify-content:space-between; font-size:0.78rem; color:var(--text-secondary); font-weight:600; cursor:pointer;">
+                        <span>Primary Text</span>
+                        <input type="checkbox" id="studioUseCustomText" <%= ct.textColor ? 'checked' : '' %> title="Enable custom text color">
+                    </label>
+                    <label class="gpl-swatch-trigger">
+                        <span class="gpl-swatch-dot" id="dotTextColor" style="background:<%= ct.textColor || '#ffffff' %>;"></span>
+                        <span class="gpl-swatch-hex" id="hexTextColor"><%= (ct.textColor || '#ffffff').toUpperCase() %></span>
+                        <input type="color" id="studioTextColor" class="gpl-swatch-input-overlay" value="<%= ct.textColor || '#ffffff' %>">
+                    </label>
+                </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; align-items: end;">
+                <div>
+                    <label style="display:block; font-size:0.82rem; font-weight:600; color:var(--text-secondary); margin-bottom:6px;">Custom Pattern / Background Image (https:// or upload)</label>
+                    <input type="url" id="studioBgImageUrl" value="<%= ct.bgImageUrl || '' %>" placeholder="https://example.com/pattern.png or upload image..." style="width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--border-color); background:var(--surface-secondary); color:var(--text-primary);">
+                    <label for="studioBgImageFile" class="gpl-file-drop-btn">
+                        <i class="fas fa-cloud-upload-alt" style="color:var(--gold);"></i>
+                        <span id="studioBgFileName">Choose Pattern Image (PNG / JPG / WebP)</span>
+                    </label>
+                    <input type="file" id="studioBgImageFile" accept="image/png,image/jpeg,image/webp" style="display:none;">
+                </div>
+                <div>
+                    <label style="display:block; font-size:0.82rem; font-weight:600; color:var(--text-secondary); margin-bottom:8px;">
+                        Pattern / Image Opacity: <strong id="studioOpacityLabel"><%= Math.round((ct.bgOpacity || 0.16) * 100) %>%</strong>
+                    </label>
+                    <input type="range" id="studioBgOpacity" class="gpl-range-slider" min="3" max="85" value="<%= Math.round((ct.bgOpacity || 0.16) * 100) %>">
+                </div>
+                <div>
+                    <label style="display:block; font-size:0.82rem; font-weight:600; color:var(--text-secondary); margin-bottom:6px;">Pattern Tiling / Fit</label>
+                    <select id="studioBgSize" class="gpl-select">
+                        <option value="tile-sm" <%= ct.bgSize === 'tile-sm' ? 'selected' : '' %>>Small Tile (48px)</option>
+                        <option value="tile-md" <%= (!ct.bgSize || ct.bgSize === 'tile-md') ? 'selected' : '' %>>Medium Tile (96px)</option>
+                        <option value="tile-lg" <%= ct.bgSize === 'tile-lg' ? 'selected' : '' %>>Large Tile (160px)</option>
+                        <option value="cover" <%= ct.bgSize === 'cover' ? 'selected' : '' %>>Full Cover</option>
+                        <option value="contain" <%= ct.bgSize === 'contain' ? 'selected' : '' %>>Fit Contain</option>
+                        <option value="auto" <%= ct.bgSize === 'auto' ? 'selected' : '' %>>Original Size</option>
+                    </select>
+                </div>
+            </div>
+
+            <div style="display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;">
+                <span id="studioThemeStatus" style="font-size:0.84rem; color:var(--text-secondary);">Changes apply live across the entire site.</span>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                    <button type="button" id="studioResetThemeBtn" class="btn btn-secondary" style="padding:10px 16px; border-radius:8px;">Reset Default</button>
+                    <button type="button" id="studioSaveThemeBtn" class="btn btn-primary" style="padding:10px 20px; border-radius:8px; font-weight:700;"><i class="fas fa-check-circle"></i> Save &amp; Apply Theme</button>
+                </div>
+            </div>
+
+            <script>
+                (function () {
+                    const modeEl = document.getElementById('studioColorMode');
+                    const themeEl = document.getElementById('studioSiteTheme');
+                    const patEl = document.getElementById('studioBgPattern');
+                    const accentEl = document.getElementById('studioAccentColor');
+                    const hoverEl = document.getElementById('studioAccentHoverColor');
+                    const useBgEl = document.getElementById('studioUseCustomBg');
+                    const bgColorEl = document.getElementById('studioBgColor');
+                    const useSurfEl = document.getElementById('studioUseCustomSurface');
+                    const surfColorEl = document.getElementById('studioSurfaceColor');
+                    const useTextEl = document.getElementById('studioUseCustomText');
+                    const textColorEl = document.getElementById('studioTextColor');
+                    const imgUrlEl = document.getElementById('studioBgImageUrl');
+                    const imgFileEl = document.getElementById('studioBgImageFile');
+                    const opacityEl = document.getElementById('studioBgOpacity');
+                    const opacityLbl = document.getElementById('studioOpacityLabel');
+                    const sizeEl = document.getElementById('studioBgSize');
+                    const statusEl = document.getElementById('studioThemeStatus');
+                    const activeLbl = document.getElementById('studioActiveThemeLabel');
+                    const saveBtn = document.getElementById('studioSaveThemeBtn');
+                    const resetBtn = document.getElementById('studioResetThemeBtn');
+
+                    function buildCustomPayload() {
+                        return {
+                            name: 'My Custom Theme',
+                            accentColor: accentEl.value,
+                            accentHoverColor: hoverEl.value,
+                            backgroundColor: useBgEl.checked ? bgColorEl.value : '',
+                            surfaceColor: useSurfEl.checked ? surfColorEl.value : '',
+                            textColor: useTextEl.checked ? textColorEl.value : '',
+                            bgPattern: patEl.value,
+                            bgImageUrl: imgUrlEl.value.trim(),
+                            bgOpacity: Number(opacityEl.value) / 100,
+                            bgSize: sizeEl.value
+                        };
+                    }
+
+                    function syncSwatches() {
+                        [
+                            [accentEl, 'dotAccentColor', 'hexAccentColor'],
+                            [hoverEl, 'dotHoverColor', 'hexHoverColor'],
+                            [bgColorEl, 'dotBgColor', 'hexBgColor'],
+                            [surfColorEl, 'dotSurfaceColor', 'hexSurfaceColor'],
+                            [textColorEl, 'dotTextColor', 'hexTextColor']
+                        ].forEach(([inp, dotId, hexId]) => {
+                            if (!inp) return;
+                            const d = document.getElementById(dotId);
+                            const h = document.getElementById(hexId);
+                            if (d) d.style.background = inp.value;
+                            if (h) h.textContent = String(inp.value || '').toUpperCase();
+                        });
+                    }
+
+                    function previewLive() {
+                        opacityLbl.textContent = opacityEl.value + '%';
+                        activeLbl.textContent = themeEl.value;
+                        syncSwatches();
+                        if (window.GPLThemeEngine) {
+                            window.GPLThemeEngine.applyAppearance(modeEl.value, themeEl.value, false, buildCustomPayload());
+                        }
+                    }
+
+                    [modeEl, themeEl, patEl, accentEl, hoverEl, useBgEl, bgColorEl, useSurfEl, surfColorEl, useTextEl, textColorEl, opacityEl, sizeEl].forEach(el => {
+                        el && el.addEventListener('input', previewLive);
+                        el && el.addEventListener('change', previewLive);
+                    });
+                    [accentEl, hoverEl, useBgEl, bgColorEl, useSurfEl, surfColorEl, useTextEl, textColorEl].forEach(el => {
+                        el && el.addEventListener('change', () => {
+                            if (themeEl.value !== 'custom') {
+                                themeEl.value = 'custom';
+                                if (themeEl._gplSync) themeEl._gplSync();
+                            }
+                            previewLive();
+                        });
+                    });
+                    imgUrlEl && imgUrlEl.addEventListener('change', () => {
+                        if (imgUrlEl.value.trim() && patEl.value === 'none') {
+                            patEl.value = 'custom-image';
+                            if (patEl._gplSync) patEl._gplSync();
+                        }
+                        previewLive();
+                    });
+                    imgFileEl && imgFileEl.addEventListener('change', function () {
+                        const file = this.files && this.files[0];
+                        if (!file) return;
+                        const fileNameEl = document.getElementById('studioBgFileName');
+                        if (fileNameEl) fileNameEl.textContent = file.name;
+                        if (file.size > 150 * 1024) {
+                            statusEl.textContent = 'Please select an image under 150KB (or paste an https:// pattern URL).';
+                            statusEl.style.color = 'var(--red)';
+                            return;
+                        }
+                        const reader = new FileReader();
+                        reader.onload = function () {
+                            imgUrlEl.value = String(reader.result || '');
+                            patEl.value = 'custom-image';
+                            if (patEl._gplSync) patEl._gplSync();
+                            previewLive();
+                        };
+                        reader.readAsDataURL(file);
+                    });
+
+                    saveBtn && saveBtn.addEventListener('click', async function () {
+                        statusEl.textContent = 'Saving custom theme...';
+                        statusEl.style.color = 'var(--gold)';
+                        if (window.GPLThemeEngine) {
+                            const res = await window.GPLThemeEngine.applyAppearance(modeEl.value, themeEl.value, true, buildCustomPayload());
+                            if (res && res.success) {
+                                statusEl.textContent = 'Custom theme saved to your account!';
+                                statusEl.style.color = 'var(--green)';
+                            } else {
+                                statusEl.textContent = (res && res.message) || 'Could not save theme.';
+                                statusEl.style.color = 'var(--red)';
+                            }
+                        }
+                    });
+
+                    resetBtn && resetBtn.addEventListener('click', async function () {
+                        modeEl.value = 'dark';
+                        themeEl.value = 'classic-gold';
+                        patEl.value = 'none';
+                        useBgEl.checked = false;
+                        useSurfEl.checked = false;
+                        useTextEl.checked = false;
+                        imgUrlEl.value = '';
+                        opacityEl.value = '16';
+                        sizeEl.value = 'tile-md';
+                        [modeEl, themeEl, patEl, sizeEl].forEach(s => s && s._gplSync && s._gplSync());
+                        syncSwatches();
+                        if (window.GPLThemeEngine) {
+                            await window.GPLThemeEngine.applyAppearance('dark', 'classic-gold', true, {
+                                name: 'My Custom Theme', accentColor: '#FFD700', accentHoverColor: '#f5b800',
+                                backgroundColor: '', surfaceColor: '', textColor: '', bgPattern: 'none',
+                                bgImageUrl: '', bgOpacity: 0.16, bgSize: 'tile-md'
+                            });
+                            activeLbl.textContent = 'classic-gold';
+                            statusEl.textContent = 'Reset to Classic Gold Dark Mode.';
+                            statusEl.style.color = 'var(--text-secondary)';
+                        }
+                    });
+                })();
+            </script>
         </div>
 
         <!-- 2FA Settings (INDIVIDUAL METHOD TOGGLES) -->
@@ -215,7 +523,7 @@
                                     </div>
                                 </div>
                             </div>
-                            <form action="/account/2fa/disable-method" method="POST" style="margin: 0;" onsubmit="<%= activeMethods.length <= 1 ? 'return confirm(\'This is your last 2FA method. Disabling it will turn off 2FA completely and suspend your ID Card. Continue?\')' : '' %>">
+                            <form action="/account/2fa/disable-method" method="POST" style="margin: 0;" <%- activeMethods.length <= 1 ? 'data-gpl-confirm="This is your last 2FA method. Disabling it will turn off 2FA completely and suspend your ID Card. Continue?" data-gpl-confirm-title="Disable 2FA?" data-gpl-confirm-danger="true"' : '' %>>
                                 <input type="hidden" name="method" value="<%= m %>">
                                 <label class="switch" title="Disable <%= methodLabels[m] || m %>">
                                     <input type="checkbox" checked onChange="this.form.submit()">
@@ -942,6 +1250,28 @@
                 <% } else { %>
                     <button type="button" id="open-newsletter-modal" class="btn btn-primary" style="background: var(--blue); color: var(--white); border: none; box-shadow: 0 0 15px rgba(33, 150, 243, 0.4);">Subscribe Now</button>
                 <% } %>
+            </div>
+        </div>
+
+        <div class="settings-section">
+            <div class="settings-info">
+                <h3><i class="fas fa-palette" style="color: var(--gold);"></i> Appearance &amp; Site Themes</h3>
+                <p>Switch between Dark Mode (default), Light Mode, or Auto OS device sync. Registered members also unlock all custom site color themes.</p>
+            </div>
+            <div style="display: flex; flex-direction: column; gap: 14px; min-width: min(320px, 100%);">
+                <div class="theme-mode-row">
+                    <button type="button" class="theme-mode-chip" data-color-mode="dark"><i class="fas fa-moon"></i> Dark (Default)</button>
+                    <button type="button" class="theme-mode-chip" data-color-mode="light"><i class="fas fa-sun"></i> Light</button>
+                    <button type="button" class="theme-mode-chip" data-color-mode="auto"><i class="fas fa-desktop"></i> Sync Device</button>
+                </div>
+                <div class="theme-preset-grid" data-registered="true">
+                    <button type="button" class="theme-preset-chip" data-site-theme="classic-gold" style="--swatch:#FFD700;"><span></span> Classic Gold</button>
+                    <button type="button" class="theme-preset-chip" data-site-theme="cyber-neon" style="--swatch:#00e5ff;"><span></span> Cyber Neon</button>
+                    <button type="button" class="theme-preset-chip" data-site-theme="emerald-matrix" style="--swatch:#10b981;"><span></span> Emerald</button>
+                    <button type="button" class="theme-preset-chip" data-site-theme="crimson-obsidian" style="--swatch:#ff4757;"><span></span> Crimson</button>
+                    <button type="button" class="theme-preset-chip" data-site-theme="royal-amethyst" style="--swatch:#a855f7;"><span></span> Amethyst</button>
+                    <button type="button" class="theme-preset-chip" data-site-theme="arctic-cobalt" style="--swatch:#3b82f6;"><span></span> Cobalt</button>
+                </div>
             </div>
         </div>
 

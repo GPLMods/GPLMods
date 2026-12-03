@@ -1,0 +1,176 @@
+<%- include('../partials/header', { title: 'Developer API Portal | GPL Mods' }) %>
+
+<main style="max-width: 1180px; margin: 0 auto; padding: 30px 18px 60px;">
+    <%- include('../partials/go-back-button', { fallback: '/membership' }) %>
+
+    <div class="hero-header" style="text-align: left; padding: 28px; border-radius: 16px; border: 1px solid var(--border-color); margin-bottom: 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+            <div>
+                <span style="display:inline-flex; align-items:center; gap:6px; padding:4px 12px; border-radius:999px; background:rgba(168,85,247,0.16); border:1px solid #a855f7; color:#a855f7; font-size:0.78rem; font-weight:700;">
+                    <i class="fas fa-code"></i> GPL DEVELOPER SUITE
+                </span>
+                <h1 style="margin: 10px 0 6px; font-size: 2rem;">Developer API &amp; SDK Portal</h1>
+                <p style="color: var(--text-secondary); max-width: 720px;">
+                    Connect your external apps via Account OAuth SSO, manage mods locally with GPL2Go CLI, integrate GPLMods Multi-Source Search, or embed static download mirrors.
+                </p>
+            </div>
+            <a href="/api/gpl2go/package" class="btn btn-primary" style="padding: 12px 20px; border-radius: 10px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; text-decoration: none;">
+                <i class="fas fa-download"></i> Download GPL2Go CLI (.mjs)
+            </a>
+        </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; margin-bottom: 28px;">
+        <!-- Create OAuth App & API Key -->
+        <section class="settings-section" style="flex-direction: column; align-items: stretch; gap: 14px;">
+            <h2 style="font-size: 1.25rem; margin: 0;"><i class="fas fa-plus-circle" style="color: var(--gold);"></i> Create OAuth App &amp; API Key</h2>
+            <p style="color: var(--text-secondary); font-size: 0.88rem; margin: 0;">Generate a Client ID, Client Secret, and X-API-Key for Account Login API &amp; Search Engine attribution.</p>
+            <input type="text" id="devAppName" placeholder="App Name (e.g., My Mod Launcher)" style="padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--surface-secondary); color: var(--text-primary);">
+            <input type="text" id="devAppDesc" placeholder="Short description (optional)" style="padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--surface-secondary); color: var(--text-primary);">
+            <textarea id="devAppRedirects" rows="2" placeholder="OAuth Redirect URIs (one per line, e.g. https://myapp.com/callback)" style="padding: 10px 12px; border-radius: 8px; border: 1px solid var(--border-color); background: var(--surface-secondary); color: var(--text-primary);"></textarea>
+            <button type="button" id="createDevAppBtn" class="btn btn-primary" style="padding: 11px 16px; border-radius: 8px; font-weight: 700;">Generate Credentials</button>
+
+            <div id="newCredsBox" style="display:none; padding: 14px; border-radius: 10px; border: 1px solid var(--gold); background: var(--surface-secondary); font-size: 0.82rem; word-break: break-all;"></div>
+        </section>
+
+        <!-- Registered Apps -->
+        <section class="settings-section" style="flex-direction: column; align-items: stretch; gap: 14px;">
+            <h2 style="font-size: 1.25rem; margin: 0;"><i class="fas fa-layer-group" style="color: var(--gold);"></i> Your Registered Applications</h2>
+            <div id="devAppsList" style="display: flex; flex-direction: column; gap: 10px;">
+                <% if (apps && apps.length > 0) { %>
+                    <% apps.forEach(app => { %>
+                        <div class="dev-app-item" data-id="<%= app._id %>" style="padding: 12px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--surface-secondary); display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+                            <div style="min-width:0;">
+                                <strong style="display:block;"><%= app.name %></strong>
+                                <div style="font-size:0.78rem; color:var(--text-secondary);">Client ID: <code><%= app.clientId %></code> &bull; Key: <code><%= app.apiKeyPrefix %>...</code></div>
+                                <div style="font-size:0.74rem; color:var(--text-secondary);">Requests: <%= app.requestCount || 0 %></div>
+                            </div>
+                            <button type="button" class="btn btn-secondary delete-dev-app-btn" data-id="<%= app._id %>" style="padding: 6px 12px; border-radius: 8px; color: var(--red); border-color: var(--red);">Revoke</button>
+                        </div>
+                    <% }); %>
+                <% } else { %>
+                    <p id="noAppsMsg" style="color: var(--text-secondary); font-size: 0.9rem;">No apps created yet. Generate your first Client ID &amp; API key on the left.</p>
+                <% } %>
+            </div>
+        </section>
+    </div>
+
+    <!-- API Quick Reference Grid -->
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
+        <section class="settings-section" style="flex-direction: column; align-items: stretch; gap: 10px;">
+            <h3 style="margin:0;"><i class="fas fa-user-shield" style="color: var(--gold);"></i> 1. Account OAuth &amp; Membership API</h3>
+            <p style="font-size:0.86rem; color:var(--text-secondary); margin:0;">Let users sign in with GPLMods and verify their membership tier &amp; perks in your apps.</p>
+            <pre style="padding:12px; border-radius:8px; background:var(--surface-secondary); border:1px solid var(--border-color); overflow:auto; font-size:0.78rem;">GET <%= baseUrl %>/oauth/authorize?client_id=YOUR_ID&amp;redirect_uri=YOUR_URI&amp;response_type=code&amp;scope=profile+membership+email
+POST <%= baseUrl %>/oauth/token
+GET <%= baseUrl %>/api/account/v1/userinfo (Authorization: Bearer TOKEN)</pre>
+        </section>
+
+        <section class="settings-section" style="flex-direction: column; align-items: stretch; gap: 10px;">
+            <h3 style="margin:0;"><i class="fas fa-terminal" style="color: var(--gold);"></i> 2. GPL2Go Local CLI &amp; Scoped Env</h3>
+            <p style="font-size:0.86rem; color:var(--text-secondary); margin:0;">Run locally after downloading <code>gpl2go-cli.mjs</code> and logging in with your main GPLMods account.</p>
+            <pre style="padding:12px; border-radius:8px; background:var(--surface-secondary); border:1px solid var(--border-color); overflow:auto; font-size:0.78rem;">node gpl2go-cli.mjs login your@email.com password
+node gpl2go-cli.mjs list
+node gpl2go-cli.mjs upload mod.json
+node gpl2go-cli.mjs edit MOD_ID version=2.1
+node gpl2go-cli.mjs delete MOD_ID
+node gpl2go-cli.mjs env</pre>
+        </section>
+
+        <section class="settings-section" style="flex-direction: column; align-items: stretch; gap: 10px;">
+            <h3 style="margin:0;"><i class="fas fa-search" style="color: var(--gold);"></i> 3. Embeddable Search Engine API</h3>
+            <p style="font-size:0.86rem; color:var(--text-secondary); margin:0;">Returns unified results from GPLMods Mods, Official Site Pages, Docs, Clubs &amp; Requests.</p>
+            <pre style="padding:12px; border-radius:8px; background:var(--surface-secondary); border:1px solid var(--border-color); overflow:auto; font-size:0.78rem;">&lt;div id="gplmods-search-widget"&gt;&lt;/div&gt;
+&lt;script src="<%= baseUrl %>/js/gpl-search-widget.js" defer&gt;&lt;/script&gt;
+<!-- JSON endpoint: <%= baseUrl %>/api/search/v1?q=minecraft --></pre>
+        </section>
+
+        <section class="settings-section" style="flex-direction: column; align-items: stretch; gap: 10px;">
+            <h3 style="margin:0;"><i class="fas fa-cube" style="color: var(--gold);"></i> 4. Static Embed Mirror ("Get It on GPLMods")</h3>
+            <p style="font-size:0.86rem; color:var(--text-secondary); margin:0;">Auto-refreshing cached mirror card &amp; dedicated static download mirror page per mod/variant.</p>
+            <pre style="padding:12px; border-radius:8px; background:var(--surface-secondary); border:1px solid var(--border-color); overflow:auto; font-size:0.78rem;">&lt;div data-gplmods-embed="MOD_OR_VARIANT_ID"&gt;&lt;/div&gt;
+&lt;script src="<%= baseUrl %>/js/gpl-embed-widget.js" defer&gt;&lt;/script&gt;
+<!-- Standalone Mirror: <%= baseUrl %>/embed/mod/MOD_ID --></pre>
+        </section>
+    </div>
+</main>
+
+<script>
+    (function () {
+        const createBtn = document.getElementById('createDevAppBtn');
+        const credsBox = document.getElementById('newCredsBox');
+        const listEl = document.getElementById('devAppsList');
+
+        createBtn && createBtn.addEventListener('click', async function () {
+            const name = document.getElementById('devAppName').value.trim();
+            const description = document.getElementById('devAppDesc').value.trim();
+            const redirectUris = document.getElementById('devAppRedirects').value.split('\n').map(s => s.trim()).filter(Boolean);
+            if (!name) return window.gplDialog ? window.gplDialog.alert('Please enter an App Name.', { title: 'Missing App Name' }) : null;
+
+            createBtn.disabled = true;
+            try {
+                const res = await fetch('/api/account/v1/apps', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ name, description, redirectUris })
+                });
+                const data = await res.json();
+                if (!data.success) return window.gplDialog ? window.gplDialog.alert(data.error || 'Failed to create app.', { title: 'App Creation Failed', danger: true }) : null;
+                credsBox.style.display = 'block';
+                credsBox.textContent = '';
+                const heading = document.createElement('strong');
+                heading.style.color = 'var(--gold)';
+                heading.textContent = 'Credentials Generated (Copy Now!):';
+                credsBox.appendChild(heading);
+                [
+                    ['Client ID', data.credentials.clientId],
+                    ['Client Secret', data.credentials.clientSecret],
+                    ['API Key (X-API-Key)', data.credentials.apiKey]
+                ].forEach(([lbl, val]) => {
+                    const line = document.createElement('div');
+                    line.textContent = lbl + ': ';
+                    const code = document.createElement('code');
+                    code.textContent = val;
+                    line.appendChild(code);
+                    credsBox.appendChild(line);
+                });
+
+                const noMsg = document.getElementById('noAppsMsg');
+                if (noMsg) noMsg.remove();
+                const row = document.createElement('div');
+                row.className = 'dev-app-item';
+                row.style.cssText = 'padding:12px;border-radius:10px;border:1px solid var(--border-color);background:var(--surface-secondary);display:flex;justify-content:space-between;align-items:center;gap:10px;';
+                const info = document.createElement('div');
+                const title = document.createElement('strong');
+                title.textContent = data.app.name;
+                const sub = document.createElement('div');
+                sub.style.cssText = 'font-size:0.78rem;color:var(--text-secondary);';
+                sub.textContent = 'Client ID: ' + data.app.clientId;
+                info.appendChild(title);
+                info.appendChild(sub);
+                const badge = document.createElement('span');
+                badge.style.cssText = 'font-size:0.75rem;color:var(--green);';
+                badge.textContent = 'Active';
+                row.appendChild(info);
+                row.appendChild(badge);
+                listEl.prepend(row);
+            } finally {
+                createBtn.disabled = false;
+            }
+        });
+
+        document.querySelectorAll('.delete-dev-app-btn').forEach(btn => {
+            btn.addEventListener('click', async function () {
+                const id = this.getAttribute('data-id');
+                const ok = window.gplDialog
+                    ? await window.gplDialog.confirm('Revoke this app and permanently invalidate its client secret & active tokens?', { title: 'Revoke Developer App?', confirmText: 'Revoke App', danger: true })
+                    : true;
+                if (!ok) return;
+                const res = await fetch('/api/account/v1/apps/' + encodeURIComponent(id), { method: 'DELETE' });
+                const data = await res.json();
+                if (data.success) this.closest('.dev-app-item').remove();
+            });
+        });
+    })();
+</script>
+
+<%- include('../partials/footer') %>

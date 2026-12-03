@@ -100,6 +100,17 @@ span[class*="Badge"][title*="support" i],
     border-color: rgba(0, 176, 255, 0.55) !important;
 }
 
+/* Bot & Automation Tool (Circuit Indigo / Electric Violet-Cyan) */
+[data-badge-val="role-bot"],
+span[class*="Badge"][title*="bot" i],
+.adminjs_Badge[title*="bot" i] {
+    background: linear-gradient(135deg, rgba(168, 85, 247, 0.24), rgba(34, 211, 238, 0.18)) !important;
+    color: #22d3ee !important;
+    border-color: rgba(168, 85, 247, 0.65) !important;
+    box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.2), 0 0 10px rgba(168, 85, 247, 0.3) !important;
+    text-shadow: 0 0 6px rgba(34, 211, 238, 0.45) !important;
+}
+
 /* Distributor (Amethyst Purple) */
 [data-badge-val="role-distributor"],
 span[class*="Badge"][title*="distributor" i],

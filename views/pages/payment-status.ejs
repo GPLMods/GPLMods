@@ -526,7 +526,7 @@
         }
     }, 1000);
 
-    function handleSelfCancel() {
+    async function handleSelfCancel() {
         if (typeof window.showCancellationSurvey === 'function') {
             window.showCancellationSurvey({
                 orderId: orderId,
@@ -536,7 +536,10 @@
                 }
             });
         } else {
-            if (confirm('Are you sure you want to cancel this payment?')) {
+            const proceed = window.gplDialog
+                ? await window.gplDialog.confirm('Are you sure you want to cancel this payment?', { title: 'Cancel Payment?', danger: true })
+                : true;
+            if (proceed) {
                 window.location.href = `/payment/failure?order_id=${encodeURIComponent(orderId)}&type=${encodeURIComponent(orderType)}&status=cancelled`;
             }
         }

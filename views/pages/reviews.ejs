@@ -1,0 +1,544 @@
+<%- include('../partials/header') %>
+
+    <style>
+        .reviews-hero {
+            padding: clamp(32px, 5vw, 56px) 20px;
+            text-align: center;
+            border-bottom: 1px solid var(--surface-border, #2a2a2a);
+            background: radial-gradient(circle at top center, rgba(255, 215, 0, 0.08), transparent 65%);
+        }
+
+        .reviews-hero h1 {
+            font-size: clamp(1.9rem, 4vw, 2.8rem);
+            color: var(--white);
+            margin-bottom: 10px;
+        }
+
+        .reviews-hero p {
+            max-width: 720px;
+            margin: 0 auto 22px;
+            color: var(--silver);
+            font-size: 1rem;
+        }
+
+        .trustspot-summary-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr));
+            gap: 22px;
+            margin: 30px 0;
+        }
+
+        .trust-card {
+            background: var(--dark-gray);
+            border: 1px solid var(--surface-border, #2e2e2e);
+            border-radius: 16px;
+            padding: 24px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+        }
+
+        .trust-score-big {
+            display: flex;
+            align-items: center;
+            gap: 18px;
+            margin-bottom: 18px;
+        }
+
+        .score-badge-box {
+            min-width: 84px;
+            height: 84px;
+            border-radius: 18px;
+            background: linear-gradient(135deg, var(--gold), #d4a100);
+            color: #0a0a0a;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            box-shadow: 0 0 20px var(--glow-gold);
+        }
+
+        .score-badge-box .num {
+            font-size: 1.9rem;
+            line-height: 1;
+        }
+
+        .score-badge-box .out-of {
+            font-size: 0.72rem;
+            opacity: 0.85;
+        }
+
+        .rating-bar-row {
+            display: grid;
+            grid-template-columns: 44px 1fr 38px;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 8px;
+            font-size: 0.85rem;
+            color: var(--silver);
+        }
+
+        .rating-bar-track {
+            height: 8px;
+            border-radius: 999px;
+            background: rgba(128, 128, 128, 0.2);
+            overflow: hidden;
+        }
+
+        .rating-bar-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, var(--gold), #ffe57f);
+        }
+
+        .external-platforms-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+            gap: 14px;
+            margin-top: 14px;
+        }
+
+        .ext-platform-card {
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 16px;
+            border-radius: 12px;
+            background: var(--black);
+            border: 1px solid var(--surface-border, #333);
+            text-decoration: none;
+            color: var(--white);
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .ext-platform-card:hover {
+            transform: translateY(-3px);
+            border-color: var(--gold);
+            box-shadow: 0 8px 22px var(--glow-gold);
+        }
+
+        .ext-platform-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .review-layout-split {
+            display: grid;
+            grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+            gap: 24px;
+            margin-bottom: 50px;
+            align-items: start;
+        }
+
+        @media (max-width: 900px) {
+            .review-layout-split {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .site-review-item {
+            background: var(--dark-gray);
+            border: 1px solid var(--surface-border, #2e2e2e);
+            border-radius: 14px;
+            padding: 20px;
+            margin-bottom: 16px;
+        }
+
+        .site-review-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 10px;
+        }
+
+        .site-review-author {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .site-review-author img {
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            object-fit: cover;
+            border: 2px solid var(--gold);
+        }
+
+        .star-picker {
+            display: flex;
+            flex-direction: row-reverse;
+            justify-content: flex-end;
+            gap: 6px;
+        }
+
+        .star-picker input {
+            display: none;
+        }
+
+        .star-picker label {
+            font-size: 1.7rem;
+            color: #555;
+            cursor: pointer;
+            transition: color 0.15s ease, transform 0.15s ease;
+        }
+
+        .star-picker input:checked~label,
+        .star-picker label:hover,
+        .star-picker label:hover~label {
+            color: var(--gold);
+            transform: scale(1.08);
+        }
+
+        .review-form-control {
+            width: 100%;
+            padding: 11px 14px;
+            border-radius: 10px;
+            border: 1px solid var(--surface-border, #333);
+            background: var(--black);
+            color: var(--white);
+            font-family: 'Poppins', sans-serif;
+            margin-bottom: 14px;
+        }
+
+        .review-form-control:focus {
+            outline: none;
+            border-color: var(--gold);
+            box-shadow: 0 0 0 3px rgba(255, 215, 0, 0.16);
+        }
+    </style>
+
+    <script type="application/ld+json">
+<%- JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    "name": "GPL Mods",
+    "url": baseUrl,
+    "aggregateRating": {
+        "@type": "AggregateRating",
+        "ratingValue": Number(summary.avgRating || 5).toFixed(1),
+        "bestRating": "5",
+        "worstRating": "1",
+        "reviewCount": Math.max(1, Number(summary.totalReviews || 1))
+    }
+}) %>
+</script>
+
+    <main class="container" style="padding-bottom: 50px;">
+        <%- include('../partials/go-back-button', { fallback: '/' }) %>
+
+            <section class="reviews-hero">
+                <h1><span class="logo-gold-glow">Trustspot</span> &amp; <span class="logo-silver-glow">Community
+                        Reviews</span></h1>
+                <p>Independent community trust ratings, verified VirusTotal mod safety feedback, and multi-platform
+                    review hubs for GPL Mods. Leave your honest review to help others discover safe software.</p>
+                <div style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap;">
+                    <a href="#write-review-card" class="btn btn-primary"
+                        style="display:inline-flex; align-items:center; gap:8px;">
+                        <i class="fas fa-star"></i> Rate &amp; Review GPL Mods
+                    </a>
+                    <a href="#external-review-hubs" class="btn btn-secondary"
+                        style="display:inline-flex; align-items:center; gap:8px;">
+                        <i class="fas fa-external-link-alt"></i> Review on Trustspot &amp; Partner Hubs
+                    </a>
+                </div>
+            </section>
+
+            <% if (typeof success !=='undefined' && success) { %>
+                <div class="alert alert-success"
+                    style="margin: 20px 0; padding: 14px 18px; border-radius: 10px; background: rgba(67,160,71,0.16); border: 1px solid #43a047; color: var(--white);">
+                    <i class="fas fa-check-circle" style="color:#43a047;"></i>
+                    <%= success %>
+                </div>
+                <% } %>
+                    <% if (typeof error !=='undefined' && error) { %>
+                        <div class="alert alert-danger"
+                            style="margin: 20px 0; padding: 14px 18px; border-radius: 10px; background: rgba(229,57,53,0.16); border: 1px solid #e53935; color: var(--white);">
+                            <i class="fas fa-exclamation-triangle" style="color:#e53935;"></i>
+                            <%= error %>
+                        </div>
+                        <% } %>
+
+                            <!-- Summary & External Platforms -->
+                            <div class="trustspot-summary-grid">
+                                <div class="trust-card">
+                                    <div class="trust-score-big">
+                                        <div class="score-badge-box">
+                                            <span class="num">
+                                                <%= Number(summary.avgRating || 0).toFixed(1) %>
+                                            </span>
+                                            <span class="out-of">/ 5.0</span>
+                                        </div>
+                                        <div>
+                                            <div style="color: var(--gold); font-size: 1.15rem; margin-bottom: 4px;">
+                                                <% const roundedStars=Math.round(Number(summary.avgRating || 0)); %>
+                                                    <% for (let i=1; i <=5; i++) { %>
+                                                        <i class="<%= i <= roundedStars ? 'fas' : 'far' %> fa-star"></i>
+                                                        <% } %>
+                                            </div>
+                                            <h2 style="margin:0; font-size: 1.2rem; color: var(--white);">Verified Trust
+                                                Score</h2>
+                                            <p style="margin: 4px 0 0; color: var(--silver); font-size: 0.88rem;">
+                                                Based on <strong>
+                                                    <%= summary.totalReviews %>
+                                                </strong> community review(s) &bull;
+                                                <strong>
+                                                    <%= summary.recommendPercent %>%
+                                                </strong> recommend GPL Mods
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <% [5,4,3,2,1].forEach(star=> {
+                                        const starCount = (summary.breakdown && summary.breakdown[star]) || 0;
+                                        const pct = summary.totalReviews > 0 ? Math.round((starCount /
+                                        summary.totalReviews) * 100) : 0;
+                                        %>
+                                        <div class="rating-bar-row">
+                                            <span>
+                                                <%= star %> <i class="fas fa-star"
+                                                        style="color: var(--gold); font-size: 0.78rem;"></i>
+                                            </span>
+                                            <div class="rating-bar-track">
+                                                <div class="rating-bar-fill" style="width: <%= pct %>%"></div>
+                                            </div>
+                                            <span style="text-align:right;">
+                                                <%= starCount %>
+                                            </span>
+                                        </div>
+                                        <% }) %>
+                                </div>
+
+                                <div class="trust-card" id="external-review-hubs">
+                                    <h2 style="margin: 0 0 8px; font-size: 1.25rem; color: var(--white);">
+                                        <i class="fas fa-award" style="color: var(--gold); margin-right: 6px;"></i>
+                                        Review Us on External Trust Platforms
+                                    </h2>
+                                    <p style="margin: 0 0 12px; color: var(--silver); font-size: 0.88rem;">
+                                        Help more users verify GPL Mods by posting your authentic experience on
+                                        Trustspot and third-party review directories.
+                                    </p>
+                                    <div class="external-platforms-grid">
+                                        <% externalPlatforms.forEach(p=> { %>
+                                            <a href="<%= p.url %>" target="_blank" rel="noopener noreferrer"
+                                                class="ext-platform-card">
+                                                <div>
+                                                    <div class="ext-platform-badge" style="color: <%= p.color %>;">
+                                                        <i class="<%= p.icon %>"></i>
+                                                        <%= p.name %>
+                                                    </div>
+                                                    <div
+                                                        style="font-size: 0.84rem; color: var(--silver); margin-top: 6px;">
+                                                        <%= p.tagline %>
+                                                    </div>
+                                                </div>
+                                                <div
+                                                    style="display:flex; align-items:center; justify-content:space-between; font-size:0.82rem; color: var(--gold); font-weight:600;">
+                                                    <span>
+                                                        <%= p.ctaLabel %>
+                                                    </span>
+                                                    <i class="fas fa-arrow-up-right-from-square"></i>
+                                                </div>
+                                            </a>
+                                            <% }) %>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Reviews Feed + Submission Form -->
+                            <div class="review-layout-split">
+                                <div>
+                                    <div
+                                        style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:16px;">
+                                        <h2 style="margin:0; font-size:1.35rem; color: var(--white);">Recent Service
+                                            Reviews</h2>
+                                        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                                            <a href="/reviews" class="btn btn-secondary"
+                                                style="padding:6px 12px; font-size:0.8rem; <%= !activeFocus || activeFocus === 'all' ? 'border-color: var(--gold); color: var(--gold);' : '' %>">All</a>
+                                            <a href="/reviews?focus=android" class="btn btn-secondary"
+                                                style="padding:6px 12px; font-size:0.8rem; <%= activeFocus === 'android' ? 'border-color: var(--gold); color: var(--gold);' : '' %>">Android</a>
+                                            <a href="/reviews?focus=ios" class="btn btn-secondary"
+                                                style="padding:6px 12px; font-size:0.8rem; <%= activeFocus === 'ios' ? 'border-color: var(--gold); color: var(--gold);' : '' %>">iOS</a>
+                                            <a href="/reviews?focus=windows" class="btn btn-secondary"
+                                                style="padding:6px 12px; font-size:0.8rem; <%= activeFocus === 'windows' ? 'border-color: var(--gold); color: var(--gold);' : '' %>">Windows</a>
+                                            <a href="/reviews?focus=support" class="btn btn-secondary"
+                                                style="padding:6px 12px; font-size:0.8rem; <%= activeFocus === 'support' ? 'border-color: var(--gold); color: var(--gold);' : '' %>">Support</a>
+                                        </div>
+                                    </div>
+
+                                    <% if (reviews && reviews.length> 0) { %>
+                                        <% reviews.forEach(rev=> { %>
+                                            <article class="site-review-item">
+                                                <div class="site-review-head">
+                                                    <div class="site-review-author">
+                                                        <img src="<%= rev.authorAvatar || '/images/default-avatar.png' %>"
+                                                            alt="<%= rev.authorName %>">
+                                                        <div>
+                                                            <div
+                                                                style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                                                <strong style="color: var(--white);">
+                                                                    <%= rev.authorName %>
+                                                                </strong>
+                                                                <% if (rev.verifiedMember) { %>
+                                                                    <span
+                                                                        style="font-size:0.7rem; padding:2px 8px; border-radius:999px; background:rgba(67,160,71,0.18); color:#4ade80; border:1px solid rgba(67,160,71,0.45); font-weight:700;">Verified
+                                                                        Member</span>
+                                                                    <% } %>
+                                                                        <span
+                                                                            style="font-size:0.7rem; padding:2px 8px; border-radius:999px; background:rgba(255,215,0,0.12); color:var(--gold); text-transform:uppercase;">
+                                                                            <%= rev.platformFocus || 'overall' %>
+                                                                        </span>
+                                                            </div>
+                                                            <div style="font-size:0.78rem; color:var(--silver);">
+                                                                <%= new Date(rev.createdAt).toLocaleDateString() %>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <div style="color: var(--gold); font-size: 0.95rem;">
+                                                        <% for (let i=1; i <=5; i++) { %>
+                                                            <i
+                                                                class="<%= i <= rev.rating ? 'fas' : 'far' %> fa-star"></i>
+                                                            <% } %>
+                                                    </div>
+                                                </div>
+
+                                                <h3 style="margin: 0 0 6px; font-size: 1.05rem; color: var(--white);">
+                                                    <%= rev.title %>
+                                                </h3>
+                                                <p
+                                                    style="margin: 0 0 12px; color: var(--silver); font-size: 0.92rem; line-height: 1.6;">
+                                                    <%= rev.comment %>
+                                                </p>
+
+                                                <div
+                                                    style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; font-size:0.82rem;">
+                                                    <span
+                                                        style="color: <%= rev.wouldRecommend !== false ? '#4ade80' : '#f87171' %>; font-weight:600;">
+                                                        <i
+                                                            class="fas <%= rev.wouldRecommend !== false ? 'fa-thumbs-up' : 'fa-thumbs-down' %>"></i>
+                                                        <%= rev.wouldRecommend !==false ? 'Recommends GPL Mods'
+                                                            : 'Needs Improvement' %>
+                                                    </span>
+                                                    <form action="/reviews/site/<%= rev._id %>/helpful" method="POST"
+                                                        style="margin:0;">
+                                                        <button type="submit" class="btn btn-secondary"
+                                                            style="padding:4px 12px; font-size:0.8rem; display:inline-flex; align-items:center; gap:5px;">
+                                                            <span class="gpl-static-emoji" data-noto-emoji="❤️"
+                                                                data-noto-size="16">❤️</span> Helpful (<%=
+                                                                rev.helpfulCount || 0 %>)
+                                                        </button>
+                                                    </form>
+                                                </div>
+
+                                                <% if (rev.staffReply && rev.staffReply.text) { %>
+                                                    <div
+                                                        style="margin-top:12px; padding:12px; border-radius:10px; background: rgba(255,215,0,0.06); border:1px solid rgba(255,215,0,0.28); font-size:0.86rem;">
+                                                        <strong style="color: var(--gold);">Response from <%=
+                                                                rev.staffReply.repliedBy || 'GPL Mods Team' %>:</strong>
+                                                        <p style="margin:4px 0 0; color: var(--silver);">
+                                                            <%= rev.staffReply.text %>
+                                                        </p>
+                                                    </div>
+                                                    <% } %>
+                                            </article>
+                                            <% }) %>
+                                                <% } else { %>
+                                                    <div class="trust-card" style="text-align:center;">
+                                                        <i class="fas fa-comments"
+                                                            style="font-size:2rem; color: var(--gold); margin-bottom:10px;"></i>
+                                                        <p style="color: var(--silver); margin:0;">No reviews in this
+                                                            filter yet. Be the first to rate GPL Mods!</p>
+                                                    </div>
+                                                    <% } %>
+                                </div>
+
+                                <!-- Write a Review Form -->
+                                <div class="trust-card" id="write-review-card">
+                                    <h2 style="margin: 0 0 8px; font-size: 1.3rem; color: var(--white);">
+                                        <i class="fas fa-pen-nib" style="color: var(--gold); margin-right: 6px;"></i>
+                                        Submit Service Review
+                                    </h2>
+                                    <p style="margin: 0 0 18px; color: var(--silver); font-size: 0.86rem;">
+                                        Share how GPL Mods works for your device, download speeds, scan transparency, or
+                                        support response.
+                                        <% if (user) { %>
+                                            <span style="color: var(--gold); font-weight:600;">Earn +15 Forum
+                                                Points</span> on your first verified review!
+                                            <% } %>
+                                    </p>
+
+                                    <form action="/reviews/site" method="POST">
+                                        <label
+                                            style="display:block; margin-bottom:6px; font-size:0.86rem; color:var(--silver); font-weight:600;">Your
+                                            Rating</label>
+                                        <div class="star-picker" style="margin-bottom: 14px;">
+                                            <input type="radio" id="siteStar5" name="rating" value="5" checked><label
+                                                for="siteStar5" title="5 stars">&#9733;</label>
+                                            <input type="radio" id="siteStar4" name="rating" value="4"><label
+                                                for="siteStar4" title="4 stars">&#9733;</label>
+                                            <input type="radio" id="siteStar3" name="rating" value="3"><label
+                                                for="siteStar3" title="3 stars">&#9733;</label>
+                                            <input type="radio" id="siteStar2" name="rating" value="2"><label
+                                                for="siteStar2" title="2 stars">&#9733;</label>
+                                            <input type="radio" id="siteStar1" name="rating" value="1"><label
+                                                for="siteStar1" title="1 star">&#9733;</label>
+                                        </div>
+
+                                        <% if (!user) { %>
+                                            <label for="revAuthorName"
+                                                style="display:block; margin-bottom:6px; font-size:0.86rem; color:var(--silver); font-weight:600;">Display
+                                                Name</label>
+                                            <input type="text" id="revAuthorName" name="authorName"
+                                                class="review-form-control" placeholder="e.g., Alex K." required
+                                                maxlength="60">
+                                            <% } %>
+
+                                                <label for="revFocus"
+                                                    style="display:block; margin-bottom:6px; font-size:0.86rem; color:var(--silver); font-weight:600;">Service
+                                                    Category</label>
+                                                <select id="revFocus" name="platformFocus" class="review-form-control">
+                                                    <option value="overall">Overall Platform Experience</option>
+                                                    <option value="android">Android APKs &amp; Mods</option>
+                                                    <option value="ios">iOS IPA / DEB &amp; Repos</option>
+                                                    <option value="windows">Windows Software</option>
+                                                    <option value="wordpress">WordPress Plugins &amp; Themes</option>
+                                                    <option value="support">Customer &amp; Live Support</option>
+                                                </select>
+
+                                                <label for="revTitle"
+                                                    style="display:block; margin-bottom:6px; font-size:0.86rem; color:var(--silver); font-weight:600;">Headline</label>
+                                                <input type="text" id="revTitle" name="title"
+                                                    class="review-form-control"
+                                                    placeholder="Summarize your experience..." required maxlength="120">
+
+                                                <label for="revComment"
+                                                    style="display:block; margin-bottom:6px; font-size:0.86rem; color:var(--silver); font-weight:600;">Detailed
+                                                    Feedback</label>
+                                                <textarea id="revComment" name="comment" rows="4"
+                                                    class="review-form-control"
+                                                    placeholder="Tell us what stood out or what we can improve..."
+                                                    required maxlength="1500"></textarea>
+
+                                                <label
+                                                    style="display:flex; align-items:center; gap:8px; margin-bottom:16px; color:var(--silver); font-size:0.86rem; cursor:pointer;">
+                                                    <input type="checkbox" name="wouldRecommend" value="true" checked
+                                                        style="accent-color: var(--gold); width:16px; height:16px;">
+                                                    I would recommend GPL Mods to friends
+                                                </label>
+
+                                                <button type="submit" class="filter-button" style="width:100%;">
+                                                    <i class="fas fa-paper-plane"></i> Publish Review
+                                                </button>
+                                    </form>
+                                </div>
+                            </div>
+    </main>
+
+    <%- include('../partials/footer') %>

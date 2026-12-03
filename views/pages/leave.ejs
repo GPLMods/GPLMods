@@ -352,26 +352,26 @@
                 </div>
             </div>
 
-            <!-- Destination Host -->
+            <!-- Destination Host (Provider Name Only - Raw Cloud URL Hidden) -->
             <div class="info-card">
                 <div class="info-card-left">
                     <div class="info-icon">
-                        <i class="fas fa-globe"></i>
+                        <i class="fas fa-cloud"></i>
                     </div>
                     <div class="info-meta">
-                        <div class="info-meta-label">Destination Server</div>
-                        <div class="info-meta-value"><%= destination %></div>
+                        <div class="info-meta-label">Cloud Provider</div>
+                        <div class="info-meta-value"><%= typeof providerName !== 'undefined' && providerName ? providerName : destination %></div>
                     </div>
                 </div>
                 <div class="destination-tag">
-                    <i class="fas fa-lock"></i> SSL Secured
+                    <i class="fas fa-lock"></i> 24h IP-Locked &amp; Masked
                 </div>
             </div>
 
-            <!-- Destination URL Preview -->
+            <!-- Masked Security Notice (Raw Cloud URL intentionally omitted to prevent direct copying) -->
             <div class="url-display-box">
-                <i class="fas fa-link"></i>
-                <span><%= targetUrl %></span>
+                <i class="fas fa-user-shield"></i>
+                <span>Protected 24-hour IP-bound gateway &bull; Bitly-masked redirection for <strong><%= typeof providerName !== 'undefined' && providerName ? providerName : destination %></strong></span>
             </div>
         </div>
 
@@ -397,8 +397,8 @@
             <a href="javascript:void(0)" onclick="window.smartGoBack('/')" data-fallback="/" class="btn-leave-back">
                 <i class="fas fa-arrow-left"></i> Stay on GPL Mods
             </a>
-            <a href="<%= targetUrl %>" id="proceedBtn" class="btn-leave-proceed" rel="noopener noreferrer">
-                Continue to External Site <i class="fas fa-external-link-alt"></i>
+            <a href="<%= typeof proceedUrl !== 'undefined' ? proceedUrl : targetUrl %>" id="proceedBtn" class="btn-leave-proceed" rel="noopener noreferrer">
+                Continue to <%= typeof providerName !== 'undefined' && providerName ? providerName : destination %> <i class="fas fa-external-link-alt"></i>
             </a>
         </div>
     </div>
@@ -426,7 +426,7 @@
     (function() {
         var secondsLeft = 5;
         var timerEl = document.getElementById('countdownSecs');
-        var targetUrl = <%- JSON.stringify(targetUrl || '') %>;
+        var targetUrl = <%- JSON.stringify((typeof proceedUrl !== 'undefined' ? proceedUrl : targetUrl) || '') %>;
         if (!targetUrl) {
             var proceedBtn = document.getElementById('proceedBtn');
             if (proceedBtn) targetUrl = proceedBtn.getAttribute('href') || '/';

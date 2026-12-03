@@ -144,6 +144,26 @@
                                     </div>
                                 </div>
 
+                                <!-- Google Fonts Animated Noto Emoji Mod Reactions -->
+                                <div class="gpl-mod-reactions-bar" id="modReactionsBar" data-file-id="<%= file._id %>">
+                                    <span style="font-size:0.78rem; color:var(--text-secondary); font-weight:700; text-transform:uppercase; letter-spacing:0.04em; margin-right:4px;">Reactions:</span>
+                                    <%
+                                        const reactionList = ['👍', '❤️', '🔥', '🚀', '🎉', '👏'];
+                                        const savedReacts = Array.isArray(file.reactions) ? file.reactions : [];
+                                        const currentUid = user ? String(user._id) : '';
+                                    %>
+                                    <% reactionList.forEach(em => {
+                                        const bucket = savedReacts.find(r => r.emoji === em);
+                                        const cnt = bucket && Array.isArray(bucket.users) ? bucket.users.length : 0;
+                                        const hasMe = currentUid && bucket && Array.isArray(bucket.users) && bucket.users.some(u => String(u) === currentUid);
+                                    %>
+                                        <button type="button" class="gpl-mod-react-btn <%= hasMe ? 'active' : '' %>" data-emoji="<%= em %>" onclick="reactToMod('<%= file._id %>', '<%= em %>', this)">
+                                            <span class="gpl-static-emoji" data-noto-emoji="<%= em %>" data-noto-size="20"><%= em %></span>
+                                            <span class="react-count"><%= cnt %></span>
+                                        </button>
+                                    <% }); %>
+                                </div>
+
 
 
                                 <!-- ======== DYNAMIC MAIN DOWNLOAD BUTTON & AGE GATE ======== -->
@@ -159,16 +179,21 @@
                                    }
                                 %>
 
-                                    <% let mainDownloadUrl=`/download-file/${file._id}`; let isMainAdSupported=false; if
+                                    <% const securedMainDl = (typeof createSecuredDownloadLink === 'function') ? createSecuredDownloadLink(file._id) : `/download-file/${file._id}`; let mainDownloadUrl = securedMainDl; let isMainAdSupported=false; if
                                         (showAds) { if (file.customAdLink) {
-                                        mainDownloadUrl=`/leave?url=${encodeURIComponent(file.customAdLink)}&name=${encodeURIComponent(file.name)}`;
+                                        mainDownloadUrl=(typeof createSecuredLeaveLink === 'function') ? createSecuredLeaveLink(file.customAdLink, file.name, 'Ad Mirror') : `/leave?url=${encodeURIComponent(file.customAdLink)}&name=${encodeURIComponent(file.name)}`;
                                         isMainAdSupported=true; } else if (linkvertiseEnabled && !isUploaderDistributor
                                         && !file.isMultiPart) { const
-                                        fullDownloadRoute=`${baseUrl}/download-file/${file._id}`; const
+                                        fullDownloadRoute=`${baseUrl}${securedMainDl}`; const
                                         adLink=generateAdLink(fullDownloadRoute);
-                                        mainDownloadUrl=`/leave?url=${encodeURIComponent(adLink)}&name=${encodeURIComponent(file.name)}`;
+                                        mainDownloadUrl=(typeof createSecuredLeaveLink === 'function') ? createSecuredLeaveLink(adLink, file.name, 'Download Mirror') : `/leave?url=${encodeURIComponent(adLink)}&name=${encodeURIComponent(file.name)}`;
                                         isMainAdSupported=true; } } %>
 
+                                        <% if (typeof isCrawler !== 'undefined' && isCrawler) { %>
+                                            <div class="crawler-download-hidden" style="background: rgba(255,215,0,0.06); border: 1px dashed rgba(255,215,0,0.35); padding: 14px 18px; border-radius: 12px; text-align: center; color: var(--silver); margin: 12px 0; font-size: 0.9em;">
+                                                <i class="fas fa-robot" style="color: var(--gold); margin-right: 6px;"></i> File download links and buttons are hidden for automated search crawlers.
+                                            </div>
+                                        <% } else { %>
                                         <div class="download-area">
                                             <% if (file.ageRating==='18+' ) { %>
                                                 <!-- === IT IS AN 18+ FILE === -->
@@ -191,8 +216,8 @@
                                                                         parts)</span>
                                                             </a>
                                                             <% } else if (file.externalDownloadUrl) { %>
-                                                                <!-- ✅ New: Handle direct external links (Distributor/Admin) -->
-                                                                <a href="/download-file/<%= file._id %>" rel="nofollow"
+                                                                <!-- Secured 24h IP-bound external download link -->
+                                                                <a href="<%= securedMainDl %>" rel="nofollow"
                                                                     class="download-button" style="text-align: center;">
                                                                     <i class="fas fa-external-link-alt"
                                                                         style="margin-right: 10px;"></i> External
@@ -268,7 +293,7 @@
                                                                                             <% } else if
                                                                                                 (file.externalDownloadUrl)
                                                                                                 { %>
-                                                                                                <a href="/download-file/<%= file._id %>" rel="nofollow"
+                                                                                                <a href="<%= securedMainDl %>" rel="nofollow"
                                                                                                     class="download-button"
                                                                                                     style="text-align: center;">
                                                                                                     <i class="fas fa-external-link-alt"
@@ -307,7 +332,7 @@
                                                                                                 <% } else if
                                                                                                     (file.externalDownloadUrl)
                                                                                                     { %>
-                                                                                                    <a href="/download-file/<%= file._id %>" rel="nofollow"
+                                                                                                    <a href="<%= securedMainDl %>" rel="nofollow"
                                                                                                         class="download-button"
                                                                                                         style="text-align: center;">
                                                                                                         <i class="fas fa-external-link-alt"
@@ -342,8 +367,7 @@
                                                         <% let finalMirrorUrl=mirror.url; if (showAds &&
                                                             linkvertiseEnabled && !isUploaderDistributor) {
                                                             finalMirrorUrl=generateAdLink(mirror.url); } const
-                                                            warningUrl=`/leave?url=${encodeURIComponent(finalMirrorUrl)}&name=${encodeURIComponent(file.name
-                                                            + ' - ' + mirror.providerName)}`; %>
+                                                            warningUrl=(typeof createSecuredLeaveLink === 'function') ? createSecuredLeaveLink(finalMirrorUrl, file.name + ' - ' + mirror.providerName, mirror.providerName) : `/leave?url=${encodeURIComponent(finalMirrorUrl)}&name=${encodeURIComponent(file.name + ' - ' + mirror.providerName)}`; %>
 
                                                             <a href="<%= warningUrl %>" target="_blank"
                                                                 rel="noopener noreferrer"
@@ -404,14 +428,15 @@
                                             </div>
                                             <% } %>
                                                 <!-- =================================================== -->
-                                                <!-- ======== 1-CLICK IOS INSTALLERS (Jailed & Jailbroken) ======== -->
-                                                <% const isIosDirect=(file.category==='ios-jailed' ||
-                                                    file.category==='ios-jailbroken' ); const
-                                                    hasDirectLink=!!file.directDownloadUrl; let
-                                                    hasSideloadPermission=false; if (user &&
-                                                    (user.membership==='premium' || user.role==='admin' || user.role==='owner' ||
-                                                    user.role==='distributor' )) { hasSideloadPermission=true; } if
-                                                    (isIosDirect && hasDirectLink) { %>
+                                        <!-- ======== 1-CLICK IOS INSTALLERS (Jailed & Jailbroken) ======== -->
+                                        <% } %>
+                                        <% const isIosDirect=(file.category==='ios-jailed' ||
+                                            file.category==='ios-jailbroken' ); const
+                                            hasDirectLink=!!file.directDownloadUrl; let
+                                            hasSideloadPermission=false; if (user &&
+                                            (user.membership==='premium' || user.role==='admin' || user.role==='owner' ||
+                                            user.role==='distributor' )) { hasSideloadPermission=true; } if
+                                            ((typeof isCrawler === 'undefined' || !isCrawler) && isIosDirect && hasDirectLink) { %>
                                                     <div class="install-panel"
                                                         style="background-color: var(--black); border: 1px solid #333; border-radius: 12px; padding: 20px; margin-top: 15px; margin-bottom: 25px; text-align: left;">
 
@@ -576,6 +601,11 @@
                                                             <button type="button" class="action-btn share-action"
                                                                 onclick="shareMod()">
                                                                 <i class="fas fa-share-alt"></i> Share Mod
+                                                            </button>
+                                                            <button type="button" class="action-btn"
+                                                                onclick="openEmbedMirrorModal()"
+                                                                style="border-color: rgba(255, 215, 0, 0.4); color: var(--gold);">
+                                                                <i class="fas fa-code"></i> Get It on GPLMods
                                                             </button>
                                                             <% if (user) { %>
                                                                 <form class="wishlist-action"
@@ -1355,9 +1385,13 @@
                                                 <%= new Date(version.createdAt).toLocaleDateString() %>
                                             </td>
                                             <td data-label="Link">
-                                                <a href="/download-file/<%= version._id %>" rel="nofollow" style="color: var(--gold, #ffd700); font-weight: 600; text-decoration: none;">
-                                                    <i class="fas fa-download"></i> Download
-                                                </a>
+                                                <% if (typeof isCrawler !== 'undefined' && isCrawler) { %>
+                                                    <span style="color: var(--silver); font-size: 0.82rem;"><i class="fas fa-robot"></i> Hidden</span>
+                                                <% } else { %>
+                                                    <a href="<%= (typeof createSecuredDownloadLink === 'function') ? createSecuredDownloadLink(version._id) : ('/download-file/' + version._id) %>" rel="nofollow" style="color: var(--gold, #ffd700); font-weight: 600; text-decoration: none;">
+                                                        <i class="fas fa-download"></i> Download
+                                                    </a>
+                                                <% } %>
                                             </td>
                                         </tr>
                                         <% }) %>
@@ -2087,7 +2121,9 @@
                             reportForm.addEventListener('submit', (e) => {
                                 if (!nativeSelect.value) {
                                     e.preventDefault();
-                                    alert('Please select a reason for reporting from the dropdown menu.');
+                                    window.gplDialog
+                                        ? window.gplDialog.alert('Please select a reason for reporting from the dropdown menu.', { title: 'Select Reason', danger: true })
+                                        : null;
                                     if (customSelect) {
                                         customSelect.style.borderColor = 'var(--red)';
                                         customSelect.style.boxShadow = '0 0 10px rgba(229, 57, 53, 0.5)';
@@ -2289,10 +2325,85 @@
                         navigator.clipboard.writeText(gatewayShareUrl);
                         if (window.showGplToast) {
                             window.showGplToast({ title: 'Link Copied', body: 'Mod gateway link copied to clipboard!' });
-                        } else {
-                            alert("Mod gateway link copied!");
+                        } else if (window.gplDialog) {
+                            window.gplDialog.alert('Mod gateway link copied!', { title: 'Link Copied' });
                         }
                     }
+                }
+
+                async function reactToMod(fileId, emoji, btnEl) {
+                    const isAuth = <%= user ? 'true' : 'false' %>;
+                    if (!isAuth) {
+                        if (window.gplDialog) {
+                            const goLogin = await window.gplDialog.confirm('Sign in to react with animated emojis on mods!', { title: 'Sign In Required', confirmText: 'Log In' });
+                            if (goLogin) window.location.href = '/login?returnTo=' + encodeURIComponent(window.location.pathname);
+                        }
+                        return;
+                    }
+                    try {
+                        const res = await fetch('/api/mods/' + encodeURIComponent(fileId) + '/react', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ emoji })
+                        });
+                        const data = await res.json();
+                        if (data && data.success && Array.isArray(data.reactions)) {
+                            const bar = document.getElementById('modReactionsBar');
+                            if (bar) {
+                                data.reactions.forEach(item => {
+                                    const b = bar.querySelector('[data-emoji="' + item.emoji + '"]');
+                                    if (!b) return;
+                                    b.classList.toggle('active', Boolean(item.reacted));
+                                    const c = b.querySelector('.react-count');
+                                    if (c) c.textContent = String(item.count || 0);
+                                });
+                            }
+                        }
+                    } catch (e) {}
+                }
+
+                function openEmbedMirrorModal() {
+                    const existing = document.getElementById('gplEmbedMirrorModal');
+                    if (existing) {
+                        existing.style.display = 'flex';
+                        return;
+                    }
+                    const origin = window.location.origin;
+                    const modId = '<%= String(file._id) %>';
+                    const mirrorUrl = origin + '/embed/mod/' + modId;
+                    const widgetSnippet =
+                        '<div data-gplmods-embed="' + modId + '" data-theme="dark"></div>\n' +
+                        '<script src="' + origin + '/js/gpl-embed-widget.js" defer><\/script>';
+
+                    const modal = document.createElement('div');
+                    modal.id = 'gplEmbedMirrorModal';
+                    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+                    modal.innerHTML =
+                        '<div style="background:var(--surface, #141414);color:var(--text-primary, #fff);border:1px solid var(--gold, #FFD700);border-radius:16px;padding:22px;max-width:540px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,0.6);">' +
+                            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+                                '<h3 style="margin:0;font-size:1.15rem;"><i class="fas fa-code" style="color:var(--gold);"></i> Embed Static Download Mirror</h3>' +
+                                '<button type="button" id="closeEmbedMirrorModal" style="background:transparent;border:none;color:var(--text-secondary);font-size:1.3rem;cursor:pointer;">&times;</button>' +
+                            '</div>' +
+                            '<p style="font-size:0.86rem;color:var(--text-secondary);margin-bottom:12px;">Add a lightweight <strong>Get It on GPLMods</strong> download mirror card to your website. It caches release metadata locally and auto-updates cleanly.</p>' +
+                            '<label style="font-size:0.78rem;font-weight:700;display:block;margin-bottom:4px;">Direct Static Mirror Page</label>' +
+                            '<div style="display:flex;gap:8px;margin-bottom:12px;">' +
+                                '<input type="text" readonly value="' + mirrorUrl + '" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--border-color, #333);background:var(--surface-secondary, #0a0a0a);color:var(--text-primary, #fff);font-size:0.82rem;">' +
+                                '<a href="' + mirrorUrl + '" target="_blank" class="btn btn-secondary" style="padding:8px 12px;border-radius:8px;text-decoration:none;font-size:0.82rem;">Preview</a>' +
+                            '</div>' +
+                            '<label style="font-size:0.78rem;font-weight:700;display:block;margin-bottom:4px;">Website Auto-Refresh Embed Code</label>' +
+                            '<textarea id="gplEmbedSnippetArea" readonly rows="3" style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--border-color, #333);background:var(--surface-secondary, #0a0a0a);color:var(--text-primary, #fff);font-size:0.8rem;font-family:monospace;"></textarea>' +
+                            '<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;">' +
+                                '<button type="button" id="copyEmbedSnippetBtn" class="btn btn-primary" style="padding:9px 18px;border-radius:8px;font-weight:700;">Copy Embed Code</button>' +
+                            '</div>' +
+                        '</div>';
+                    document.body.appendChild(modal);
+                    document.getElementById('gplEmbedSnippetArea').value = widgetSnippet;
+                    document.getElementById('closeEmbedMirrorModal').onclick = () => { modal.style.display = 'none'; };
+                    modal.onclick = (ev) => { if (ev.target === modal) modal.style.display = 'none'; };
+                    document.getElementById('copyEmbedSnippetBtn').onclick = () => {
+                        navigator.clipboard.writeText(widgetSnippet);
+                        if (window.showGplToast) window.showGplToast({ title: 'Embed Code Copied', body: 'Auto-updating GPLMods widget snippet copied!' });
+                    };
                 }
             </script>
             <%- include('../partials/video-ad-modal') %>

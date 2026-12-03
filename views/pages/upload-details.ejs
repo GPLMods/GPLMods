@@ -3673,7 +3673,10 @@ document.addEventListener('DOMContentLoaded', () => {
                             </button>
                         `).join('');
                         snapshotList.querySelectorAll('[data-snapshot-id]').forEach(button => button.addEventListener('click', async () => {
-                            if (!confirm('Restore this saved version? Current unsaved changes will be overwritten.')) return;
+                            const ok = window.gplDialog
+                                ? await window.gplDialog.confirm('Restore this saved version? Current unsaved changes will be overwritten.', { title: 'Restore Draft Snapshot?' })
+                                : true;
+                            if (!ok) return;
                             await fetch(`/api/mods/<%= fileId %>/snapshots/${button.dataset.snapshotId}/restore`, { method: 'POST' });
                             window.location.reload();
                         }));

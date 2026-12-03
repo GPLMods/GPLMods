@@ -336,6 +336,26 @@ const CustomDashboard = () => {
           </a>
 
           <a 
+            href="/admin/events" 
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#ffb74d', backgroundColor: 'rgba(255,152,0,0.12)', border: '1px solid rgba(255,152,0,0.3)', padding: '7px 12px', borderRadius: '8px', textDecoration: 'none', fontWeight: 600, fontSize: '12px', lineHeight: 1.4, transition: 'all 0.2s', flexShrink: 0 }}
+            onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'rgba(255,152,0,0.25)'; }}
+            onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'rgba(255,152,0,0.12)'; }}
+            title="Regional Events & Festivals"
+          >
+            <Icon icon="Calendar" size={13} /> Events
+          </a>
+
+          <a 
+            href="/admin/mailbox" 
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#38bdf8', backgroundColor: 'rgba(56,189,248,0.12)', border: '1px solid rgba(56,189,248,0.3)', padding: '7px 12px', borderRadius: '8px', textDecoration: 'none', fontWeight: 600, fontSize: '12px', lineHeight: 1.4, transition: 'all 0.2s', flexShrink: 0 }}
+            onMouseEnter={e => { e.currentTarget.style.backgroundColor = 'rgba(56,189,248,0.25)'; }}
+            onMouseLeave={e => { e.currentTarget.style.backgroundColor = 'rgba(56,189,248,0.12)'; }}
+            title="Unified Admin Mailbox, Auto-Replies, AI Drafts & Email Logs"
+          >
+            <Icon icon="Mail" size={13} /> Mailbox
+          </a>
+
+          <a 
             href="/home" 
             target="_blank" 
             rel="noopener noreferrer" 
@@ -352,9 +372,30 @@ const CustomDashboard = () => {
       {/* ═══ STAT CARDS ═══ */}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', marginBottom: '24px' }}>
         <StatCard icon="Users" label="Total Users" value={(stats.totalUsers || 0).toLocaleString()} delta={stats.newUsersThisMonth} accentColor={C.blue} />
+        <StatCard icon="Cpu" label="Bot & Tool Accounts" value={(stats.totalBotAccounts || 0).toLocaleString()} accentColor="#a855f7" />
         <StatCard icon="Package" label="Total Mods" value={(stats.totalMods || 0).toLocaleString()} delta={stats.newModsThisMonth} accentColor={C.gold} />
         <StatCard icon="Download" label="Total Downloads" value={(stats.totalDownloads || 0).toLocaleString()} accentColor={C.green} />
         <StatCard icon="Eye" label="Total Views" value={(stats.totalViews || 0).toLocaleString()} accentColor={C.purple} />
+      </div>
+
+      {/* ═══ AUTOMATION & SERVICE ACCOUNTS SUMMARY ═══ */}
+      <div style={{ ...cardStyle('#a855f7'), marginBottom: '24px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '14px' }}>
+        <div>
+          <Text style={{ color: '#22d3ee', fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+            Automation & Service Fleet
+          </Text>
+          <Text style={{ color: C.textMuted, fontSize: '13px', marginTop: '4px' }}>
+            Bot Role Accounts: <strong style={{ color: '#c084fc' }}>{stats.botRoleAccounts || 0}</strong> &bull; Tool Accounts: <strong style={{ color: '#22d3ee' }}>{stats.toolAccounts || 0}</strong> &bull; Total Automated Accounts: <strong style={{ color: C.gold }}>{stats.totalBotAccounts || 0}</strong>
+          </Text>
+        </div>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <a href="/admin/resources/User?filters.role=bot" style={{ padding: '7px 14px', borderRadius: '8px', background: 'rgba(168,85,247,0.16)', border: '1px solid rgba(168,85,247,0.55)', color: '#e9d5ff', fontSize: '12px', fontWeight: 600, textDecoration: 'none' }}>
+            Filter Bot Role ({stats.botRoleAccounts || 0})
+          </a>
+          <a href="/admin/resources/User?filters.isBot=true" style={{ padding: '7px 14px', borderRadius: '8px', background: 'rgba(34,211,238,0.14)', border: '1px solid rgba(34,211,238,0.5)', color: '#a5f3fc', fontSize: '12px', fontWeight: 600, textDecoration: 'none' }}>
+            All Bot &amp; Tool Flags ({stats.totalBotAccounts || 0})
+          </a>
+        </div>
       </div>
 
       {/* ═══ ACTION REQUIRED ═══ */}
@@ -422,7 +463,14 @@ const CustomDashboard = () => {
                     <tr key={i} style={{ borderBottom: `1px solid ${C.border}` }}>
                       <td style={{ padding: '10px 0', color: C.text, fontSize: '13px', fontWeight: 500 }}>{u.username}</td>
                       <td style={{ padding: '10px 0' }}>
-                        <span style={{ fontSize: '11px', padding: '3px 8px', borderRadius: '6px', backgroundColor: u.role === 'admin' ? `${C.gold}20` : `${C.blue}20`, color: u.role === 'admin' ? C.gold : C.blue, fontWeight: 600 }}>{u.role || 'user'}</span>
+                        <span style={{
+                          fontSize: '11px',
+                          padding: '3px 8px',
+                          borderRadius: '6px',
+                          backgroundColor: u.role === 'owner' ? `${C.red}22` : u.role === 'admin' ? `${C.gold}20` : u.role === 'bot' ? 'rgba(168,85,247,0.22)' : `${C.blue}20`,
+                          color: u.role === 'owner' ? C.red : u.role === 'admin' ? C.gold : u.role === 'bot' ? '#22d3ee' : C.blue,
+                          fontWeight: 600
+                        }}>{u.role || 'user'}</span>
                       </td>
                       <td style={{ padding: '10px 0', color: C.textMuted, fontSize: '12px', textAlign: 'right' }}>{fmtDate(u.date)}</td>
                     </tr>

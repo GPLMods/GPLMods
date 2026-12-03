@@ -68,7 +68,7 @@
                 <span><i class="fas fa-clock"></i> <%= new Date(issue.createdAt).toLocaleString() %></span>
                 <span><i class="fas fa-eye"></i> <%= issue.views %> Views</span>
                 <% if (user && issue.author && user._id.toString() === issue.author._id.toString()) { %>
-                    <form action="/community/<%= issue.slug %>/delete" method="POST" onsubmit="return confirm('Delete this question and all its replies? This cannot be undone.');" style="margin: 0 0 0 auto;">
+                    <form action="/community/<%= issue.slug %>/delete" method="POST" data-gpl-confirm="Delete this question and all its replies? This cannot be undone." data-gpl-confirm-title="Delete Question?" data-gpl-confirm-danger="true" style="margin: 0 0 0 auto;">
                         <button type="submit" class="delete-post-btn"><i class="fas fa-trash"></i> Delete Question</button>
                     </form>
                 <% } %>
@@ -141,7 +141,7 @@
                         <div style="margin-top: auto; display: flex; justify-content: space-between; align-items: flex-end; padding-top: 15px;">
                             <span style="color: #666; font-size: 0.8em;"><%= timeAgo(reply.createdAt) %></span>
                             <% if (user && reply.author && user._id.toString() === reply.author._id.toString()) { %>
-                                <form action="/community/<%= issue.slug %>/reply/<%= reply._id %>/delete" method="POST" onsubmit="return confirm('Delete this reply? This cannot be undone.');" style="margin: 0 0 0 auto;">
+                                <form action="/community/<%= issue.slug %>/reply/<%= reply._id %>/delete" method="POST" data-gpl-confirm="Delete this reply? This cannot be undone." data-gpl-confirm-title="Delete Reply?" data-gpl-confirm-danger="true" style="margin: 0 0 0 auto;">
                                     <button type="submit" class="delete-post-btn"><i class="fas fa-trash"></i> Delete Reply</button>
                                 </form>
                             <% } %>

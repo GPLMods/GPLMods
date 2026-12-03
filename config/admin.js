@@ -36,6 +36,10 @@ const VpnCache = require('../models/vpnCache');
 const SourceCode = require('../models/sourceCode');
 const StaticPage = require('../models/staticPage');
 const AIKnowledge = require('../models/aiKnowledge');
+const SiteEvent = require('../models/siteEvent');
+const SiteReview = require('../models/siteReview');
+const MailboxMessage = require('../models/mailboxMessage');
+const EmailLog = require('../models/emailLog');
 const ModTemplate = require('../models/modTemplate');
 const Club = require('../models/community/club');
 const ClubChannel = require('../models/community/clubChannel');
@@ -269,6 +273,23 @@ async function createAdminRouter() {
 
                 const totalUsers = await User.countDocuments();
                 const newUsersThisMonth = await User.countDocuments({ createdAt: { $gte: startOfMonth } });
+                const totalBotAccounts = await User.countDocuments({ $or: [{ role: 'bot' }, { isBot: true }, { isToolAccount: true }] });
+                const botRoleAccounts = await User.countDocuments({ role: 'bot' });
+                const toolAccounts = await User.countDocuments({ $or: [{ isToolAccount: true }, { botCategory: 'tool' }] });
+                const serviceAutomationAccounts = await User.countDocuments({
+                    $or: [
+                        { role: 'bot' },
+                        { isBot: true },
+                        { isToolAccount: true }
+                    ]
+                });
+                const recentBotAccounts = await User.find({
+                    $or: [{ role: 'bot' }, { isBot: true }, { isToolAccount: true }]
+                })
+                    .sort({ createdAt: -1 })
+                    .limit(6)
+                    .select('username role isBot isToolAccount botCategory createdAt')
+                    .lean();
 
                 const totalMods = await File.countDocuments();
                 const newModsThisMonth = await File.countDocuments({ createdAt: { $gte: startOfMonth } });
@@ -334,7 +355,26 @@ async function createAdminRouter() {
                     .lean();
 
                 return {
-                    stats: { totalUsers, newUsersThisMonth, totalMods, newModsThisMonth, totalDownloads, totalViews },
+                    stats: {
+                        totalUsers,
+                        newUsersThisMonth,
+                        totalBotAccounts,
+                        botRoleAccounts,
+                        toolAccounts,
+                        serviceAutomationAccounts,
+                        totalMods,
+                        newModsThisMonth,
+                        totalDownloads,
+                        totalViews
+                    },
+                    automationAccounts: recentBotAccounts.map(b => ({
+                        username: b.username,
+                        role: b.role,
+                        isBot: Boolean(b.isBot),
+                        isToolAccount: Boolean(b.isToolAccount),
+                        botCategory: b.botCategory || (b.role === 'bot' ? 'automation' : 'tool'),
+                        date: b.createdAt
+                    })),
                     actionRequired: { pendingReports, pendingApprovals, openTickets },
                     modsByPlatform,
                     uploadChartData,
@@ -360,10 +400,10 @@ async function createAdminRouter() {
                 resource: User,
                 options: {
                     navigation: usersNav,
-                    listProperties: ['profileImageKey', '_id', 'username', 'cardId', 'dateOfBirth', 'forumPoints', 'email', 'role', 'membership', 'isVerifiedAccount', 'isBanned', 'lastSeen'],
-                    filterProperties: ['username', 'email', 'role', 'membership', 'isVerifiedAccount', 'isBanned', 'cardId'],
-                    showProperties: ['_id', 'username', 'email', 'cardId', 'showCardVerifiedBadge', 'cardVerifiedBadgeOrder', 'role', 'membership', 'membershipExpiresAt', 'subscriptionId', 'membershipPlan', 'isVerified', 'isBanned', 'banReason', 'createdAt', 'lastSeen', 'bio', 'isVerifiedAccount', 'verifiedBadgeText', 'profileLottieBadges', 'country', 'socialLinks.telegram', 'socialLinks.discord', 'socialLinks.website', 'socialLinks.youtube', 'socialLinks.github', 'socialLinks.twitter', 'socialLinks.linkedin', 'socialLinks.reddit', 'socialLinks.instagram', 'socialLinks.facebook', 'socialLinks.threads', 'socialLinks.gravatar', 'socialLinks.whatsapp'],
-                    editProperties: ['username', 'dateOfBirth', 'forumPoints', 'email', 'role', 'showCardVerifiedBadge', 'cardVerifiedBadgeOrder', 'membership', 'membershipExpiresAt', 'subscriptionId', 'membershipPlan', 'isVerified', 'isBanned', 'banReason', 'bio', 'isVerifiedAccount', 'verifiedBadgeText', 'profileLottieBadges', 'country', 'newPassword', 'socialLinks.telegram', 'socialLinks.discord', 'socialLinks.website', 'socialLinks.youtube', 'socialLinks.github', 'socialLinks.twitter', 'socialLinks.linkedin', 'socialLinks.reddit', 'socialLinks.instagram', 'socialLinks.facebook', 'socialLinks.threads', 'socialLinks.gravatar', 'socialLinks.whatsapp'],
+                    listProperties: ['profileImageKey', '_id', 'username', 'cardId', 'dateOfBirth', 'forumPoints', 'email', 'role', 'isBot', 'isToolAccount', 'botCategory', 'membership', 'isVerifiedAccount', 'isBanned', 'lastSeen'],
+                    filterProperties: ['username', 'email', 'role', 'isBot', 'isToolAccount', 'botCategory', 'membership', 'isVerifiedAccount', 'isBanned', 'cardId'],
+                    showProperties: ['_id', 'username', 'email', 'cardId', 'showCardVerifiedBadge', 'cardVerifiedBadgeOrder', 'role', 'isBot', 'isToolAccount', 'botCategory', 'membership', 'membershipExpiresAt', 'subscriptionId', 'membershipPlan', 'isVerified', 'isBanned', 'banReason', 'createdAt', 'lastSeen', 'bio', 'isVerifiedAccount', 'verifiedBadgeText', 'profileLottieBadges', 'country', 'socialLinks.telegram', 'socialLinks.discord', 'socialLinks.website', 'socialLinks.youtube', 'socialLinks.github', 'socialLinks.twitter', 'socialLinks.linkedin', 'socialLinks.reddit', 'socialLinks.instagram', 'socialLinks.facebook', 'socialLinks.threads', 'socialLinks.gravatar', 'socialLinks.whatsapp'],
+                    editProperties: ['username', 'dateOfBirth', 'forumPoints', 'email', 'role', 'isBot', 'isToolAccount', 'botCategory', 'showCardVerifiedBadge', 'cardVerifiedBadgeOrder', 'membership', 'membershipExpiresAt', 'subscriptionId', 'membershipPlan', 'isVerified', 'isBanned', 'banReason', 'bio', 'isVerifiedAccount', 'verifiedBadgeText', 'profileLottieBadges', 'country', 'newPassword', 'socialLinks.telegram', 'socialLinks.discord', 'socialLinks.website', 'socialLinks.youtube', 'socialLinks.github', 'socialLinks.twitter', 'socialLinks.linkedin', 'socialLinks.reddit', 'socialLinks.instagram', 'socialLinks.facebook', 'socialLinks.threads', 'socialLinks.gravatar', 'socialLinks.whatsapp'],
                     properties: {
                         password: { isVisible: false },
                         newPassword: { type: 'password', label: 'New Password (leave blank to keep unchanged)' },
@@ -414,6 +454,8 @@ async function createAdminRouter() {
                             availableValues: [
                                 { value: 'member', label: 'Member' },
                                 { value: 'distributor', label: 'Distributor' },
+                                { value: 'support', label: 'Support' },
+                                { value: 'bot', label: 'Bot' },
                                 { value: 'admin', label: 'Admin' },
                                 { value: 'owner', label: 'Owner' }
                             ],
@@ -421,14 +463,38 @@ async function createAdminRouter() {
                                 list: true,
                                 show: true,
                                 filter: true,
-                                edit: (context) => context?.currentAdmin?.role === 'owner',
-                                new: (context) => context?.currentAdmin?.role === 'owner'
+                                edit: (context) => context?.currentAdmin?.role === 'owner' || context?.currentAdmin?.role === 'admin',
+                                new: (context) => context?.currentAdmin?.role === 'owner' || context?.currentAdmin?.role === 'admin'
                             },
-                            description: 'Security: Only the Owner can modify user roles.'
+                            description: 'Security: Owner/Admin can assign roles (Bot role highlights automated service/tool accounts).'
+                        },
+                        isBot: {
+                            type: 'boolean',
+                            label: 'Automated Bot Account',
+                            description: 'Marks account as an automated bot or service worker.'
+                        },
+                        isToolAccount: {
+                            type: 'boolean',
+                            label: 'Tool / Service Account',
+                            description: 'Marks account as created for automated tools/services.'
+                        },
+                        botCategory: {
+                            availableValues: [
+                                { value: '', label: 'None' },
+                                { value: 'automation', label: 'Task Automation' },
+                                { value: 'tool', label: 'Utility / Tool Service' },
+                                { value: 'crawler', label: 'Search / Link Crawler' },
+                                { value: 'ai', label: 'AI Assistant' },
+                                { value: 'moderation', label: 'Moderation Bot' },
+                                { value: 'sync', label: 'Repo / CDN Sync' }
+                            ],
+                            description: 'Optional classification for bot & tool automation accounts.'
                         },
                         membership: {
                             availableValues: [
                                 { value: 'free', label: 'Free Member' },
+                                { value: 'developer', label: 'GPL Developer (API Tier)' },
+                                { value: 'GPLDeveloper', label: 'GPLDeveloper (Legacy Alias)' },
                                 { value: 'GPLLite', label: 'GPLLite' },
                                 { value: 'GPLPlus', label: 'GPLPlus' },
                                 { value: 'lite', label: 'Lite (Legacy)' },
@@ -748,16 +814,23 @@ async function createAdminRouter() {
                         },
                         edit: { 
                             isAccessible: true,
-                            before: async (request) => {
+                            before: async (request, context) => {
                                 if (request.payload.virusTotalId) request.payload.virusTotalId = extractVTId(request.payload.virusTotalId);
                                 Object.keys(request.payload).forEach(key => {
                                     if (key.startsWith('downloadParts.') && key.endsWith('.partVirusTotalId')) {
                                         request.payload[key] = extractVTId(request.payload[key]);
                                     }
                                 });
+                                const recId = request.params?.recordId;
+                                if (recId) {
+                                    try {
+                                        const existingFile = await File.findById(recId).lean();
+                                        context._prevFileDoc = existingFile;
+                                    } catch (_) {}
+                                }
                                 return request;
                             },
-                            after: async (response) => {
+                            after: async (response, request, context) => {
                                 if (response.record && response.record.params && response.record.params._id) {
                                     const fileId = response.record.params._id;
                                     const vtId = response.record.params.virusTotalId;
@@ -767,6 +840,18 @@ async function createAdminRouter() {
                                         if (typeof global.pollVirusTotalInBackground === 'function') {
                                             global.pollVirusTotalInBackground(fileId);
                                         }
+                                    }
+                                    if (typeof global.notifySearchEnginesIfLive === 'function') {
+                                        try {
+                                            const updatedFile = await File.findById(fileId);
+                                            if (updatedFile && updatedFile.status === 'live') {
+                                                const becameLive = context?._prevFileDoc ? context._prevFileDoc.status !== 'live' : false;
+                                                await global.notifySearchEnginesIfLive(updatedFile, {
+                                                    prevDoc: context?._prevFileDoc || null,
+                                                    becameLive
+                                                });
+                                            }
+                                        } catch (_) {}
                                     }
                                 }
                                 return response;
@@ -1752,6 +1837,46 @@ async function createAdminRouter() {
                     properties: {
                         keywords: { type: 'textarea', description: 'Comma-separated keywords or search triggers.' },
                         response: { type: 'richtext', description: 'Rich-text formatted response provided by the AI assistant.' }
+                    }
+                }
+            },
+            {
+                resource: SiteEvent,
+                options: {
+                    navigation: systemNav,
+                    listProperties: ['title', 'countryCode', 'durationType', 'startDate', 'endDate', 'effectType', 'repeatYearly', 'isActive'],
+                    filterProperties: ['title', 'countryCode', 'effectType', 'isGlobalEvent', 'isActive'],
+                    showProperties: ['title', 'slug', 'countryCode', 'countryName', 'durationType', 'startDate', 'endDate', 'repeatYearly', 'isGlobalEvent', 'headerText', 'logoColor', 'accentColor', 'effectType', 'emojiDecoration', 'isActive', 'priority', 'notes'],
+                    editProperties: ['title', 'countryCode', 'countryName', 'durationType', 'startDate', 'endDate', 'repeatYearly', 'isGlobalEvent', 'headerText', 'logoColor', 'accentColor', 'effectType', 'emojiDecoration', 'isActive', 'priority', 'notes']
+                }
+            },
+            {
+                resource: SiteReview,
+                options: {
+                    navigation: communityNav,
+                    listProperties: ['authorName', 'rating', 'platformFocus', 'title', 'status', 'verifiedMember', 'createdAt'],
+                    showProperties: ['authorName', 'rating', 'platformFocus', 'title', 'comment', 'wouldRecommend', 'helpfulCount', 'status', 'staffReply.text', 'staffReply.repliedBy'],
+                    editProperties: ['status', 'staffReply.text', 'staffReply.repliedBy', 'rating', 'platformFocus']
+                }
+            },
+            {
+                resource: MailboxMessage,
+                options: {
+                    navigation: moderationNav,
+                    listProperties: ['mailboxChannel', 'fromEmail', 'toEmail', 'subject', 'status', 'sourceProvider', 'createdAt'],
+                    showProperties: ['mailboxChannel', 'fromEmail', 'fromName', 'toEmail', 'subject', 'textBody', 'aiAnalysis.intent', 'aiAnalysis.summary', 'status', 'r2RawEmailKey', 'd1ThreadId', 'createdAt'],
+                    editProperties: ['mailboxChannel', 'status']
+                }
+            },
+            {
+                resource: EmailLog,
+                options: {
+                    navigation: systemNav,
+                    listProperties: ['direction', 'category', 'to', 'subject', 'status', 'provider', 'createdAt'],
+                    showProperties: ['direction', 'category', 'to', 'from', 'subject', 'textPreview', 'status', 'provider', 'providerMessageId', 'errorMessage', 'triggeredBy', 'createdAt'],
+                    actions: {
+                        new: { isAccessible: false },
+                        edit: { isAccessible: false }
                     }
                 }
             }

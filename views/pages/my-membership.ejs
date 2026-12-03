@@ -456,9 +456,11 @@
     <!-- Active Membership Hero Card -->
     <%
         const isStaffOrDistributor = ['owner', 'admin', 'support', 'distributor'].includes(user.role);
+        const isDevTier = (user.membership === 'developer' || user.membership === 'GPLDeveloper');
+        const isPlusOrDev = (user.membership === 'plus' || user.membership === 'GPLPlus' || user.membership === 'premium' || isDevTier);
         const canCancelSub = !isStaffOrDistributor || (typeof hasPurchasedTier !== 'undefined' && hasPurchasedTier);
     %>
-    <div class="membership-hero-card <%= (user.membership === 'plus' || ['owner', 'admin', 'support'].includes(user.role)) ? 'tier-plus' : (user.membership === 'lite' ? 'tier-lite' : (user.role === 'distributor' ? 'tier-plus' : 'tier-free')) %>">
+    <div class="membership-hero-card <%= (isPlusOrDev || ['owner', 'admin', 'support'].includes(user.role)) ? 'tier-plus' : (user.membership === 'lite' ? 'tier-lite' : (user.role === 'distributor' ? 'tier-plus' : 'tier-free')) %>">
         <div class="hero-top-strip"></div>
 
         <div class="membership-header-row">
@@ -466,7 +468,9 @@
                 <div style="position: relative; width: 72px; height: 72px; flex-shrink: 0;">
                     <img src="<%= userAvatar %>" alt="<%= user.username %>" onerror="this.onerror=null; this.src=(this.alt==='GPLMods'||'<%= user.username %>'==='GPLMods')?'/images/team-logo.png':'/images/default-avatar.png';" style="width: 72px; height: 72px; border-radius: 50%; object-fit: cover; border: 2px solid var(--gold); background: #111;">
                     <div style="position: absolute; bottom: -3px; right: -3px; width: 30px; height: 30px; border-radius: 50%; background: #141414; border: 1.5px solid var(--gold); display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 2px; box-shadow: 0 2px 6px rgba(0,0,0,0.8);">
-                        <% if (user.role === 'owner' || user.role === 'admin' || user.role === 'support' || user.membership === 'plus') { %>
+                        <% if (isDevTier) { %>
+                            <i class="fas fa-code" style="color: #a855f7; font-size: 0.85rem;"></i>
+                        <% } else if (user.role === 'owner' || user.role === 'admin' || user.role === 'support' || isPlusOrDev) { %>
                             <img src="/images/gpl-plus.png" alt="GPL Plus" style="width: 100%; height: 100%; object-fit: contain;">
                         <% } else if (user.membership === 'lite') { %>
                             <img src="/images/gpl-lite.png" alt="GPL Lite" style="width: 100%; height: 100%; object-fit: contain;">
@@ -617,7 +621,7 @@
                 <div class="perk-icon"><i class="fas fa-upload"></i></div>
                 <div class="perk-info">
                     <h4>Upload Capacity Slots</h4>
-                    <p>You have <strong><%= user.membership === 'plus' ? '10' : (user.membership === 'lite' ? '5' : '3') %> upload slots</strong> with automatic slot restoration once files go live.</p>
+                    <p>You have <strong><%= isDevTier ? '25' : (isPlusOrDev ? '10' : (user.membership === 'lite' ? '5' : '3')) %> upload slots</strong> with automatic slot restoration once files go live.</p>
                 </div>
             </div>
 
@@ -625,39 +629,47 @@
                 <div class="perk-icon"><i class="fas fa-file-archive"></i></div>
                 <div class="perk-info">
                     <h4>Max Upload File Limit</h4>
-                    <p>Upload large mod releases up to <strong><%= user.membership === 'plus' ? '2.0 GB' : (user.membership === 'lite' ? '600 MB' : '300 MB') %></strong> directly.</p>
+                    <p>Upload large mod releases up to <strong><%= isDevTier ? '4.0 GB' : (isPlusOrDev ? '2.0 GB' : (user.membership === 'lite' ? '600 MB' : '300 MB')) %></strong> directly.</p>
                 </div>
             </div>
 
-            <div class="perk-card <%= (user.membership === 'plus' || user.membership === 'lite') ? 'enabled' : 'disabled' %>">
+            <div class="perk-card <%= (isPlusOrDev || user.membership === 'lite') ? 'enabled' : 'disabled' %>">
                 <div class="perk-icon"><i class="fas fa-ban"></i></div>
                 <div class="perk-info">
                     <h4>Popunder Ad Blocker</h4>
-                    <p><%= (user.membership === 'plus' || user.membership === 'lite') ? 'Popunder and intrusive redirect ads are permanently eliminated.' : 'Popunder ads enabled (upgrade to Lite/Plus to disable).' %></p>
+                    <p><%= (isPlusOrDev || user.membership === 'lite') ? 'Popunder and intrusive redirect ads are permanently eliminated.' : 'Popunder ads enabled (upgrade to Lite/Plus to disable).' %></p>
                 </div>
             </div>
 
-            <div class="perk-card <%= user.membership === 'plus' ? 'enabled' : 'disabled' %>">
+            <div class="perk-card <%= isPlusOrDev ? 'enabled' : 'disabled' %>">
                 <div class="perk-icon"><i class="fas fa-video-slash"></i></div>
                 <div class="perk-info">
                     <h4>100% Ad-Free Video Downloads</h4>
-                    <p><%= user.membership === 'plus' ? 'All video ads and interruptions removed entirely for instant downloads.' : 'Video ads play before download links. Included in GPL Plus.' %></p>
+                    <p><%= isPlusOrDev ? 'All video ads and interruptions removed entirely for instant downloads.' : 'Video ads play before download links. Included in GPL Plus.' %></p>
                 </div>
             </div>
 
-            <div class="perk-card <%= user.membership === 'plus' ? 'enabled' : 'disabled' %>">
+            <div class="perk-card <%= isPlusOrDev ? 'enabled' : 'disabled' %>">
                 <div class="perk-icon"><i class="fas fa-music"></i></div>
                 <div class="perk-info">
                     <h4>Dynamic Background Music Player</h4>
-                    <p><%= user.membership === 'plus' ? 'Stream ad-free background music directly from YouTube & YTMusic while browsing.' : 'Exclusive to GPL Plus members.' %></p>
+                    <p><%= isPlusOrDev ? 'Stream ad-free background music directly from YouTube & YTMusic while browsing.' : 'Exclusive to GPL Plus members.' %></p>
                 </div>
             </div>
 
-            <div class="perk-card <%= user.membership === 'plus' ? 'enabled' : 'disabled' %>">
+            <div class="perk-card <%= isPlusOrDev ? 'enabled' : 'disabled' %>">
                 <div class="perk-icon"><i class="fas fa-mobile-alt"></i></div>
                 <div class="perk-info">
                     <h4>1-Click IPA / DEB Installs</h4>
-                    <p><%= user.membership === 'plus' ? 'Direct one-tap installation links for AltStore, Sileo, TrollStore, and Zebra.' : 'Exclusive to GPL Plus members.' %></p>
+                    <p><%= isPlusOrDev ? 'Direct one-tap installation links for AltStore, Sileo, TrollStore, and Zebra.' : 'Exclusive to GPL Plus members.' %></p>
+                </div>
+            </div>
+
+            <div class="perk-card <%= (isDevTier || ['owner', 'admin'].includes(user.role)) ? 'enabled' : 'disabled' %>">
+                <div class="perk-icon"><i class="fas fa-terminal"></i></div>
+                <div class="perk-info">
+                    <h4>Developer API Suite (OAuth, GPL2Go &amp; Search)</h4>
+                    <p><%- (isDevTier || ['owner', 'admin'].includes(user.role)) ? 'Unlocked! Manage API keys &amp; apps in the <a href="/developer/api" style="color:var(--gold); font-weight:700;">Developer API Portal</a>.' : 'Exclusive to GPL Developer membership.' %></p>
                 </div>
             </div>
         </div>

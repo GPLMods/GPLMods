@@ -945,6 +945,14 @@ window.GPLHeaderCoordinator = {
             if (langBtn) langBtn.setAttribute('aria-expanded', 'false');
         }
 
+        // 1b. Theme Switcher Dropdown
+        const themeMenu = document.getElementById('theme-menu');
+        const themeBtn = document.getElementById('theme-btn');
+        if (themeMenu && except !== 'theme') {
+            themeMenu.classList.remove('show');
+            if (themeBtn) themeBtn.setAttribute('aria-expanded', 'false');
+        }
+
         // 2. Notification Dropdown
         const notifDrop = document.getElementById('headerNotifDropdown');
         const bellLink = document.getElementById('nav-bell-link');
@@ -999,6 +1007,25 @@ window.GPLHeaderCoordinator = {
         } else {
             langMenu.classList.remove('show');
             if (langBtn) langBtn.setAttribute('aria-expanded', 'false');
+        }
+    },
+
+    toggleThemeMenu(e) {
+        if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
+        const themeMenu = document.getElementById('theme-menu');
+        const themeBtn = document.getElementById('theme-btn');
+        if (!themeMenu) return;
+        const willOpen = !themeMenu.classList.contains('show');
+        this.closeAll(willOpen ? 'theme' : null);
+        if (willOpen) {
+            themeMenu.classList.add('show');
+            if (themeBtn) themeBtn.setAttribute('aria-expanded', 'true');
+        } else {
+            themeMenu.classList.remove('show');
+            if (themeBtn) themeBtn.setAttribute('aria-expanded', 'false');
         }
     },
 
@@ -1923,6 +1950,7 @@ function initializeMusicPlayer() {
 
     async function init() {
         const defaultTracks = [
+            { title: "It's GPL (Official Anthem)", src: '/audio/its-gpl-official-music.mp3', isOfficial: true },
             { title: 'You are Good Enough', src: '/audio/bgm-0.mp3' },
             { title: 'Whoopty', src: '/audio/bgm-1.mp3' },
             { title: 'Nekozilla', src: '/audio/bgm-2.mp3' },
@@ -2097,6 +2125,276 @@ function initializeNotificationsAndPWA() {
 
     // Re-check badge counts on page restore from bfcache or tab visibility change
     window.addEventListener('pageshow', () => calculateAndRenderBadge());
+
+    // Live Staff Support Notification Box (visible ONLY to admin, owner, support roles)
+    const staffSection = document.getElementById('staffSupportNotifSection');
+    const staffList = document.getElementById('staffSupportNotifList');
+    const staffBadge = document.getElementById('staffSupportLiveCountBadge');
+
+    function renderStaffSupportItem(n) {
+        const title = String(n.title || 'New Support Message').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+        const msg = String(n.message || n.body || '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+        const href = (n.link && typeof n.link === 'string') ? n.link : '/admin/support';
+        const unreadClass = n.isRead === false ? 'border-left: 3px solid #38bdf8;' : '';
+        return `<a href="${href}" class="notif-popup-item staff-support-notif-row" style="border:1px solid rgba(56,189,248,0.22); ${unreadClass} background:rgba(56,189,248,0.06);">
+            <div class="notif-icon-box" style="background:rgba(56,189,248,0.16); color:#38bdf8;"><i class="fas fa-headset"></i></div>
+            <div class="notif-popup-text">
+                <div class="notif-popup-title">${title}</div>
+                <div class="notif-popup-subtitle">${msg}</div>
+            </div>
+        </a>`;
+    }
+
+    async function loadStaffSupportNotifications() {
+        if (!staffSection || !staffList) return;
+        try {
+            const res = await fetch('/api/notifications/staff-support');
+            if (!res.ok) return;
+            const data = await res.json();
+            if (!data || !data.success) return;
+            if (staffBadge) {
+                staffBadge.textContent = data.unreadCount > 0 ? `${data.unreadCount} New` : `${data.openTicketsCount || 0} Open`;
+            }
+            if (Array.isArray(data.notifications) && data.notifications.length > 0) {
+                staffList.innerHTML = data.notifications.slice(0, 6).map(renderStaffSupportItem).join('');
+            }
+        } catch (_) {}
+    }
+
+    if (staffSection) {
+        loadStaffSupportNotifications();
+        const attachStaffSocket = () => {
+            const sock = window.socket || window.gplSupportSocket;
+            if (!sock) return false;
+            if (!sock.__gplStaffNotifBound) {
+                sock.__gplStaffNotifBound = true;
+                sock.emit('join_staff_notifications');
+                sock.on('staff_support_notification', (payload) => {
+                    if (!payload) return;
+                    if (staffList) {
+                        const existingEmpty = document.getElementById('staffSupportEmptySub');
+                        if (existingEmpty && staffList.children.length === 1) staffList.innerHTML = '';
+                        staffList.insertAdjacentHTML('afterbegin', renderStaffSupportItem({ ...payload, isRead: false }));
+                        while (staffList.children.length > 6) staffList.lastElementChild.remove();
+                    }
+                    if (bellLink) {
+                        const prev = parseInt(bellLink.getAttribute('data-personal') || '0', 10) || 0;
+                        bellLink.setAttribute('data-personal', String(prev + 1));
+                        calculateAndRenderBadge();
+                    }
+                    if (staffBadge) {
+                        staffBadge.textContent = 'New Alert!';
+                    }
+                });
+            }
+            return true;
+        };
+        if (!attachStaffSocket()) {
+            setTimeout(attachStaffSocket, 900);
+            setTimeout(attachStaffSocket, 2500);
+        }
+        if (bellLink) {
+            bellLink.addEventListener('click', () => loadStaffSupportNotifications());
+        }
+    }
+
+    // --- GLOBAL THEME ENGINE (DARK DEFAULT, LIGHT/OS SYNC FOR ALL, CUSTOM THEMES & PATTERNS FOR REGISTERED USERS) ---
+    function initThemeEngine() {
+        const root = document.documentElement;
+        const isAuth = Boolean(window.__GPL_IS_AUTH__);
+        const themeBtn = document.getElementById('theme-btn');
+        const themeMenu = document.getElementById('theme-menu');
+        const themeMeta = document.getElementById('gplThemeColorMeta');
+        const themeIcon = document.getElementById('theme-btn-icon');
+        const allowedThemes = ['classic-gold', 'cyber-neon', 'emerald-matrix', 'crimson-obsidian', 'royal-amethyst', 'arctic-cobalt', 'custom'];
+        const allowedPatterns = ['none', 'circuit-grid', 'hex-mesh', 'dots-matrix', 'diagonal-stripes', 'carbon-weave', 'aurora-waves', 'custom-image'];
+        const bgSizeMap = { auto: 'auto', cover: 'cover', contain: 'contain', 'tile-sm': '48px 48px', 'tile-md': '96px 96px', 'tile-lg': '160px 160px' };
+
+        function hexToRgba(hex, alpha) {
+            if (!/^#[0-9a-fA-F]{6}$/.test(hex || '')) return `rgba(255, 215, 0, ${alpha})`;
+            const r = parseInt(hex.slice(1, 3), 16);
+            const g = parseInt(hex.slice(3, 5), 16);
+            const b = parseInt(hex.slice(5, 7), 16);
+            return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+        }
+
+        function sanitizeBgUrl(url) {
+            if (!url || typeof url !== 'string') return '';
+            const u = url.trim();
+            if (/^https:\/\//i.test(u) || /^\/[a-zA-Z0-9_\-./]+$/.test(u) || /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(u)) {
+                if (!/["'()\\<>]/.test(u)) return u;
+            }
+            return '';
+        }
+
+        function clearCustomCssOverrides() {
+            ['--gpl-custom-accent', '--gpl-custom-accent-hover', '--gpl-custom-glow', '--background', '--surface', '--text-primary']
+                .forEach(prop => root.style.removeProperty(prop));
+        }
+
+        function applyCustomThemeVars(customTheme, activeSiteTheme) {
+            clearCustomCssOverrides();
+            const ct = (customTheme && typeof customTheme === 'object') ? customTheme : {};
+            const pat = allowedPatterns.includes(ct.bgPattern) ? ct.bgPattern : 'none';
+            const sizeKey = bgSizeMap[ct.bgSize] ? ct.bgSize : 'tile-md';
+            const opacityVal = Math.min(0.85, Math.max(0.03, Number(ct.bgOpacity || 0.16)));
+
+            if (isAuth && pat !== 'none') {
+                root.setAttribute('data-bg-pattern', pat);
+                root.setAttribute('data-bg-size', sizeKey);
+                root.style.setProperty('--gpl-custom-bg-size', bgSizeMap[sizeKey]);
+                root.style.setProperty('--gpl-custom-bg-opacity', String(opacityVal));
+                if (pat === 'custom-image') {
+                    const safeUrl = sanitizeBgUrl(ct.bgImageUrl);
+                    root.style.setProperty('--gpl-custom-bg-image', safeUrl ? `url("${safeUrl}")` : 'none');
+                } else {
+                    root.style.removeProperty('--gpl-custom-bg-image');
+                }
+            } else {
+                root.removeAttribute('data-bg-pattern');
+                root.removeAttribute('data-bg-size');
+                root.style.removeProperty('--gpl-custom-bg-image');
+            }
+
+            if (isAuth && activeSiteTheme === 'custom') {
+                if (/^#[0-9a-fA-F]{6}$/.test(ct.accentColor || '')) {
+                    root.style.setProperty('--gpl-custom-accent', ct.accentColor);
+                    root.style.setProperty('--gpl-custom-glow', hexToRgba(ct.accentColor, 0.42));
+                }
+                if (/^#[0-9a-fA-F]{6}$/.test(ct.accentHoverColor || '')) {
+                    root.style.setProperty('--gpl-custom-accent-hover', ct.accentHoverColor);
+                }
+                if (/^#[0-9a-fA-F]{6}$/.test(ct.backgroundColor || '')) {
+                    root.style.setProperty('--background', ct.backgroundColor);
+                }
+                if (/^#[0-9a-fA-F]{6}$/.test(ct.surfaceColor || '')) {
+                    root.style.setProperty('--surface', ct.surfaceColor);
+                }
+                if (/^#[0-9a-fA-F]{6}$/.test(ct.textColor || '')) {
+                    root.style.setProperty('--text-primary', ct.textColor);
+                }
+            }
+        }
+
+        function getMode() {
+            return root.getAttribute('data-color-preference') || localStorage.getItem('gpl_color_mode') || 'dark';
+        }
+        function getTheme() {
+            const t = root.getAttribute('data-site-theme') || localStorage.getItem('gpl_site_theme') || 'classic-gold';
+            return isAuth && allowedThemes.includes(t) ? t : 'classic-gold';
+        }
+        function getCustomTheme() {
+            if (window.__GPL_CUSTOM_THEME__ && typeof window.__GPL_CUSTOM_THEME__ === 'object') {
+                return window.__GPL_CUSTOM_THEME__;
+            }
+            try {
+                return JSON.parse(localStorage.getItem('gpl_custom_theme') || 'null') || {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function applyAppearance(prefMode, siteTheme, persistRemote = true, customThemeOverride = null) {
+            const cleanPref = ['dark', 'light', 'auto'].includes(prefMode) ? prefMode : 'dark';
+            const cleanTheme = (isAuth && allowedThemes.includes(siteTheme)) ? siteTheme : 'classic-gold';
+            const resolvedMode = cleanPref === 'auto'
+                ? ((window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark')
+                : cleanPref;
+            const customPayload = (customThemeOverride && typeof customThemeOverride === 'object') ? customThemeOverride : getCustomTheme();
+
+            localStorage.setItem('gpl_color_mode', cleanPref);
+            if (isAuth) {
+                localStorage.setItem('gpl_site_theme', cleanTheme);
+                window.__GPL_CUSTOM_THEME__ = customPayload;
+                try { localStorage.setItem('gpl_custom_theme', JSON.stringify(customPayload)); } catch (e) {}
+            }
+            root.setAttribute('data-color-preference', cleanPref);
+            root.setAttribute('data-color-mode', resolvedMode);
+            root.setAttribute('data-site-theme', cleanTheme);
+            applyCustomThemeVars(customPayload, cleanTheme);
+            if (themeMeta) themeMeta.setAttribute('content', resolvedMode === 'light' ? '#F7F7F5' : '#0a0a0a');
+            if (themeIcon) {
+                themeIcon.className = cleanPref === 'light' ? 'fas fa-sun' : (cleanPref === 'auto' ? 'fas fa-adjust' : 'fas fa-palette');
+            }
+
+            document.querySelectorAll('.theme-mode-chip').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.colorMode === cleanPref);
+            });
+            document.querySelectorAll('.theme-preset-chip').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.siteTheme === cleanTheme);
+            });
+
+            if (persistRemote) {
+                return fetch('/api/user/theme-preferences', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        colorMode: cleanPref,
+                        siteTheme: cleanTheme,
+                        customTheme: isAuth ? customPayload : undefined
+                    })
+                }).then(r => r.json()).catch(() => ({}));
+            }
+            return Promise.resolve({ success: true, colorMode: cleanPref, siteTheme: cleanTheme });
+        }
+
+        window.GPLThemeEngine = {
+            applyAppearance,
+            getMode,
+            getTheme,
+            getCustomTheme
+        };
+
+        applyAppearance(getMode(), getTheme(), false);
+
+        if (window.matchMedia) {
+            const mq = window.matchMedia('(prefers-color-scheme: light)');
+            const onOsChange = () => {
+                if (getMode() === 'auto') applyAppearance('auto', getTheme(), false);
+            };
+            if (typeof mq.addEventListener === 'function') mq.addEventListener('change', onOsChange);
+            else if (typeof mq.addListener === 'function') mq.addListener(onOsChange);
+        }
+
+        if (themeBtn && themeMenu) {
+            themeBtn.addEventListener('click', (e) => {
+                if (window.GPLHeaderCoordinator) window.GPLHeaderCoordinator.toggleThemeMenu(e);
+            });
+            themeMenu.addEventListener('click', (e) => e.stopPropagation());
+            document.addEventListener('click', (e) => {
+                if (!e.target.closest('.theme-dropdown-wrapper')) {
+                    themeMenu.classList.remove('show');
+                    themeBtn.setAttribute('aria-expanded', 'false');
+                }
+            });
+        }
+
+        document.querySelectorAll('.theme-mode-chip').forEach(btn => {
+            btn.addEventListener('click', () => {
+                applyAppearance(btn.dataset.colorMode, getTheme(), true);
+            });
+        });
+
+        document.querySelectorAll('.theme-preset-chip').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const targetTheme = btn.dataset.siteTheme;
+                if (!isAuth && targetTheme !== 'classic-gold') {
+                    if (window.showGplToast) {
+                        window.showGplToast({
+                            title: 'Registered Feature',
+                            body: 'Custom site themes are available for registered members. Sign in or register for free!',
+                            url: '/login'
+                        });
+                    } else {
+                        window.location.href = '/login';
+                    }
+                    return;
+                }
+                applyAppearance(getMode(), targetTheme, true);
+            });
+        });
+    }
+    initThemeEngine();
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
             calculateAndRenderBadge();
@@ -2425,3 +2723,276 @@ async function executeTranslation(targetLang, rootElement = document.body) {
         try { localStorage.setItem(CACHE_KEY, JSON.stringify(localDict)); } catch (e) { console.error('Cache full', e); }
     }
 }
+
+/* ============================================================================
+   CUSTOM IN-APP DIALOGS (NO BROWSER-STATIC alert/confirm/prompt) & CUSTOM SELECTS
+   ============================================================================ */
+(function initCustomUiFramework() {
+    let activeDialogBackdrop = null;
+
+    function ensureBackdrop() {
+        if (activeDialogBackdrop && document.body.contains(activeDialogBackdrop)) {
+            return activeDialogBackdrop;
+        }
+        const el = document.createElement('div');
+        el.className = 'gpl-dialog-backdrop';
+        el.setAttribute('role', 'dialog');
+        el.setAttribute('aria-modal', 'true');
+        document.body.appendChild(el);
+        activeDialogBackdrop = el;
+        return el;
+    }
+
+    function openDialog(opts) {
+        return new Promise((resolve) => {
+            const backdrop = ensureBackdrop();
+            const isDanger = Boolean(opts.danger);
+            const showCancel = opts.mode === 'confirm' || opts.mode === 'prompt';
+            const showInput = opts.mode === 'prompt';
+
+            backdrop.innerHTML = '';
+            const card = document.createElement('div');
+            card.className = 'gpl-dialog-card';
+
+            const header = document.createElement('div');
+            header.className = 'gpl-dialog-header';
+
+            const icon = document.createElement('div');
+            icon.className = 'gpl-dialog-icon' + (isDanger ? ' danger' : '');
+            const iconI = document.createElement('i');
+            iconI.className = isDanger ? 'fas fa-exclamation-triangle' : (showInput ? 'fas fa-edit' : 'fas fa-shield-alt');
+            icon.appendChild(iconI);
+
+            const titleEl = document.createElement('h3');
+            titleEl.className = 'gpl-dialog-title';
+            titleEl.textContent = opts.title || (opts.mode === 'confirm' ? 'Confirm Action' : (showInput ? 'Input Required' : 'Notice'));
+
+            header.appendChild(icon);
+            header.appendChild(titleEl);
+            card.appendChild(header);
+
+            const msgEl = document.createElement('p');
+            msgEl.className = 'gpl-dialog-message';
+            msgEl.textContent = String(opts.message || '');
+            card.appendChild(msgEl);
+
+            let inputEl = null;
+            if (showInput) {
+                inputEl = document.createElement('input');
+                inputEl.type = 'text';
+                inputEl.className = 'gpl-dialog-input';
+                inputEl.value = opts.defaultValue != null ? String(opts.defaultValue) : '';
+                if (opts.readOnly) inputEl.readOnly = true;
+                card.appendChild(inputEl);
+            }
+
+            const actions = document.createElement('div');
+            actions.className = 'gpl-dialog-actions';
+
+            const cleanup = (result) => {
+                document.removeEventListener('keydown', onKeyDown);
+                backdrop.classList.remove('open');
+                setTimeout(() => {
+                    if (backdrop.parentNode && !backdrop.classList.contains('open')) {
+                        backdrop.innerHTML = '';
+                    }
+                }, 180);
+                resolve(result);
+            };
+
+            const onKeyDown = (e) => {
+                if (e.key === 'Escape') cleanup(opts.mode === 'confirm' ? false : null);
+                else if (e.key === 'Enter' && !showInput) cleanup(opts.mode === 'confirm' ? true : undefined);
+            };
+
+            if (showCancel) {
+                const cancelBtn = document.createElement('button');
+                cancelBtn.type = 'button';
+                cancelBtn.className = 'gpl-dialog-btn gpl-dialog-btn-cancel';
+                cancelBtn.textContent = opts.cancelText || 'Cancel';
+                cancelBtn.onclick = () => cleanup(opts.mode === 'confirm' ? false : null);
+                actions.appendChild(cancelBtn);
+            }
+
+            const okBtn = document.createElement('button');
+            okBtn.type = 'button';
+            okBtn.className = 'gpl-dialog-btn gpl-dialog-btn-confirm' + (isDanger ? ' danger' : '');
+            okBtn.textContent = opts.confirmText || (opts.mode === 'confirm' ? 'Confirm' : 'OK');
+            okBtn.onclick = () => cleanup(opts.mode === 'confirm' ? true : (showInput ? (inputEl ? inputEl.value : '') : undefined));
+            actions.appendChild(okBtn);
+
+            card.appendChild(actions);
+            backdrop.appendChild(card);
+
+            backdrop.onclick = (e) => {
+                if (e.target === backdrop) cleanup(opts.mode === 'confirm' ? false : null);
+            };
+
+            document.addEventListener('keydown', onKeyDown);
+            requestAnimationFrame(() => {
+                backdrop.classList.add('open');
+                if (inputEl) {
+                    inputEl.focus();
+                    inputEl.select();
+                } else {
+                    okBtn.focus();
+                }
+            });
+        });
+    }
+
+    window.gplDialog = {
+        alert: function (message, options = {}) {
+            if (typeof window.showGplToast === 'function' && !options.modal) {
+                window.showGplToast({
+                    title: options.title || 'GPLMods',
+                    body: String(message || '')
+                });
+                return Promise.resolve();
+            }
+            return openDialog({ mode: 'alert', message, ...options });
+        },
+        confirm: function (message, options = {}) {
+            return openDialog({ mode: 'confirm', message, ...options });
+        },
+        prompt: function (message, defaultValue = '', options = {}) {
+            return openDialog({ mode: 'prompt', message, defaultValue, ...options });
+        }
+    };
+
+    // Route any legacy alert() calls seamlessly into GPLMods custom UI
+    window.alert = function (msg) {
+        window.gplDialog.alert(msg);
+    };
+
+    // Delegated declarative confirmation handler for forms & action links/buttons
+    document.addEventListener('submit', function (e) {
+        const form = e.target;
+        if (!form || !form.getAttribute) return;
+        const msg = form.getAttribute('data-gpl-confirm');
+        if (!msg || form.dataset.gplConfirmed === 'true') return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        window.gplDialog.confirm(msg, {
+            title: form.getAttribute('data-gpl-confirm-title') || 'Please Confirm',
+            danger: form.getAttribute('data-gpl-confirm-danger') === 'true'
+        }).then((ok) => {
+            if (ok) {
+                form.dataset.gplConfirmed = 'true';
+                HTMLFormElement.prototype.submit.call(form);
+            }
+        });
+    }, true);
+
+    document.addEventListener('click', function (e) {
+        const btn = e.target.closest && e.target.closest('[data-gpl-confirm]:not(form)');
+        if (!btn || btn.dataset.gplConfirmed === 'true') return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        const msg = btn.getAttribute('data-gpl-confirm');
+        window.gplDialog.confirm(msg, {
+            title: btn.getAttribute('data-gpl-confirm-title') || 'Please Confirm',
+            danger: btn.getAttribute('data-gpl-confirm-danger') === 'true'
+        }).then((ok) => {
+            if (ok) {
+                btn.dataset.gplConfirmed = 'true';
+                btn.click();
+                setTimeout(() => { delete btn.dataset.gplConfirmed; }, 200);
+            }
+        });
+    }, true);
+
+    /**
+     * Custom Select Dropdown Enhancer for `<select class="gpl-select">` / `[data-custom-select="true"]`
+     * Eliminates static OS select menus with smooth themed dropdowns synced bi-directionally.
+     */
+    window.initGplCustomSelects = function (rootEl) {
+        const scope = rootEl || document;
+        const selects = scope.querySelectorAll('select.gpl-select, select[data-custom-select="true"]');
+        selects.forEach((select) => {
+            if (select.dataset.gplEnhanced === 'true') return;
+            select.dataset.gplEnhanced = 'true';
+
+            const wrap = document.createElement('div');
+            wrap.className = 'gpl-cselect-wrap';
+
+            const trigger = document.createElement('button');
+            trigger.type = 'button';
+            trigger.className = 'gpl-cselect-trigger';
+            trigger.setAttribute('aria-haspopup', 'listbox');
+            trigger.setAttribute('aria-expanded', 'false');
+
+            const labelSpan = document.createElement('span');
+            labelSpan.className = 'gpl-cselect-label';
+            const chevron = document.createElement('i');
+            chevron.className = 'fas fa-chevron-down gpl-cselect-chevron';
+            trigger.appendChild(labelSpan);
+            trigger.appendChild(chevron);
+
+            const menu = document.createElement('div');
+            menu.className = 'gpl-cselect-menu';
+            menu.setAttribute('role', 'listbox');
+
+            function syncFromSelect() {
+                const selectedOpt = select.options[select.selectedIndex] || select.options[0];
+                labelSpan.textContent = selectedOpt ? selectedOpt.textContent : '';
+                menu.innerHTML = '';
+                Array.from(select.options).forEach((opt) => {
+                    const itemBtn = document.createElement('button');
+                    itemBtn.type = 'button';
+                    itemBtn.className = 'gpl-cselect-option' + (opt.value === select.value ? ' selected' : '');
+                    itemBtn.textContent = opt.textContent;
+                    itemBtn.onclick = (ev) => {
+                        ev.stopPropagation();
+                        select.value = opt.value;
+                        select.dispatchEvent(new Event('change', { bubbles: true }));
+                        select.dispatchEvent(new Event('input', { bubbles: true }));
+                        wrap.classList.remove('open');
+                        trigger.setAttribute('aria-expanded', 'false');
+                        syncFromSelect();
+                    };
+                    menu.appendChild(itemBtn);
+                });
+            }
+
+            trigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const wasOpen = wrap.classList.contains('open');
+                document.querySelectorAll('.gpl-cselect-wrap.open').forEach(w => {
+                    w.classList.remove('open');
+                    const t = w.querySelector('.gpl-cselect-trigger');
+                    if (t) t.setAttribute('aria-expanded', 'false');
+                });
+                if (!wasOpen) {
+                    wrap.classList.add('open');
+                    trigger.setAttribute('aria-expanded', 'true');
+                }
+            });
+
+            select.addEventListener('change', syncFromSelect);
+            select.style.display = 'none';
+            select.parentNode.insertBefore(wrap, select.nextSibling);
+            wrap.appendChild(trigger);
+            wrap.appendChild(menu);
+            select._gplSync = syncFromSelect;
+            syncFromSelect();
+        });
+
+        if (!window.__gplCustomSelectGlobalBound) {
+            window.__gplCustomSelectGlobalBound = true;
+            document.addEventListener('click', () => {
+                document.querySelectorAll('.gpl-cselect-wrap.open').forEach(w => {
+                    w.classList.remove('open');
+                    const t = w.querySelector('.gpl-cselect-trigger');
+                    if (t) t.setAttribute('aria-expanded', 'false');
+                });
+            });
+        }
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => window.initGplCustomSelects(document));
+    } else {
+        window.initGplCustomSelects(document);
+    }
+})();

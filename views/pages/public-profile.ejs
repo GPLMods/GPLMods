@@ -131,6 +131,12 @@
         background: rgba(255, 255, 255, 0.06) !important;
         box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.1), 0 2px 6px rgba(0, 0, 0, 0.4) !important;
     }
+    .role-theme-bot {
+        color: #22d3ee !important;
+        border-color: rgba(168, 85, 247, 0.65) !important;
+        background: linear-gradient(135deg, rgba(168, 85, 247, 0.22), rgba(34, 211, 238, 0.16)) !important;
+        box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.2), 0 2px 8px rgba(0, 0, 0, 0.5), 0 0 10px rgba(34, 211, 238, 0.28) !important;
+    }
 
     /* Social Links Hover Effect */
     .profile-social-links a {
@@ -205,6 +211,12 @@
                     color: '#c0c0c0', 
                     label: 'Member', 
                     icon: 'fa-user'
+                },
+                bot: {
+                    class: 'role-theme-bot',
+                    color: '#22d3ee',
+                    label: 'Automation Bot / Tool',
+                    icon: 'fa-robot'
                 }
             };
             const currentRoleTheme = roleThemeMap[profileUser.role] || roleThemeMap.member;

@@ -1,0 +1,293 @@
+<%- include('../../partials/header') %>
+
+<style>
+    .events-admin-wrap { max-width: 1220px; margin: 28px auto 70px; padding: 0 18px; }
+    .events-grid-split { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.35fr); gap: 24px; align-items: start; }
+    @media (max-width: 960px) { .events-grid-split { grid-template-columns: 1fr; } }
+    .ev-card { background: var(--dark-gray, #141414); border: 1px solid var(--surface-border, #2b2b2b); border-radius: 16px; padding: 22px; }
+    .ev-input { width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--surface-border, #333); background: var(--black, #0a0a0a); color: var(--white); font-family: 'Poppins', sans-serif; font-size: 0.9rem; margin-bottom: 12px; }
+    .ev-label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--silver); margin-bottom: 5px; }
+    .ev-preset-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .ev-preset-btn { padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,215,0,0.4); background: rgba(255,215,0,0.1); color: var(--gold); font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+    .ev-preset-btn:hover { background: rgba(255,215,0,0.22); }
+    .ev-row-card { background: var(--black, #0a0a0a); border: 1px solid var(--surface-border, #2e2e2e); border-radius: 12px; padding: 16px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
+</style>
+
+<main class="container">
+    <div class="events-admin-wrap">
+        <%- include('../../partials/go-back-button', { fallback: '/admin' }) %>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; margin-bottom:24px; padding-bottom:16px; border-bottom:1px solid var(--surface-border,#2a2a2a);">
+            <div>
+                <h1 style="margin:0; font-size:1.9rem;"><span class="logo-gold-glow">GPL</span> <span class="logo-silver-glow">Mods</span> Events &amp; Festivals</h1>
+                <p style="margin:4px 0 0; color:var(--silver); font-size:0.9rem;">Configure reusable regional events, single-day or multi-day ranges, logo colors, text badges, and GPU-optimized animations (<code>event.js</code>).</p>
+            </div>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                <form action="/admin/events/seed-presets" method="POST" style="margin:0;">
+                    <button type="submit" class="btn btn-secondary"><i class="fas fa-magic"></i> Restore Built-in Presets</button>
+                </form>
+                <a href="/admin" class="btn btn-secondary"><i class="fas fa-sliders-h"></i> AdminJS</a>
+            </div>
+        </div>
+
+        <% if (success) { %>
+            <div style="margin-bottom:18px; padding:12px 16px; border-radius:10px; background:rgba(67,160,71,0.16); border:1px solid #43a047; color:var(--white);"><i class="fas fa-check-circle" style="color:#4ade80;"></i> <%= success %></div>
+        <% } %>
+        <% if (error) { %>
+            <div style="margin-bottom:18px; padding:12px 16px; border-radius:10px; background:rgba(229,57,53,0.16); border:1px solid #e53935; color:var(--white);"><i class="fas fa-exclamation-triangle" style="color:#f87171;"></i> <%= error %></div>
+        <% } %>
+
+        <div class="events-grid-split">
+            <!-- Create / Update Event Form -->
+            <div class="ev-card">
+                <h2 style="margin:0 0 12px; font-size:1.2rem; color:var(--white);"><i class="fas fa-calendar-plus" style="color:var(--gold);"></i> Add / Edit Site Event</h2>
+                <div class="ev-preset-chips">
+                    <button type="button" class="ev-preset-btn" onclick="fillPreset('birthday')">🎈 GPLMods Birthday 🎂</button>
+                    <button type="button" class="ev-preset-btn" onclick="fillPreset('diwali')">🪔 India: Diwali</button>
+                    <button type="button" class="ev-preset-btn" onclick="fillPreset('independence')">🇮🇳 India: Independence Day</button>
+                    <button type="button" class="ev-preset-btn" onclick="fillPreset('christmas')">❄️ USA: Christmas</button>
+                    <button type="button" class="ev-preset-btn" onclick="fillPreset('halloween')">🎃 USA: Halloween</button>
+                </div>
+
+                <form action="/admin/events/save" method="POST" id="adminEventForm">
+                    <input type="hidden" name="eventId" id="evId" value="">
+
+                    <label class="ev-label" for="evTitle">Event Name</label>
+                    <input type="text" class="ev-input" name="title" id="evTitle" required placeholder="e.g., Diwali or GPLMods Birthday">
+
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                        <div>
+                            <label class="ev-label" for="evCountryCode">Target Country / Region</label>
+                            <select class="ev-input" name="countryCode" id="evCountryCode">
+                                <option value="IN">IN - India</option>
+                                <option value="US">US - United States</option>
+                                <option value="GB">GB - United Kingdom</option>
+                                <option value="CA">CA - Canada</option>
+                                <option value="AU">AU - Australia</option>
+                                <option value="DE">DE - Germany</option>
+                                <option value="FR">FR - France</option>
+                                <option value="JP">JP - Japan</option>
+                                <option value="BR">BR - Brazil</option>
+                                <option value="ID">ID - Indonesia</option>
+                                <option value="GLOBAL">GLOBAL - All / Brand</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="ev-label" for="evDurationType">Day Duration</label>
+                            <select class="ev-input" name="durationType" id="evDurationType" onchange="toggleEndDateVisibility()">
+                                <option value="single">Single Day</option>
+                                <option value="range">Date Range (Start to End)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                        <div>
+                            <label class="ev-label" for="evStartDate">Start Date</label>
+                            <input type="date" class="ev-input" name="startDate" id="evStartDate" required>
+                        </div>
+                        <div id="evEndDateWrap" style="display:none;">
+                            <label class="ev-label" for="evEndDate">End Date</label>
+                            <input type="date" class="ev-input" name="endDate" id="evEndDate">
+                        </div>
+                    </div>
+
+                    <label class="ev-label" for="evHeaderText">Header Text After Logo (with Emoji e.g. 🪔 or 🎈🎂)</label>
+                    <input type="text" class="ev-input" name="headerText" id="evHeaderText" placeholder="e.g., Happy Diwali 🪔 or 🎈 GPLMods Birthday 🎂">
+
+                    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
+                        <div>
+                            <label class="ev-label" for="evLogoColor">Logo Color</label>
+                            <input type="color" class="ev-input" style="height:42px; padding:4px;" name="logoColor" id="evLogoColor" value="#FFD700">
+                        </div>
+                        <div>
+                            <label class="ev-label" for="evAccentColor">Accent Glow</label>
+                            <input type="color" class="ev-input" style="height:42px; padding:4px;" name="accentColor" id="evAccentColor" value="#ff9900">
+                        </div>
+                        <div>
+                            <label class="ev-label" for="evEffect">Animation FX</label>
+                            <select class="ev-input" name="effectType" id="evEffect">
+                                <option value="diya">Diya (🪔)</option>
+                                <option value="fireworks">Fireworks (🎆)</option>
+                                <option value="snow">Snow (❄️)</option>
+                                <option value="birthday">Birthday (🎈🎂)</option>
+                                <option value="confetti">Confetti (🎊)</option>
+                                <option value="spooky">Halloween (🎃)</option>
+                                <option value="sparkles">Sparkles (✨)</option>
+                                <option value="none">None</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; flex-wrap:wrap; gap:18px; margin-bottom:14px; font-size:0.86rem; color:var(--silver);">
+                        <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer;">
+                            <input type="checkbox" name="repeatYearly" id="evRepeatYearly" value="true" checked style="accent-color:var(--gold);">
+                            Repeat Yearly (Reusable)
+                        </label>
+                        <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer;">
+                            <input type="checkbox" name="isGlobalEvent" id="evGlobal" value="true" style="accent-color:var(--gold);">
+                            Global Event (All Countries Toggle)
+                        </label>
+                        <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer;">
+                            <input type="checkbox" name="isActive" id="evActive" value="true" checked style="accent-color:var(--gold);">
+                            Active
+                        </label>
+                    </div>
+
+                    <div style="display:flex; gap:10px;">
+                        <button type="submit" class="filter-button" style="flex:1;"><i class="fas fa-save"></i> Save Event to Database</button>
+                        <button type="button" class="btn btn-secondary" onclick="testPreviewFx()"><i class="fas fa-eye"></i> Preview FX</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Saved Events List -->
+            <div class="ev-card">
+                <h2 style="margin:0 0 14px; font-size:1.2rem; color:var(--white);"><i class="fas fa-globe" style="color:var(--gold);"></i> Database Events (<%= events.length %>)</h2>
+                <% if (events && events.length > 0) { %>
+                    <% events.forEach(ev => { %>
+                        <div class="ev-row-card">
+                            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+                                <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                                    <span style="display:inline-block; width:12px; height:12px; border-radius:50%; background:<%= ev.logoColor || '#FFD700' %>;"></span>
+                                    <strong style="color:var(--white); font-size:1rem;"><%= ev.title %></strong>
+                                    <span style="font-size:0.72rem; padding:2px 8px; border-radius:999px; background:rgba(56,189,248,0.16); color:#38bdf8; font-weight:700;"><%= ev.countryCode %></span>
+                                    <span style="font-size:0.72rem; padding:2px 8px; border-radius:999px; background:rgba(168,85,247,0.16); color:#c084fc; font-weight:700;"><%= ev.effectType %></span>
+                                    <% if (ev.repeatYearly) { %>
+                                        <span style="font-size:0.72rem; padding:2px 8px; border-radius:999px; background:rgba(255,215,0,0.14); color:var(--gold);">Yearly</span>
+                                    <% } %>
+                                    <span style="font-size:0.72rem; padding:2px 8px; border-radius:999px; background:<%= ev.isActive ? 'rgba(67,160,71,0.18)' : 'rgba(229,57,53,0.18)' %>; color:<%= ev.isActive ? '#4ade80' : '#f87171' %>;"><%= ev.isActive ? 'Active' : 'Paused' %></span>
+                                </div>
+                                <div style="display:flex; gap:6px;">
+                                    <button type="button" class="btn btn-secondary" style="padding:5px 10px; font-size:0.78rem;"
+                                        onclick='loadEventIntoForm(<%- JSON.stringify({
+                                            _id: ev._id,
+                                            title: ev.title,
+                                            countryCode: ev.countryCode,
+                                            durationType: ev.durationType,
+                                            startDate: new Date(ev.startDate).toISOString().slice(0, 10),
+                                            endDate: new Date(ev.endDate || ev.startDate).toISOString().slice(0, 10),
+                                            headerText: ev.headerText,
+                                            logoColor: ev.logoColor,
+                                            accentColor: ev.accentColor,
+                                            effectType: ev.effectType,
+                                            repeatYearly: ev.repeatYearly,
+                                            isGlobalEvent: ev.isGlobalEvent,
+                                            isActive: ev.isActive
+                                        }) %>)'>
+                                        <i class="fas fa-edit"></i> Reuse / Edit
+                                    </button>
+                                    <form action="/admin/events/<%= ev._id %>/delete" method="POST" style="margin:0;">
+                                        <button type="submit" class="btn btn-secondary" style="padding:5px 10px; font-size:0.78rem; color:#f87171; border-color:rgba(229,57,53,0.4);"><i class="fas fa-trash"></i></button>
+                                    </form>
+                                </div>
+                            </div>
+                            <div style="font-size:0.84rem; color:var(--silver); display:flex; flex-wrap:wrap; gap:12px;">
+                                <span><i class="fas fa-tag"></i> Header: <strong><%= ev.headerText || ev.title %></strong></span>
+                                <span><i class="fas fa-calendar"></i>
+                                    <%= new Date(ev.startDate).toISOString().slice(0, 10) %>
+                                    <% if (ev.durationType === 'range') { %> &rarr; <%= new Date(ev.endDate).toISOString().slice(0, 10) %><% } else { %> (Single Day)<% } %>
+                                </span>
+                            </div>
+                        </div>
+                    <% }) %>
+                <% } else { %>
+                    <p style="color:var(--silver);">No events found. Click Restore Built-in Presets or add an event on the left.</p>
+                <% } %>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script>
+    function toggleEndDateVisibility() {
+        var mode = document.getElementById('evDurationType').value;
+        document.getElementById('evEndDateWrap').style.display = mode === 'range' ? 'block' : 'none';
+    }
+    function fillPreset(key) {
+        var today = new Date().toISOString().slice(0, 10);
+        document.getElementById('evId').value = '';
+        if (key === 'birthday') {
+            document.getElementById('evTitle').value = 'GPLMods Birthday';
+            document.getElementById('evCountryCode').value = 'GLOBAL';
+            document.getElementById('evDurationType').value = 'single';
+            document.getElementById('evStartDate').value = today;
+            document.getElementById('evHeaderText').value = '🎈 GPLMods Birthday 🎂';
+            document.getElementById('evLogoColor').value = '#FFD700';
+            document.getElementById('evAccentColor').value = '#ff4ecd';
+            document.getElementById('evEffect').value = 'birthday';
+            document.getElementById('evGlobal').checked = true;
+        } else if (key === 'diwali') {
+            document.getElementById('evTitle').value = 'Diwali';
+            document.getElementById('evCountryCode').value = 'IN';
+            document.getElementById('evDurationType').value = 'range';
+            document.getElementById('evStartDate').value = today;
+            document.getElementById('evEndDate').value = today;
+            document.getElementById('evHeaderText').value = 'Happy Diwali 🪔';
+            document.getElementById('evLogoColor').value = '#ffb703';
+            document.getElementById('evAccentColor').value = '#fb8500';
+            document.getElementById('evEffect').value = 'diya';
+            document.getElementById('evGlobal').checked = false;
+        } else if (key === 'independence') {
+            document.getElementById('evTitle').value = 'Independence Day (India)';
+            document.getElementById('evCountryCode').value = 'IN';
+            document.getElementById('evDurationType').value = 'single';
+            document.getElementById('evStartDate').value = new Date().getFullYear() + '-08-15';
+            document.getElementById('evHeaderText').value = 'Independence Day 🇮🇳';
+            document.getElementById('evLogoColor').value = '#FF9933';
+            document.getElementById('evAccentColor').value = '#138808';
+            document.getElementById('evEffect').value = 'fireworks';
+            document.getElementById('evGlobal').checked = false;
+        } else if (key === 'christmas') {
+            document.getElementById('evTitle').value = 'Christmas (USA)';
+            document.getElementById('evCountryCode').value = 'US';
+            document.getElementById('evDurationType').value = 'range';
+            document.getElementById('evStartDate').value = new Date().getFullYear() + '-12-20';
+            document.getElementById('evEndDate').value = new Date().getFullYear() + '-12-26';
+            document.getElementById('evHeaderText').value = 'Merry Christmas ❄️';
+            document.getElementById('evLogoColor').value = '#38bdf8';
+            document.getElementById('evAccentColor').value = '#ef4444';
+            document.getElementById('evEffect').value = 'snow';
+            document.getElementById('evGlobal').checked = false;
+        } else if (key === 'halloween') {
+            document.getElementById('evTitle').value = 'Halloween (USA)';
+            document.getElementById('evCountryCode').value = 'US';
+            document.getElementById('evDurationType').value = 'single';
+            document.getElementById('evStartDate').value = new Date().getFullYear() + '-10-31';
+            document.getElementById('evHeaderText').value = 'Happy Halloween 🎃';
+            document.getElementById('evLogoColor').value = '#ff7518';
+            document.getElementById('evAccentColor').value = '#a855f7';
+            document.getElementById('evEffect').value = 'spooky';
+            document.getElementById('evGlobal').checked = false;
+        }
+        toggleEndDateVisibility();
+    }
+    function loadEventIntoForm(ev) {
+        document.getElementById('evId').value = ev._id || '';
+        document.getElementById('evTitle').value = ev.title || '';
+        document.getElementById('evCountryCode').value = ev.countryCode || 'IN';
+        document.getElementById('evDurationType').value = ev.durationType || 'single';
+        document.getElementById('evStartDate').value = ev.startDate || '';
+        document.getElementById('evEndDate').value = ev.endDate || '';
+        document.getElementById('evHeaderText').value = ev.headerText || '';
+        document.getElementById('evLogoColor').value = ev.logoColor || '#FFD700';
+        document.getElementById('evAccentColor').value = ev.accentColor || '#ff9900';
+        document.getElementById('evEffect').value = ev.effectType || 'sparkles';
+        document.getElementById('evRepeatYearly').checked = Boolean(ev.repeatYearly);
+        document.getElementById('evGlobal').checked = Boolean(ev.isGlobalEvent);
+        document.getElementById('evActive').checked = Boolean(ev.isActive);
+        toggleEndDateVisibility();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    function testPreviewFx() {
+        if (window.GplEvents && window.GplEvents.previewEffect) {
+            window.GplEvents.previewEffect({
+                effectType: document.getElementById('evEffect').value,
+                logoColor: document.getElementById('evLogoColor').value,
+                accentColor: document.getElementById('evAccentColor').value
+            });
+        }
+    }
+</script>
+
+<%- include('../../partials/footer') %>

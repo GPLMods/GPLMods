@@ -15,13 +15,14 @@ const MembershipOrderSchema = new Schema({
     discountAmount: { type: Number, default: 0 },
     couponCode: { type: String, default: null },
     currency: { type: String, default: 'INR' },
-    tier: { type: String, enum: ['lite', 'plus', 'premium'], default: 'plus' },
+    tier: { type: String, enum: ['lite', 'plus', 'premium', 'developer'], default: 'plus' },
     duration: { 
         type: String, 
         enum: [
             'monthly', '6months', 'yearly', 'lifetime',
             'lite_monthly', 'lite_6months', 'lite_yearly',
-            'plus_monthly', 'plus_6months', 'plus_yearly', 'plus_lifetime'
+            'plus_monthly', 'plus_6months', 'plus_yearly', 'plus_lifetime',
+            'developer_monthly', 'developer_6months', 'developer_yearly', 'developer_lifetime'
         ], 
         required: true 
     },
