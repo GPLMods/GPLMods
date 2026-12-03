@@ -843,7 +843,7 @@
                     const logPayload = {
                         statusCode: 500,
                         title: "Server Error",
-                        message: "<%= errorMessage %>",
+                        message: <%- JSON.stringify(String((typeof errorDetails !== 'undefined' && errorDetails && errorDetails.message) ? errorDetails.message : (typeof errorMessage !== 'undefined' ? errorMessage : ''))).replace(/</g, '\\u003c') %>,
                         timestamp: client.isoTimestamp,
                         localTime: client.timestamp,
                         client: {
@@ -856,13 +856,13 @@
                         },
                         request: {
                             url: client.url,
-                            method: "<%= typeof errorDetails !== 'undefined' && errorDetails && errorDetails.method ? errorDetails.method : 'GET' %>",
-                            path: "<%= typeof errorDetails !== 'undefined' && errorDetails && errorDetails.path ? errorDetails.path : '' %>"
+                            method: <%- JSON.stringify(String(typeof errorDetails !== 'undefined' && errorDetails && errorDetails.method ? errorDetails.method : 'GET')).replace(/</g, '\\u003c') %>,
+                            path: <%- JSON.stringify(String(typeof errorDetails !== 'undefined' && errorDetails && errorDetails.path ? errorDetails.path : '')).replace(/</g, '\\u003c') %>
                         }
                     };
 
                     const textLog = JSON.stringify(logPayload, null, 2);
-                    navigator.clipboard.writeText(textLog).then(() => {
+                    const showCopied = () => {
                         const originalHtml = copyBtn.innerHTML;
                         copyBtn.innerHTML = '<i class="fas fa-check"></i> Copied to Clipboard!';
                         copyBtn.style.background = '#43a047';
@@ -872,9 +872,19 @@
                             copyBtn.style.background = 'var(--gold)';
                             copyBtn.style.color = 'var(--black)';
                         }, 2200);
-                    }).catch(() => {
-                        alert("Could not automatically copy log. Please select and copy manually.");
-                    });
+                    };
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        navigator.clipboard.writeText(textLog).then(showCopied).catch(() => {
+                            copyBtn.textContent = 'Select report & Download below';
+                        });
+                    } else {
+                        const ta = document.createElement('textarea');
+                        ta.value = textLog;
+                        document.body.appendChild(ta);
+                        ta.select();
+                        try { document.execCommand('copy'); showCopied(); } catch (e) {}
+                        document.body.removeChild(ta);
+                    }
                 });
             }
 
@@ -882,24 +892,29 @@
             if (downloadBtn) {
                 downloadBtn.addEventListener('click', () => {
                     const client = getClientEnvironment();
-                    const reportText = `================ GPL MODS ERROR 500 DIAGNOSTIC REPORT ================
-Status: HTTP 500 (Internal Server Error)
-Timestamp: ${client.isoTimestamp} (${client.timestamp})
-URL: ${client.url}
-
--- CLIENT TELEMETRY --
-Device Type: ${client.deviceType}
-Browser: ${client.browser}
-Operating System: ${client.os}
-Display / Viewport: ${client.screen}
-Network: ${client.network}
-Language: ${client.language}
-
--- INCIDENT DETAILS --
-Method: <%= typeof errorDetails !== 'undefined' && errorDetails && errorDetails.method ? errorDetails.method : 'GET' %>
-Path: <%= typeof errorDetails !== 'undefined' && errorDetails && errorDetails.path ? errorDetails.path : '' %>
-Message: <%= (typeof errorDetails !== 'undefined' && errorDetails && errorDetails.message) ? errorDetails.message : errorMessage %>
-======================================================================`;
+                    const serverMethod = <%- JSON.stringify(String(typeof errorDetails !== 'undefined' && errorDetails && errorDetails.method ? errorDetails.method : 'GET')).replace(/</g, '\\u003c') %>;
+                    const serverPath = <%- JSON.stringify(String(typeof errorDetails !== 'undefined' && errorDetails && errorDetails.path ? errorDetails.path : '')).replace(/</g, '\\u003c') %>;
+                    const serverMsg = <%- JSON.stringify(String((typeof errorDetails !== 'undefined' && errorDetails && errorDetails.message) ? errorDetails.message : (typeof errorMessage !== 'undefined' ? errorMessage : ''))).replace(/</g, '\\u003c') %>;
+                    const reportText = [
+                        '================ GPL MODS ERROR 500 DIAGNOSTIC REPORT ================',
+                        'Status: HTTP 500 (Internal Server Error)',
+                        'Timestamp: ' + client.isoTimestamp + ' (' + client.timestamp + ')',
+                        'URL: ' + client.url,
+                        '',
+                        '-- CLIENT TELEMETRY --',
+                        'Device Type: ' + client.deviceType,
+                        'Browser: ' + client.browser,
+                        'Operating System: ' + client.os,
+                        'Display / Viewport: ' + client.screen,
+                        'Network: ' + client.network,
+                        'Language: ' + client.language,
+                        '',
+                        '-- INCIDENT DETAILS --',
+                        'Method: ' + serverMethod,
+                        'Path: ' + serverPath,
+                        'Message: ' + serverMsg,
+                        '======================================================================'
+                    ].join('\n');
 
                     const blob = new Blob([reportText], { type: 'text/plain' });
                     const a = document.createElement('a');

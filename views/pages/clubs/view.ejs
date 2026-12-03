@@ -5147,11 +5147,7 @@
                                         <div style="display: flex; align-items: center; gap: 6px;">
                                             <% if (r.name !=='everyone' ) { %>
                                                 <button type="button" class="btn-role-action edit"
-                                                    onclick="openEditRoleModal('<%= r._id %>', '<%= r.name %>', '<%= r.badgeIcon || "
-                                                    fa-shield-alt" %>', '<%= r.color || "#FFD700" %>', <%=
-                                                            r.permissions?.canManageChannels || false %>, <%=
-                                                                r.permissions?.canKickMembers || false %>, <%=
-                                                                    r.permissions?.canPostPolls || false %>)"
+                                                    onclick="openEditRoleModal('<%= r._id %>', '<%= r.name %>', '<%= r.badgeIcon || 'fa-shield-alt' %>', '<%= r.color || '#FFD700' %>', <%= r.permissions?.canManageChannels || false %>, <%= r.permissions?.canKickMembers || false %>, <%= r.permissions?.canPostPolls || false %>)"
                                                                     title="Edit Role">
                                                                     <i class="fas fa-pencil-alt"></i> Edit
                                                 </button>
