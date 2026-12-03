@@ -31,12 +31,21 @@ const UserSchema = new Schema({
     },
     role: {
         type: String,
-        enum: ['member', 'distributor', 'support', 'admin', 'owner'],
+        enum: ['member', 'distributor', 'support', 'admin', 'owner', 'bot'],
         default: 'member'
     },
     isBot: {
         type: Boolean,
         default: false
+    },
+    isToolAccount: {
+        type: Boolean,
+        default: false
+    },
+    botCategory: {
+        type: String,
+        enum: ['', 'automation', 'tool', 'crawler', 'ai', 'moderation', 'sync'],
+        default: ''
     },
     isBanned: {
         type: Boolean,
@@ -49,7 +58,7 @@ const UserSchema = new Schema({
     },
     membership: {
         type: String,
-        enum: ['free', 'lite', 'plus', 'premium', 'GPLLite', 'GPLPlus'],
+        enum: ['free', 'lite', 'plus', 'premium', 'developer', 'GPLLite', 'GPLPlus', 'GPLDeveloper'],
         default: 'free'
     },
     membershipExpiresAt: {
@@ -320,6 +329,38 @@ const UserSchema = new Schema({
     musicSettings: {
         allowThemeMusic: { type: Boolean, default: true },
         autoPlayTheme: { type: Boolean, default: true }
+    },
+    themePreferences: {
+        colorMode: {
+            type: String,
+            enum: ['dark', 'light', 'auto'],
+            default: 'dark'
+        },
+        siteTheme: {
+            type: String,
+            enum: ['classic-gold', 'cyber-neon', 'emerald-matrix', 'crimson-obsidian', 'royal-amethyst', 'arctic-cobalt', 'custom'],
+            default: 'classic-gold'
+        },
+        customTheme: {
+            name: { type: String, trim: true, maxlength: 40, default: 'My Custom Theme' },
+            accentColor: { type: String, trim: true, default: '#FFD700' },
+            accentHoverColor: { type: String, trim: true, default: '#f5b800' },
+            backgroundColor: { type: String, trim: true, default: '' },
+            surfaceColor: { type: String, trim: true, default: '' },
+            textColor: { type: String, trim: true, default: '' },
+            bgPattern: {
+                type: String,
+                enum: ['none', 'circuit-grid', 'hex-mesh', 'dots-matrix', 'diagonal-stripes', 'carbon-weave', 'aurora-waves', 'custom-image'],
+                default: 'none'
+            },
+            bgImageUrl: { type: String, trim: true, maxlength: 2048, default: '' },
+            bgOpacity: { type: Number, min: 0.03, max: 0.85, default: 0.16 },
+            bgSize: {
+                type: String,
+                enum: ['auto', 'cover', 'contain', 'tile-sm', 'tile-md', 'tile-lg'],
+                default: 'tile-md'
+            }
+        }
     },
 
     // --- ADMIN-ASSIGNED PROFILE LOTTIE BADGES (MAX 3) ---

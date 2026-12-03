@@ -1,0 +1,300 @@
+<%- include('../../partials/header') %>
+
+<style>
+    .mailbox-wrap { max-width: 1320px; margin: 28px auto 70px; padding: 0 18px; }
+    .mb-tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+    .mb-tab {
+        padding: 9px 16px; border-radius: 10px; border: 1px solid var(--surface-border, #2e2e2e);
+        background: var(--dark-gray); color: var(--silver); text-decoration: none; font-weight: 600; font-size: 0.86rem;
+        display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+    }
+    .mb-tab.active, .mb-tab:hover { border-color: var(--gold); color: var(--gold); background: rgba(255,215,0,0.1); }
+    .mb-kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 22px; }
+    .mb-kpi { background: var(--dark-gray); border: 1px solid var(--surface-border, #2c2c2c); border-radius: 12px; padding: 14px 16px; }
+    .mb-kpi .num { font-size: 1.55rem; font-weight: 800; color: var(--white); }
+    .mb-kpi .lbl { font-size: 0.76rem; color: var(--silver); text-transform: uppercase; letter-spacing: 0.05em; }
+    .mb-split { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.35fr); gap: 20px; align-items: start; }
+    @media (max-width: 960px) { .mb-split { grid-template-columns: 1fr; } }
+    .mb-card { background: var(--dark-gray); border: 1px solid var(--surface-border, #2c2c2c); border-radius: 14px; padding: 20px; }
+    .mb-msg-row {
+        padding: 13px 14px; border-radius: 10px; border: 1px solid var(--surface-border, #2a2a2a);
+        background: var(--black); margin-bottom: 10px; cursor: pointer; transition: all 0.2s ease; display: block; text-decoration: none; color: inherit;
+    }
+    .mb-msg-row:hover, .mb-msg-row.selected { border-color: var(--gold); background: rgba(255,215,0,0.06); }
+    .mb-msg-row.unread { border-color: rgba(255,215,0,0.55); box-shadow: inset 0 0 0 1px rgba(255,215,0,0.22); }
+    .mb-badge { padding: 2px 8px; border-radius: 999px; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; }
+    .mb-badge-dmca { background: rgba(229,57,53,0.18); color: #f87171; }
+    .mb-badge-support { background: rgba(56,189,248,0.18); color: #38bdf8; }
+    .mb-badge-verification { background: rgba(16,185,129,0.18); color: #34d399; }
+    .mb-badge-security { background: rgba(245,158,11,0.18); color: #fbbf24; }
+    .mb-badge-general { background: rgba(168,85,247,0.18); color: #c084fc; }
+    .mb-input {
+        width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--surface-border, #333);
+        background: var(--black); color: var(--white); font-family: 'Poppins', sans-serif; font-size: 0.88rem; margin-bottom: 10px;
+    }
+    .mb-table-wrap { overflow-x: auto; }
+    .mb-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; min-width: 680px; }
+    .mb-table th, .mb-table td { padding: 10px 12px; border-bottom: 1px solid var(--surface-border, #2a2a2a); text-align: left; }
+    .mb-table th { color: var(--silver); text-transform: uppercase; font-size: 0.72rem; letter-spacing: 0.05em; }
+</style>
+
+<main class="container">
+    <div class="mailbox-wrap">
+        <%- include('../../partials/go-back-button', { fallback: '/admin/support' }) %>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; margin-bottom:20px; padding-bottom:16px; border-bottom:1px solid var(--surface-border,#2a2a2a);">
+            <div>
+                <h1 style="margin:0; font-size:1.85rem;"><span class="logo-gold-glow">GPL</span> <span class="logo-silver-glow">Mods</span> Staff Mailbox &amp; Email Logs</h1>
+                <p style="margin:4px 0 0; color:var(--silver); font-size:0.88rem;">Unified Inbox for redirected DMCA, Support &amp; Site mail (Cloudflare Email Routing + D1/R2/Workers AI + SMTP2GO logs) &bull; Access: Owner / Admin / Support</p>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <a href="/admin/support" class="btn btn-secondary"><i class="fas fa-headset"></i> Live Chat</a>
+                <a href="/admin/dmca" class="btn btn-secondary"><i class="fas fa-balance-scale"></i> DMCA Panel</a>
+            </div>
+        </div>
+
+        <% if (success) { %>
+            <div style="margin-bottom:16px; padding:12px 16px; border-radius:10px; background:rgba(67,160,71,0.16); border:1px solid #43a047; color:var(--white);"><i class="fas fa-check-circle" style="color:#4ade80;"></i> <%= success %></div>
+        <% } %>
+        <% if (error) { %>
+            <div style="margin-bottom:16px; padding:12px 16px; border-radius:10px; background:rgba(229,57,53,0.16); border:1px solid #e53935; color:var(--white);"><i class="fas fa-exclamation-triangle" style="color:#f87171;"></i> <%= error %></div>
+        <% } %>
+
+        <!-- KPI Strip -->
+        <div class="mb-kpi-strip">
+            <div class="mb-kpi"><div class="num"><%= stats.totalInbox %></div><div class="lbl">Mailbox Threads</div></div>
+            <div class="mb-kpi"><div class="num" style="color:var(--gold);"><%= stats.unreadCount %></div><div class="lbl">Unread Mail</div></div>
+            <div class="mb-kpi"><div class="num" style="color:#f87171;"><%= stats.dmcaCount %></div><div class="lbl">DMCA Redirects</div></div>
+            <div class="mb-kpi"><div class="num" style="color:#38bdf8;"><%= stats.supportCount %></div><div class="lbl">Support Mail</div></div>
+            <div class="mb-kpi"><div class="num" style="color:#34d399;"><%= stats.verificationLogsCount %></div><div class="lbl">Verification &amp; Outbound Logs</div></div>
+        </div>
+
+        <!-- Tabs -->
+        <div class="mb-tabs">
+            <a href="/admin/mailbox?view=inbox&channel=all" class="mb-tab <%= activeView === 'inbox' && activeChannel === 'all' ? 'active' : '' %>"><i class="fas fa-inbox"></i> All Mail</a>
+            <a href="/admin/mailbox?view=inbox&channel=dmca" class="mb-tab <%= activeView === 'inbox' && activeChannel === 'dmca' ? 'active' : '' %>"><i class="fas fa-balance-scale"></i> DMCA</a>
+            <a href="/admin/mailbox?view=inbox&channel=support" class="mb-tab <%= activeView === 'inbox' && activeChannel === 'support' ? 'active' : '' %>"><i class="fas fa-life-ring"></i> Support</a>
+            <a href="/admin/mailbox?view=inbox&channel=verification" class="mb-tab <%= activeView === 'inbox' && activeChannel === 'verification' ? 'active' : '' %>"><i class="fas fa-user-check"></i> Verification</a>
+            <a href="/admin/mailbox?view=compose" class="mb-tab <%= activeView === 'compose' ? 'active' : '' %>"><i class="fas fa-paper-plane"></i> Send / Verification Email</a>
+            <a href="/admin/mailbox?view=logs" class="mb-tab <%= activeView === 'logs' ? 'active' : '' %>"><i class="fas fa-clipboard-list"></i> Email Verification &amp; Send Logs (<%= emailLogs.length %>)</a>
+            <a href="/admin/mailbox?view=cloudflare" class="mb-tab <%= activeView === 'cloudflare' ? 'active' : '' %>"><i class="fas fa-cloud"></i> Cloudflare Email Stack</a>
+        </div>
+
+        <% if (activeView === 'logs') { %>
+            <div class="mb-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
+                    <h2 style="margin:0; font-size:1.2rem;">Outbound, Verification &amp; Auto-Reply Email Logs</h2>
+                    <form action="/admin/mailbox" method="GET" style="display:flex; gap:8px; margin:0;">
+                        <input type="hidden" name="view" value="logs">
+                        <input type="text" name="logSearch" class="mb-input" style="margin:0; width:220px;" placeholder="Filter recipient or category..." value="<%= logSearch || '' %>">
+                        <button type="submit" class="btn btn-secondary">Filter</button>
+                    </form>
+                </div>
+                <div class="mb-table-wrap">
+                    <table class="mb-table">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Status</th>
+                                <th>Category</th>
+                                <th>To</th>
+                                <th>Subject / Preview</th>
+                                <th>Provider</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <% if (emailLogs && emailLogs.length > 0) { %>
+                                <% emailLogs.forEach(log => { %>
+                                    <tr>
+                                        <td><%= new Date(log.createdAt).toLocaleString() %></td>
+                                        <td>
+                                            <span class="mb-badge" style="background:<%= log.status === 'failed' ? 'rgba(229,57,53,0.18)' : 'rgba(67,160,71,0.18)' %>; color:<%= log.status === 'failed' ? '#f87171' : '#4ade80' %>;"><%= log.status %></span>
+                                        </td>
+                                        <td><span class="mb-badge mb-badge-support"><%= log.category %></span></td>
+                                        <td><%= Array.isArray(log.to) ? log.to.join(', ') : (log.to || '-') %></td>
+                                        <td>
+                                            <strong style="color:var(--white);"><%= log.subject %></strong>
+                                            <% if (log.errorMessage) { %>
+                                                <div style="color:#f87171; font-size:0.75rem;">Error: <%= log.errorMessage %></div>
+                                            <% } else if (log.textPreview) { %>
+                                                <div style="color:var(--silver); font-size:0.75rem;"><%= log.textPreview.slice(0, 95) %></div>
+                                            <% } %>
+                                        </td>
+                                        <td><%= log.provider %></td>
+                                    </tr>
+                                <% }) %>
+                            <% } else { %>
+                                <tr><td colspan="6" style="color:var(--silver); text-align:center;">No email logs recorded yet.</td></tr>
+                            <% } %>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        <% } else if (activeView === 'compose') { %>
+            <div class="mb-split">
+                <div class="mb-card">
+                    <h2 style="margin:0 0 12px; font-size:1.2rem;"><i class="fas fa-envelope" style="color:var(--gold);"></i> Send Verification OTP / Custom Email</h2>
+                    <form action="/admin/mailbox/send" method="POST">
+                        <label style="font-size:0.8rem; color:var(--silver);">Action Type</label>
+                        <select name="sendType" class="mb-input">
+                            <option value="custom">Custom Staff Email</option>
+                            <option value="verification">Send / Resend Email Verification OTP (10-min code)</option>
+                            <option value="support_submitted">Send Support Ticket Submitted Confirmation</option>
+                            <option value="dmca_submitted">Send DMCA Request Submitted Confirmation</option>
+                        </select>
+                        <label style="font-size:0.8rem; color:var(--silver);">Recipient Email</label>
+                        <input type="email" name="toEmail" required class="mb-input" placeholder="user@example.com">
+                        <label style="font-size:0.8rem; color:var(--silver);">Subject</label>
+                        <input type="text" name="subject" class="mb-input" placeholder="Subject line (optional for templates)">
+                        <label style="font-size:0.8rem; color:var(--silver);">Message Body</label>
+                        <textarea name="bodyText" rows="6" class="mb-input" placeholder="Write your message or leave default for Verification / Automated template..."></textarea>
+                        <button type="submit" class="filter-button" style="width:100%;"><i class="fas fa-paper-plane"></i> Send &amp; Log Email</button>
+                    </form>
+                </div>
+
+                <div class="mb-card">
+                    <h2 style="margin:0 0 12px; font-size:1.2rem;"><i class="fas fa-vial" style="color:#38bdf8;"></i> Simulate Incoming Cloudflare Email Routing</h2>
+                    <p style="font-size:0.84rem; color:var(--silver); margin-bottom:12px;">Test incoming DMCA / Support redirection, AI understanding, automated reply generation, and Inbox arrival directly.</p>
+                    <form action="/admin/mailbox/ingest-test" method="POST">
+                        <input type="email" name="fromEmail" required class="mb-input" value="rights-holder@example.com" placeholder="Sender email">
+                        <input type="email" name="toEmail" required class="mb-input" value="support@gplmods.webredirect.org" placeholder="support@ or dmca@">
+                        <input type="text" name="subject" required class="mb-input" value="Need help downloading mod & verifying my account">
+                        <textarea name="textBody" rows="4" class="mb-input">Hello GPL Mods team, I submitted a support inquiry and did not get the verification code yet. Can you help?</textarea>
+                        <button type="submit" class="btn btn-secondary" style="width:100%;"><i class="fas fa-bolt"></i> Trigger AI Triage &amp; Auto-Confirmation</button>
+                    </form>
+                </div>
+            </div>
+        <% } else if (activeView === 'cloudflare') { %>
+            <div class="mb-card">
+                <h2 style="margin:0 0 10px; font-size:1.25rem;"><i class="fas fa-cloud" style="color:#f59e0b;"></i> Free-Tier Cloudflare Email Routing + AI Architecture</h2>
+                <p style="color:var(--silver); font-size:0.9rem; margin-bottom:14px;">Worker source ready in <code>cloudflare-worker/email-worker/</code> integrating Cloudflare Email Routing, Workers AI (`10,000 Neurons/day`), <code>message.reply()</code>, Cloudflare D1 SQLite, and R2 Knowledge Storage.</p>
+                <div class="mb-table-wrap">
+                    <table class="mb-table">
+                        <thead><tr><th>Component</th><th>Technology</th><th>Free Allowance</th><th>Webhook / Binding</th></tr></thead>
+                        <tbody>
+                            <tr><td>Incoming Email</td><td>Cloudflare Email Routing</td><td>Free</td><td><code>support@</code>, <code>dmca@</code>, <code>verify@</code></td></tr>
+                            <tr><td>Backend</td><td>Cloudflare Workers</td><td>Free tier</td><td><code>cloudflare-worker/email-worker/worker.js</code></td></tr>
+                            <tr><td>AI Engine</td><td>Cloudflare Workers AI</td><td>10,000 Neurons/day</td><td><code>@cf/meta/llama-3.1-8b-instruct</code></td></tr>
+                            <tr><td>Email Replies</td><td>Cloudflare <code>message.reply()</code></td><td>Supported</td><td>RFC2822 automatic reply</td></tr>
+                            <tr><td>Database</td><td>Cloudflare D1</td><td>Free tier</td><td><code>schema.sql</code> (`EMAIL_DB`)</td></tr>
+                            <tr><td>Knowledge Storage</td><td>Cloudflare R2</td><td>Free allowance</td><td><code>EMAIL_KNOWLEDGE_BUCKET</code> (`knowledge/`)</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        <% } else { %>
+            <div class="mb-split">
+                <!-- Left Column: Message List -->
+                <div class="mb-card">
+                    <h2 style="margin:0 0 12px; font-size:1.15rem;">Redirected Inbox (<%= messages.length %>)</h2>
+                    <% if (messages && messages.length > 0) { %>
+                        <% messages.forEach(msg => { %>
+                            <a href="/admin/mailbox?view=inbox&channel=<%= activeChannel %>&id=<%= msg._id %>" class="mb-msg-row <%= msg.status === 'unread' ? 'unread' : '' %> <%= selectedMessage && String(selectedMessage._id) === String(msg._id) ? 'selected' : '' %>">
+                                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:4px;">
+                                    <span class="mb-badge mb-badge-<%= msg.mailboxChannel %>"><%= msg.mailboxChannel %></span>
+                                    <span style="font-size:0.72rem; color:var(--silver);"><%= new Date(msg.createdAt).toLocaleString() %></span>
+                                </div>
+                                <div style="font-weight:700; color:var(--white); font-size:0.92rem; margin-bottom:3px;"><%= msg.subject %></div>
+                                <div style="font-size:0.78rem; color:var(--silver);">From: <%= msg.fromEmail %> &bull; Status: <strong><%= msg.status %></strong></div>
+                            </a>
+                        <% }) %>
+                    <% } else { %>
+                        <p style="color:var(--silver);">No messages in this mailbox folder yet. Routed DMCA notices, Support tickets, and Cloudflare Email Worker mail will appear here.</p>
+                    <% } %>
+                </div>
+
+                <!-- Right Column: Thread Detail, AI Assistant & Auto-Reply -->
+                <div class="mb-card">
+                    <% if (selectedMessage) { %>
+                        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; padding-bottom:12px; border-bottom:1px solid var(--surface-border,#2a2a2a); margin-bottom:14px;">
+                            <div>
+                                <div style="display:flex; gap:8px; align-items:center; margin-bottom:6px;">
+                                    <span class="mb-badge mb-badge-<%= selectedMessage.mailboxChannel %>"><%= selectedMessage.mailboxChannel %></span>
+                                    <span style="font-size:0.76rem; color:var(--silver);">via <%= selectedMessage.sourceProvider %></span>
+                                </div>
+                                <h2 style="margin:0; font-size:1.25rem; color:var(--white);"><%= selectedMessage.subject %></h2>
+                                <div style="font-size:0.82rem; color:var(--silver); margin-top:4px;">
+                                    From: <strong><%= selectedMessage.fromEmail %></strong> &rarr; To: <%= selectedMessage.toEmail %>
+                                </div>
+                            </div>
+                            <span style="font-size:0.75rem; padding:4px 10px; border-radius:999px; background:rgba(255,215,0,0.14); color:var(--gold); font-weight:700;"><%= selectedMessage.status.toUpperCase() %></span>
+                        </div>
+
+                        <% if (selectedMessage.aiAnalysis && (selectedMessage.aiAnalysis.summary || selectedMessage.aiAnalysis.intent)) { %>
+                            <div style="padding:12px 14px; border-radius:10px; background:rgba(168,85,247,0.1); border:1px solid rgba(168,85,247,0.4); margin-bottom:14px; font-size:0.84rem;">
+                                <strong style="color:#d8b4fe;"><i class="fas fa-brain"></i> AI Understanding (<%= selectedMessage.aiAnalysis.intent || 'general' %>):</strong>
+                                <div style="color:var(--white); margin-top:4px;"><%= selectedMessage.aiAnalysis.summary %></div>
+                            </div>
+                        <% } %>
+
+                        <div style="background:var(--black); border:1px solid var(--surface-border,#2c2c2c); border-radius:10px; padding:16px; margin-bottom:16px; white-space:pre-wrap; color:var(--silver); font-size:0.9rem; line-height:1.6;"><%= selectedMessage.textBody || '(Empty message body)' %></div>
+
+                        <% if (selectedMessage.replies && selectedMessage.replies.length > 0) { %>
+                            <div style="margin-bottom:16px;">
+                                <h3 style="font-size:0.95rem; margin:0 0 8px; color:var(--gold);">Sent Replies (<%= selectedMessage.replies.length %>)</h3>
+                                <% selectedMessage.replies.forEach(rep => { %>
+                                    <div style="padding:12px; border-radius:10px; background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.32); margin-bottom:8px; font-size:0.85rem;">
+                                        <div style="display:flex; justify-content:space-between; color:#38bdf8; font-weight:700; margin-bottom:4px;">
+                                            <span><%= rep.senderName %> (<%= rep.senderRole %><%= rep.isAiGenerated ? ' • AI' : '' %>)</span>
+                                            <span><%= new Date(rep.sentAt).toLocaleString() %></span>
+                                        </div>
+                                        <div style="color:var(--white); white-space:pre-wrap;"><%= rep.body %></div>
+                                    </div>
+                                <% }) %>
+                            </div>
+                        <% } %>
+
+                        <!-- Automated Confirmation Quick Triggers -->
+                        <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+                            <form action="/admin/mailbox/<%= selectedMessage._id %>/auto-reply" method="POST" style="margin:0;">
+                                <input type="hidden" name="templateKey" value="support_submitted">
+                                <button type="submit" class="btn btn-secondary" style="font-size:0.78rem; padding:6px 12px;"><i class="fas fa-robot"></i> Auto-Reply: Support Ticket Submitted</button>
+                            </form>
+                            <form action="/admin/mailbox/<%= selectedMessage._id %>/auto-reply" method="POST" style="margin:0;">
+                                <input type="hidden" name="templateKey" value="dmca_submitted">
+                                <button type="submit" class="btn btn-secondary" style="font-size:0.78rem; padding:6px 12px;"><i class="fas fa-balance-scale"></i> Auto-Reply: DMCA Submitted</button>
+                            </form>
+                            <button type="button" class="btn btn-secondary" style="font-size:0.78rem; padding:6px 12px; border-color:#a855f7; color:#d8b4fe;" onclick="draftMailboxAiReply('<%= selectedMessage._id %>')">
+                                <i class="fas fa-wand-magic-sparkles"></i> Draft AI Reply
+                            </button>
+                        </div>
+
+                        <form action="/admin/mailbox/<%= selectedMessage._id %>/reply" method="POST">
+                            <textarea name="replyText" id="mailboxReplyInput" rows="5" class="mb-input" required placeholder="Type your reply or click Draft AI Reply above..."><%= (selectedMessage.aiAnalysis && selectedMessage.aiAnalysis.suggestedReply) ? selectedMessage.aiAnalysis.suggestedReply : '' %></textarea>
+                            <input type="hidden" name="isAiGenerated" id="mailboxIsAiInput" value="<%= (selectedMessage.aiAnalysis && selectedMessage.aiAnalysis.suggestedReply) ? 'true' : 'false' %>">
+                            <button type="submit" class="filter-button" style="width:100%;"><i class="fas fa-reply"></i> Send Reply to <%= selectedMessage.fromEmail %></button>
+                        </form>
+                    <% } else { %>
+                        <div style="text-align:center; padding:40px 15px; color:var(--silver);">
+                            <i class="fas fa-envelope-open-text" style="font-size:2.4rem; color:var(--gold); margin-bottom:10px;"></i>
+                            <p style="margin:0;">Select a message from the left panel to read, run AI understanding, send automated confirmations, or reply.</p>
+                        </div>
+                    <% } %>
+                </div>
+            </div>
+        <% } %>
+    </div>
+</main>
+
+<script>
+    async function draftMailboxAiReply(msgId) {
+        const box = document.getElementById('mailboxReplyInput');
+        const aiFlag = document.getElementById('mailboxIsAiInput');
+        if (!box) return;
+        box.value = 'Analyzing email with GPL Mods AI...';
+        try {
+            const res = await fetch(`/admin/mailbox/${msgId}/ai-draft`, { method: 'POST', headers: { 'Content-Type': 'application/json' } });
+            const data = await res.json();
+            if (data && data.success && data.replyDraft) {
+                box.value = data.replyDraft;
+                if (aiFlag) aiFlag.value = 'true';
+            } else {
+                box.value = 'Hello,\n\nThank you for contacting GPL Mods Support. Our team is reviewing your request and will get back to you shortly.\n\nBest regards,\nGPL Mods Team';
+            }
+        } catch (_) {
+            box.value = 'Hello,\n\nThank you for reaching out to GPL Mods. We have logged your message and our team will assist you shortly.\n\nBest regards,\nGPL Mods Team';
+        }
+    }
+</script>
+
+<%- include('../../partials/footer') %>

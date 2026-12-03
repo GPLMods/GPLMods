@@ -17,8 +17,12 @@ const UserNotificationSchema = new Schema({
     },
     type: {
         type: String,
-        enum: ['info', 'warning', 'success', 'error', 'mod-update-request', 'dmca-notice'],
+        enum: ['info', 'warning', 'success', 'error', 'mod-update-request', 'dmca-notice', 'support-alert'],
         default: 'info'
+    },
+    link: {
+        type: String,
+        default: ''
     },
     isRead: {
         type: Boolean,
@@ -26,7 +30,10 @@ const UserNotificationSchema = new Schema({
     },
     metadata: {
         file: { type: Schema.Types.ObjectId, ref: 'File' },
-        requester: { type: Schema.Types.ObjectId, ref: 'User' }
+        requester: { type: Schema.Types.ObjectId, ref: 'User' },
+        ticketId: { type: Schema.Types.ObjectId, ref: 'SupportTicket' },
+        sessionId: { type: String, default: '' },
+        senderName: { type: String, default: '' }
     }
 }, { timestamps: true });
 

@@ -1106,12 +1106,12 @@ ZW|Zimbabwe
         } else {
             if (navigator.clipboard) {
                 navigator.clipboard.writeText(fullShareUrl).then(() => {
-                    alert(`Link to "${clubName}" copied to clipboard!`);
+                    window.gplDialog && window.gplDialog.alert(`Link to "${clubName}" copied to clipboard!`, { title: 'Copied' });
                 }).catch(() => {
-                    prompt('Copy this club link:', fullShareUrl);
+                    window.gplDialog && window.gplDialog.prompt('Copy this club link:', fullShareUrl, { title: 'Club Link', readOnly: true });
                 });
             } else {
-                prompt('Copy this club link:', fullShareUrl);
+                window.gplDialog && window.gplDialog.prompt('Copy this club link:', fullShareUrl, { title: 'Club Link', readOnly: true });
             }
         }
     }

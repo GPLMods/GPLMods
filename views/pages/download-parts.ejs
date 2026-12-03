@@ -223,25 +223,49 @@
                 <!-- Links List -->
                 <div class="download-links-section">
                     <h2>Download Links</h2>
+                    <% if (typeof isCrawler !== 'undefined' && isCrawler) { %>
+                        <div class="crawler-download-hidden" style="background: rgba(255,215,0,0.06); border: 1px dashed rgba(255,215,0,0.35); padding: 18px; border-radius: 12px; text-align: center; color: var(--silver); margin: 12px 0;">
+                            <i class="fas fa-robot" style="color: var(--gold); margin-right: 8px;"></i> Download links are hidden for automated search crawlers and bots.
+                        </div>
+                    <% } else { %>
                     <div class="parts-list">
                         <% file.downloadParts.forEach((part, index)=> { %>
 
-                            <% // --- DYNAMIC AD & EXTERNAL LINK LOGIC FOR PARTS --- let rawPartUrl=part.partUrl; let
-                                isPartAdSupported=false; const isExternalLink=rawPartUrl &&
-                                (rawPartUrl.startsWith('http://') || rawPartUrl.startsWith('https://')); if (showAds) {
-                                if (part.customAdLink) { rawPartUrl=part.customAdLink; isPartAdSupported=true; } else if
-                                (linkvertiseEnabled && !isUploaderDistributor) {
-                                rawPartUrl=generateAdLink(part.partUrl); isPartAdSupported=true; } } let
-                                finalPartUrl=rawPartUrl; if (isPartAdSupported || isExternalLink) {
-                                finalPartUrl=`/leave?url=${encodeURIComponent(rawPartUrl)}&name=${encodeURIComponent(file.name
-                                + ' - ' + part.partName)}`; } const getMirrorWarningUrl=(mirrorUrl, providerName)=> {
-                                let mUrl = mirrorUrl;
-                                if (showAds && linkvertiseEnabled && !isUploaderDistributor && mirrorUrl) {
-                                mUrl = generateAdLink(mirrorUrl);
+                            <% // --- DYNAMIC AD & EXTERNAL LINK LOGIC FOR PARTS ---
+                                let rawPartUrl = part.partUrl;
+                                let isPartAdSupported = false;
+                                const isExternalLink = rawPartUrl && (rawPartUrl.startsWith('http://') || rawPartUrl.startsWith('https://'));
+                                if (showAds) {
+                                    if (part.customAdLink) {
+                                        rawPartUrl = part.customAdLink;
+                                        isPartAdSupported = true;
+                                    } else if (linkvertiseEnabled && !isUploaderDistributor) {
+                                        rawPartUrl = generateAdLink(part.partUrl);
+                                        isPartAdSupported = true;
+                                    }
                                 }
-                                return `/leave?url=${encodeURIComponent(mUrl)}&name=${encodeURIComponent(file.name + ' - ' + providerName)}`;
+                                let finalPartUrl = rawPartUrl;
+                                if (isPartAdSupported || isExternalLink) {
+                                    finalPartUrl = (typeof createSecuredLeaveLink === 'function')
+                                        ? createSecuredLeaveLink(rawPartUrl, file.name + ' - ' + part.partName, part.partName || '')
+                                        : `/leave?url=${encodeURIComponent(rawPartUrl)}&name=${encodeURIComponent(file.name + ' - ' + part.partName)}`;
+                                } else if (rawPartUrl && rawPartUrl.includes('/download-file/')) {
+                                    const matchDl = rawPartUrl.match(/\/download-file\/([^/?#]+)/);
+                                    if (matchDl && typeof createSecuredDownloadLink === 'function') {
+                                        finalPartUrl = createSecuredDownloadLink(matchDl[1], { part: String(part._id || index) });
+                                    }
+                                }
+                                const getMirrorWarningUrl = (mirrorUrl, providerName) => {
+                                    let mUrl = mirrorUrl;
+                                    if (showAds && linkvertiseEnabled && !isUploaderDistributor && mirrorUrl) {
+                                        mUrl = generateAdLink(mirrorUrl);
+                                    }
+                                    if (typeof createSecuredLeaveLink === 'function') {
+                                        return createSecuredLeaveLink(mUrl, file.name + ' - ' + providerName, providerName);
+                                    }
+                                    return `/leave?url=${encodeURIComponent(mUrl)}&name=${encodeURIComponent(file.name + ' - ' + providerName)}`;
                                 };
-                                %>
+                            %>
 
                                 <div class="part-item">
                                     <div class="part-name" style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
@@ -327,7 +351,8 @@
                                 <% }) %>
                     </div>
 
-                <% const hasPartMirrors = file.downloadParts && file.downloadParts.some(p => p.mirror1Url || p.mirror2Url); %>
+                <% } %>
+                <% const hasPartMirrors = (typeof isCrawler === 'undefined' || !isCrawler) && file.downloadParts && file.downloadParts.some(p => p.mirror1Url || p.mirror2Url); %>
                 <% if (hasPartMirrors && typeof showAds !== 'undefined' && showAds && !isUploaderDistributor) { %>
                     <!-- Linkvertise API for Alternative Parts Mirrors (Free Users Only) -->
                     <script src="https://publisher.linkvertise.com/cdn/linkvertise.js"></script>

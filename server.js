@@ -74,6 +74,12 @@ const { getSubmissionValidationErrors } = require('./utils/uploadValidation');
 const { analyzeFileDetails } = require('./utils/platformDetector');
 const { getUserStorageBasePath, getUserAssetKey, getPlatformStoragePath, getModStorageKey } = require('./utils/storagePaths');
 const { ensureModDirectories, saveModMetadata, saveModReviewsArchive } = require('./utils/fileStorage');
+const {
+    detectCloudProviderName,
+    createIpBoundToken,
+    verifyIpBoundToken,
+    shortenWithBitly
+} = require('./utils/downloadSecurity');
 
 // Custom Utilities & Config
 const {
@@ -86,7 +92,9 @@ const {
     processNewsletterCampaign,
     sendTicketConfirmationEmail,
     sendDmcaReportConfirmationEmail,
-    sendSubscriptionStatusEmail
+    sendSubscriptionStatusEmail,
+    sendMailboxReplyEmail,
+    recordEmailLog
 } = require('./utils/mailer');
 const { getUserUploadQuota, validateUploadFileSize, TIER_CONFIGS, getTierQuotaConfig } = require('./utils/uploadQuota');
 
@@ -113,6 +121,11 @@ const DistributorApplication = require('./models/distributorApplication');
 const Request = require('./models/request');
 const UserNotification = require('./models/userNotification');
 const SupportTicket = require('./models/supportTicket');
+const SiteEvent = require('./models/siteEvent');
+const MailboxMessage = require('./models/mailboxMessage');
+const EmailLog = require('./models/emailLog');
+const SiteReview = require('./models/siteReview');
+const { scoreModSearchResult, buildModSearchFilter } = require('./utils/searchScorer');
 const AutomatedCampaign = require('./models/automatedCampaign');
 const SiteState = require('./models/siteState');
 const Subscriber = require('./models/subscriber');
@@ -1327,18 +1340,91 @@ try {
 }
 
 /**
+ * Captures a normalized snapshot of publicly visible mod fields so we only ping
+ * Google/IndexNow when live, user-visible details actually change.
+ */
+function captureVisibleModSnapshot(doc) {
+    if (!doc) return null;
+    return {
+        status: String(doc.status || ''),
+        name: String(doc.name || '').trim(),
+        version: String(doc.version || '').trim(),
+        developer: String(doc.developer || '').trim(),
+        category: String(doc.category || '').trim(),
+        platforms: JSON.stringify(Array.isArray(doc.platforms) ? [...doc.platforms].sort() : []),
+        tags: JSON.stringify(Array.isArray(doc.tags) ? [...doc.tags].sort() : []),
+        modDescription: String(doc.modDescription || '').trim(),
+        officialDescription: String(doc.officialDescription || '').trim(),
+        modFeatures: String(doc.modFeatures || '').trim(),
+        whatsNew: String(doc.whatsNew || '').trim(),
+        importantNote: String(doc.importantNote || '').trim(),
+        iconKey: String(doc.iconKey || '').trim(),
+        screenshotKeys: JSON.stringify(Array.isArray(doc.screenshotKeys) ? doc.screenshotKeys : []),
+        fileKey: String(doc.fileKey || '').trim(),
+        directDownloadUrl: String(doc.directDownloadUrl || '').trim(),
+        externalDownloadUrl: String(doc.externalDownloadUrl || '').trim(),
+        partsCount: Array.isArray(doc.downloadParts) ? doc.downloadParts.length : 0,
+        partUrls: JSON.stringify(Array.isArray(doc.downloadParts) ? doc.downloadParts.map(p => p && p.partUrl ? p.partUrl : '') : [])
+    };
+}
+
+function hasVisibleModChanges(prevDocOrSnap, nextDoc) {
+    if (!nextDoc) return false;
+    if (!prevDocOrSnap) return true;
+    const prev = (prevDocOrSnap.partsCount !== undefined && prevDocOrSnap.partUrls !== undefined)
+        ? prevDocOrSnap
+        : captureVisibleModSnapshot(prevDocOrSnap);
+    const next = captureVisibleModSnapshot(nextDoc);
+    if (!prev || !next) return true;
+    const keys = [
+        'name', 'version', 'developer', 'category', 'platforms', 'tags',
+        'modDescription', 'officialDescription', 'modFeatures', 'whatsNew', 'importantNote',
+        'iconKey', 'screenshotKeys', 'fileKey', 'directDownloadUrl', 'externalDownloadUrl',
+        'partsCount', 'partUrls'
+    ];
+    return keys.some(k => prev[k] !== next[k]);
+}
+
+/**
+ * Only pings Google & IndexNow when the mod is strictly 'live' (not pending/draft)
+ * AND either became live for the first time or has published visible changes.
+ */
+async function notifySearchEnginesIfLive(fileDoc, options = {}) {
+    if (!fileDoc) return false;
+    const status = String(fileDoc.status || '').toLowerCase();
+    if (status !== 'live' || fileDoc.isLatestVersion === false || fileDoc.isDmcaHidden) {
+        console.log(`[SEO Ping Ignored] Mod ${fileDoc._id} is "${fileDoc.status}" (requires live & visible).`);
+        return false;
+    }
+
+    const becameLive = Boolean(options.becameLive);
+    const prevDoc = options.prevDoc || null;
+    const visibleChanged = becameLive || !prevDoc || hasVisibleModChanges(prevDoc, fileDoc);
+    if (!visibleChanged) {
+        console.log(`[SEO Ping Ignored] Mod ${fileDoc._id} saved without visible public changes.`);
+        return false;
+    }
+
+    const baseUrl = process.env.BASE_URL || 'https://gplmods.webredirect.org';
+    const slugOrId = fileDoc.slug || (typeof fileDoc._id !== 'undefined' ? fileDoc._id.toString() : '');
+    const modUrl = fileDoc.isVariant
+        ? `${baseUrl}/mods/${encodeURIComponent(fileDoc.category)}/${encodeURIComponent(slugOrId)}/${encodeURIComponent(fileDoc._id.toString())}`
+        : `${baseUrl}/mods/${encodeURIComponent(fileDoc.category)}/${encodeURIComponent(slugOrId)}`;
+
+    try { notifyIndexNow([modUrl]); } catch (_) {}
+    try { await notifyGoogle(modUrl, 'URL_UPDATED', fileDoc); } catch (_) {}
+    return true;
+}
+global.notifySearchEnginesIfLive = notifySearchEnginesIfLive;
+
+/**
  * Pings Google Indexing API to update or remove a URL with quota protection.
- * Only submits if URL has not been indexed yet or has been updated since last submission.
+ * Never submits non-live (pending/draft/rejected) URL_UPDATED notifications.
  * @param {string} url - The URL to index
  * @param {string} type - 'URL_UPDATED' or 'URL_DELETED'
  * @param {object} [fileDoc=null] - Optional File document for immediate quota check
  */
 async function notifyGoogle(url, type = 'URL_UPDATED', fileDoc = null) {
-    if (!jwtClient) {
-        console.error(`[Google Error] Skipped ${url}: Missing credentials.`);
-        return;
-    }
-
     try {
         let targetDoc = fileDoc;
         if (!targetDoc && url.includes('/mods/')) {
@@ -1348,9 +1434,19 @@ async function notifyGoogle(url, type = 'URL_UPDATED', fileDoc = null) {
                     const slugOrId = decodeURIComponent(parts[1]);
                     targetDoc = await File.findOne({
                         $or: [{ slug: slugOrId }, { _id: mongoose.isValidObjectId(slugOrId) ? slugOrId : null }]
-                    }).select('_id updatedAt googleIndexedAt');
+                    }).select('_id status isLatestVersion isDmcaHidden updatedAt googleIndexedAt');
                 }
             } catch (_) {}
+        }
+
+        if (type === 'URL_UPDATED' && targetDoc && (targetDoc.status !== 'live' || targetDoc.isDmcaHidden)) {
+            console.log(`[Google Indexing API] Ignored ${url}: Mod status is "${targetDoc.status}" (not live).`);
+            return;
+        }
+
+        if (!jwtClient) {
+            console.error(`[Google Error] Skipped ${url}: Missing credentials.`);
+            return;
         }
 
         // Quota check: Skip if already indexed and mod was NOT updated since then
@@ -1796,7 +1892,12 @@ app.get('/healthz', (req, res) => {
 // ===============================
 const AUDIO_DIR = path.join(__dirname, 'public', 'audio');
 
+const OFFICIAL_TRACK_FILENAME = 'its-gpl-official-music.mp3';
+const OFFICIAL_TRACK_SRC = `/audio/${OFFICIAL_TRACK_FILENAME}`;
+const OFFICIAL_TRACK_TITLE = "It's GPL (Official Anthem)";
+
 const DEFAULT_TRACK_TITLES = {
+    [OFFICIAL_TRACK_FILENAME]: OFFICIAL_TRACK_TITLE,
     'bgm-0.mp3': 'You are Good Enough',
     'bgm-1.mp3': 'Whoopty',
     'bgm-2.mp3': 'Nekozilla',
@@ -1809,6 +1910,50 @@ const DEFAULT_TRACK_TITLES = {
     'bgm-9.mp3': 'Keep Up'
 };
 
+/**
+ * Ensures the official GPL Mods song is always placed first (#1) in any playlist
+ * or local track listing without duplicating it.
+ */
+function ensureOfficialTrackFirst(list = [], includeIfMissing = true) {
+    const normalized = [];
+    let officialEntry = null;
+    const seenSrc = new Set();
+
+    for (const item of (Array.isArray(list) ? list : [])) {
+        if (!item || !item.src) continue;
+        const cleanSrc = String(item.src).trim();
+        if (seenSrc.has(cleanSrc)) continue;
+        seenSrc.add(cleanSrc);
+
+        const isOfficial = cleanSrc === OFFICIAL_TRACK_SRC || item.filename === OFFICIAL_TRACK_FILENAME;
+        if (isOfficial) {
+            officialEntry = {
+                ...item,
+                title: item.title || OFFICIAL_TRACK_TITLE,
+                playlistTitle: item.playlistTitle || item.title || OFFICIAL_TRACK_TITLE,
+                isOfficial: true
+            };
+        } else {
+            normalized.push(item);
+        }
+    }
+
+    if (!officialEntry && includeIfMissing && fs.existsSync(path.join(AUDIO_DIR, OFFICIAL_TRACK_FILENAME))) {
+        officialEntry = {
+            filename: OFFICIAL_TRACK_FILENAME,
+            src: OFFICIAL_TRACK_SRC,
+            title: OFFICIAL_TRACK_TITLE,
+            playlistTitle: OFFICIAL_TRACK_TITLE,
+            isOfficial: true
+        };
+    }
+
+    if (officialEntry) {
+        return [officialEntry, ...normalized];
+    }
+    return normalized;
+}
+
 // Helper to scan public/audio and return all audio files
 async function getLocalAudioTracks() {
     try {
@@ -1819,8 +1964,12 @@ async function getLocalAudioTracks() {
         const audioExtensions = new Set(['.mp3', '.wav', '.ogg', '.m4a', '.aac', '.flac']);
         const audioFiles = files.filter(f => audioExtensions.has(path.extname(f).toLowerCase()));
 
-        // Natural sort e.g. bgm-0, bgm-1, bgm-2 ... bgm-9
-        audioFiles.sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+        // Natural sort e.g. bgm-0, bgm-1, bgm-2 ... bgm-9 with Official Anthem pinned at #1
+        audioFiles.sort((a, b) => {
+            if (a === OFFICIAL_TRACK_FILENAME && b !== OFFICIAL_TRACK_FILENAME) return -1;
+            if (b === OFFICIAL_TRACK_FILENAME && a !== OFFICIAL_TRACK_FILENAME) return 1;
+            return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+        });
 
         const tracks = await Promise.all(audioFiles.map(async (filename) => {
             const filePath = path.join(AUDIO_DIR, filename);
@@ -1836,12 +1985,13 @@ async function getLocalAudioTracks() {
                 filename,
                 src: `/audio/${filename}`,
                 title: trackTitle,
+                isOfficial: filename === OFFICIAL_TRACK_FILENAME,
                 size: stats.size,
                 sizeFormatted: (stats.size / (1024 * 1024)).toFixed(2) + ' MB',
                 modifiedAt: stats.mtime
             };
         }));
-        return tracks;
+        return ensureOfficialTrackFirst(tracks, false);
     } catch (err) {
         console.error('Error scanning public/audio directory:', err);
         return [];
@@ -2652,7 +2802,7 @@ app.use(async (req, res, next) => {
             // If real user, check privileges (case-insensitive)
             const role = String(req.user.role || '').toLowerCase();
             const membership = String(req.user.membership || '').toLowerCase();
-            if (role === 'admin' || role === 'owner' || role === 'distributor' || role === 'support' || membership === 'premium' || membership === 'plus') {
+            if (role === 'admin' || role === 'owner' || role === 'distributor' || role === 'support' || membership === 'premium' || membership === 'plus' || membership === 'gplplus' || membership === 'developer' || membership === 'gpldeveloper') {
                 shouldShowAds = false;
             }
         }
@@ -2685,6 +2835,28 @@ app.use(async (req, res, next) => {
             // Fix: Math.random() converted to an integer using Math.floor
             const randomNum = Math.floor(Math.random() * 1000);
             return `https://link-to.net/${linkvId}/${randomNum}/dynamic?r=${base64Str}`;
+        };
+
+        const reqClientIp = (typeof getClientIp === 'function' ? getClientIp(req) : (req.ip || '127.0.0.1'));
+        res.locals.createSecuredDownloadLink = (targetId, extraQuery = {}) => {
+            if (!targetId) return '#';
+            const dlt = createIpBoundToken({
+                kind: 'download',
+                fileId: String(targetId)
+            }, reqClientIp);
+            const params = new URLSearchParams({ dlt, ...extraQuery });
+            return `/download-file/${encodeURIComponent(String(targetId))}?${params.toString()}`;
+        };
+        res.locals.createSecuredLeaveLink = (targetUrl, displayName = 'External File', providerHint = '') => {
+            if (!targetUrl) return '#';
+            const provider = detectCloudProviderName(targetUrl, providerHint);
+            const t = createIpBoundToken({
+                kind: 'leave',
+                u: String(targetUrl),
+                n: String(displayName || 'External File'),
+                p: provider
+            }, reqClientIp);
+            return `/leave?t=${encodeURIComponent(t)}`;
         };
 
         // 5. ======== NOTIFICATIONS LOGIC (CACHED) ========
@@ -4094,7 +4266,9 @@ app.get('/api/music/playlist', async (req, res) => {
         // Combined Feature: If weeklyPlaylist is empty or not configured, serve all local tracks
         if (!playlist || playlist.length === 0) {
             const localTracks = await getLocalAudioTracks();
-            playlist = localTracks.map(t => ({ title: t.title, src: t.src }));
+            playlist = localTracks.map(t => ({ title: t.title, src: t.src, isOfficial: Boolean(t.isOfficial) }));
+        } else {
+            playlist = ensureOfficialTrackFirst(playlist, true);
         }
 
         res.json({
@@ -4106,12 +4280,146 @@ app.get('/api/music/playlist', async (req, res) => {
     }
 });
 
+// ==========================================
+// REGION-BASED EVENTS API & ADMIN ROUTES (event.js)
+// ==========================================
+let eventsSeedAttempted = false;
+async function ensureDefaultEventsSeeded() {
+    if (eventsSeedAttempted) return;
+    eventsSeedAttempted = true;
+    await SiteEvent.seedDefaultPresetsIfEmpty();
+}
+
+app.get('/api/events/active', async (req, res) => {
+    try {
+        await ensureDefaultEventsSeeded();
+        const country = String(req.query.country || 'IN').toUpperCase().trim() || 'IN';
+        const showGlobal = req.query.showGlobal === '1' || req.query.showGlobal === 'true';
+
+        const allActive = await SiteEvent.find({ isActive: true }).sort({ priority: -1, startDate: 1 }).lean();
+        const now = new Date();
+
+        const matching = allActive.filter(ev => {
+            if (!SiteEvent.doesEventMatchDate(ev, now)) return false;
+            if (showGlobal) {
+                return true; // Display all active events across all countries + global when toggled ON
+            }
+            // By default (showGlobal OFF): strictly match user's selected country only
+            return String(ev.countryCode || '').toUpperCase() === country;
+        });
+
+        return res.json({
+            success: true,
+            country,
+            showGlobal,
+            events: matching
+        });
+    } catch (err) {
+        console.error('Active events fetch error:', err);
+        return res.status(500).json({ success: false, events: [] });
+    }
+});
+
+app.get('/admin/events', ensureAdmin, async (req, res) => {
+    try {
+        await ensureDefaultEventsSeeded();
+        const events = await SiteEvent.find().sort({ isActive: -1, priority: -1, startDate: 1 }).lean();
+        res.render('pages/admin/events', {
+            events,
+            success: req.query.success || null,
+            error: req.query.error || null
+        });
+    } catch (err) {
+        console.error('Admin events error:', err);
+        res.status(500).send('Failed to load events console.');
+    }
+});
+
+app.post('/admin/events/seed-presets', ensureAdmin, async (req, res) => {
+    try {
+        const presets = SiteEvent.DEFAULT_FESTIVE_PRESETS || [];
+        for (const preset of presets) {
+            await SiteEvent.findOneAndUpdate(
+                { slug: preset.slug },
+                { $setOnInsert: preset },
+                { upsert: true }
+            );
+        }
+        return res.redirect('/admin/events?success=' + encodeURIComponent('Built-in regional & birthday event presets synced!'));
+    } catch (err) {
+        return res.redirect('/admin/events?error=' + encodeURIComponent(err.message));
+    }
+});
+
+app.post('/admin/events/save', ensureAdmin, async (req, res) => {
+    try {
+        const {
+            eventId, title, countryCode, durationType, startDate, endDate,
+            headerText, logoColor, accentColor, effectType, repeatYearly, isGlobalEvent, isActive
+        } = req.body;
+
+        if (!title || !startDate) {
+            return res.redirect('/admin/events?error=' + encodeURIComponent('Event title and start date are required.'));
+        }
+
+        const cleanCode = String(countryCode || 'IN').toUpperCase().trim();
+        const cleanDuration = durationType === 'range' ? 'range' : 'single';
+        const parsedStart = new Date(startDate + 'T00:00:00');
+        let parsedEnd = parsedStart;
+        if (cleanDuration === 'range' && endDate) {
+            parsedEnd = new Date(endDate + 'T23:59:59');
+        } else {
+            parsedEnd = new Date(parsedStart.getFullYear(), parsedStart.getMonth(), parsedStart.getDate(), 23, 59, 59, 999);
+        }
+
+        const payload = {
+            title: String(title).trim(),
+            slug: slugify(String(title).trim()) + '-' + cleanCode.toLowerCase(),
+            countryCode: cleanCode,
+            countryName: cleanCode,
+            durationType: cleanDuration,
+            startDate: parsedStart,
+            endDate: parsedEnd,
+            headerText: String(headerText || title).trim(),
+            logoColor: logoColor || '#FFD700',
+            accentColor: accentColor || '#ff9900',
+            effectType: effectType || 'sparkles',
+            repeatYearly: repeatYearly === 'true' || repeatYearly === 'on',
+            isGlobalEvent: isGlobalEvent === 'true' || isGlobalEvent === 'on' || cleanCode === 'GLOBAL',
+            isActive: isActive === 'true' || isActive === 'on',
+            createdBy: req.user ? req.user.username : 'admin'
+        };
+
+        if (eventId && Types.ObjectId.isValid(eventId)) {
+            await SiteEvent.findByIdAndUpdate(eventId, { $set: payload });
+            return res.redirect('/admin/events?success=' + encodeURIComponent(`Event "${payload.title}" updated in database.`));
+        }
+
+        await SiteEvent.create(payload);
+        return res.redirect('/admin/events?success=' + encodeURIComponent(`Event "${payload.title}" saved to database.`));
+    } catch (err) {
+        console.error('Save event error:', err);
+        return res.redirect('/admin/events?error=' + encodeURIComponent(err.message));
+    }
+});
+
+app.post('/admin/events/:id/delete', ensureAdmin, async (req, res) => {
+    try {
+        if (Types.ObjectId.isValid(req.params.id)) {
+            await SiteEvent.findByIdAndDelete(req.params.id);
+        }
+        return res.redirect('/admin/events?success=' + encodeURIComponent('Event deleted.'));
+    } catch (err) {
+        return res.redirect('/admin/events?error=' + encodeURIComponent(err.message));
+    }
+});
+
 // Admin Music Management Page
 app.get('/admin/music', ensureAdmin, async (req, res) => {
     try {
         const tracks = await getLocalAudioTracks();
         const state = await SiteState.findOne({ singletonId: 'master-state' });
-        const weeklyPlaylist = state?.weeklyPlaylist || [];
+        const weeklyPlaylist = ensureOfficialTrackFirst(state?.weeklyPlaylist || [], true);
         res.render('pages/admin/music', {
             user: req.user,
             tracks,
@@ -4128,7 +4436,7 @@ app.get('/api/admin/music/tracks', ensureAdmin, async (req, res) => {
     try {
         const tracks = await getLocalAudioTracks();
         const state = await SiteState.findOne({ singletonId: 'master-state' });
-        const playlist = state?.weeklyPlaylist || [];
+        const playlist = ensureOfficialTrackFirst(state?.weeklyPlaylist || [], true);
 
         const playlistMap = new Map();
         playlist.forEach((p, idx) => {
@@ -4140,7 +4448,7 @@ app.get('/api/admin/music/tracks', ensureAdmin, async (req, res) => {
             return {
                 ...t,
                 inPlaylist: inPl,
-                order: inPl ? playlistMap.get(t.src).order : 999,
+                order: inPl ? playlistMap.get(t.src).order : (t.isOfficial ? 0 : 999),
                 playlistTitle: inPl ? playlistMap.get(t.src).title : t.title
             };
         });
@@ -4217,12 +4525,13 @@ app.post('/api/admin/music/playlist', ensureAdmin, async (req, res) => {
         if (!Array.isArray(playlist)) {
             return res.status(400).json({ success: false, error: 'Playlist must be an array' });
         }
+        const orderedPlaylist = ensureOfficialTrackFirst(playlist, true);
         await SiteState.findOneAndUpdate(
             { singletonId: 'master-state' },
-            { $set: { weeklyPlaylist: playlist } },
+            { $set: { weeklyPlaylist: orderedPlaylist } },
             { upsert: true }
         );
-        res.json({ success: true, message: 'Weekly playlist updated successfully' });
+        res.json({ success: true, message: 'Weekly playlist updated successfully', playlist: orderedPlaylist });
     } catch (error) {
         res.status(500).json({ success: false, error: error.message });
     }
@@ -4533,9 +4842,19 @@ app.get('/api/notifications/counts', async (req, res) => {
 
         let unreadPersonal = 0;
         let following = 0;
+        let staffSupportUnread = 0;
+        const staffRole = (req.isAuthenticated() && req.user && req.user.role) ? String(req.user.role).toLowerCase() : '';
+        const isSupportStaff = ['admin', 'owner', 'support'].includes(staffRole);
 
         if (req.isAuthenticated() && req.user) {
             unreadPersonal = await UserNotification.countDocuments({ user: req.user._id, isRead: false });
+            if (isSupportStaff) {
+                staffSupportUnread = await UserNotification.countDocuments({
+                    user: req.user._id,
+                    type: 'support-alert',
+                    isRead: false
+                });
+            }
             const currentUser = await User.findById(req.user._id).select('following').lean();
             if (currentUser && currentUser.following && currentUser.following.length > 0) {
                 const followedUsers = await User.find({ _id: { $in: currentUser.following } }).select('username').lean();
@@ -4552,6 +4871,8 @@ app.get('/api/notifications/counts', async (req, res) => {
         res.json({
             success: true,
             unreadPersonal,
+            staffSupportUnread,
+            isSupportStaff,
             recentAnnouncements,
             newUploads,
             newUpdates,
@@ -4560,6 +4881,36 @@ app.get('/api/notifications/counts', async (req, res) => {
     } catch (e) {
         console.error("Error fetching notification counts:", e);
         res.status(500).json({ success: false, error: e.message });
+    }
+});
+
+// Strictly restricted endpoint for Admin / Owner / Support live support notifications
+app.get('/api/notifications/staff-support', ensureSupportOrAdmin, async (req, res) => {
+    try {
+        const notifications = await UserNotification.find({
+            user: req.user._id,
+            type: 'support-alert'
+        })
+            .sort({ createdAt: -1 })
+            .limit(12)
+            .lean();
+
+        const unreadCount = await UserNotification.countDocuments({
+            user: req.user._id,
+            type: 'support-alert',
+            isRead: false
+        });
+        const openTicketsCount = await SupportTicket.countDocuments({ status: { $in: ['open', 'in-progress'] } });
+
+        return res.json({
+            success: true,
+            unreadCount,
+            openTicketsCount,
+            notifications
+        });
+    } catch (e) {
+        console.error('Staff support alerts error:', e);
+        return res.status(500).json({ success: false, error: 'Failed to load support alerts' });
     }
 });
 
@@ -4811,26 +5162,84 @@ app.get('/category', async (req, res, next) => {
 });
 
 // ===================================
-// EXTERNAL LINK WARNING ROUTE
+// EXTERNAL LINK WARNING ROUTE (24h IP-LOCKED & BITLY CLOUD PROVIDER MASKING)
 // ===================================
-app.get('/leave', (req, res) => {
+app.get('/dl/proceed/:token', async (req, res) => {
     try {
-        const targetUrl = req.query.url;
+        const clientIp = getClientIp(req);
+        const check = verifyIpBoundToken(req.params.token, clientIp);
+        if (!check.valid || !check.data || !check.data.u) {
+            return res.status(403).set('X-Robots-Tag', 'noindex, nofollow').render('pages/unavailable', {
+                title: check.expired ? '24-Hour Download Link Expired' : 'IP-Protected Download Link',
+                message: check.reason || 'This 24-hour IP-locked download link is invalid or cannot be shared.'
+            });
+        }
+        const rawDest = String(check.data.u);
+        const maskedDest = await shortenWithBitly(rawDest, check.data.p || '');
+        return res.redirect(maskedDest || rawDest);
+    } catch (e) {
+        return res.status(403).render('pages/unavailable', {
+            title: 'Download Link Unavailable',
+            message: 'Could not verify this protected download link.'
+        });
+    }
+});
+
+app.get('/leave', async (req, res) => {
+    try {
+        const clientIp = getClientIp(req);
+        const tokenParam = req.query.t;
+
+        if (tokenParam) {
+            const check = verifyIpBoundToken(tokenParam, clientIp);
+            if (!check.valid || !check.data || !check.data.u) {
+                return res.status(403).set('X-Robots-Tag', 'noindex, nofollow').render('pages/unavailable', {
+                    title: check.expired ? '24-Hour Download Link Expired' : 'IP-Protected Download Link',
+                    message: check.reason || 'This 24-hour IP-locked link is unavailable for your IP address.'
+                });
+            }
+            const rawUrl = String(check.data.u);
+            const providerName = check.data.p || detectCloudProviderName(rawUrl);
+            const filename = check.data.n || 'Protected File';
+            const maskedUrl = await shortenWithBitly(rawUrl, providerName);
+            const proceedToken = createIpBoundToken({
+                kind: 'proceed',
+                u: maskedUrl || rawUrl,
+                p: providerName
+            }, clientIp);
+
+            return res.render('pages/leave', {
+                proceedUrl: `/dl/proceed/${encodeURIComponent(proceedToken)}`,
+                targetUrl: `/dl/proceed/${encodeURIComponent(proceedToken)}`,
+                filename,
+                destination: providerName,
+                providerName,
+                isMaskedCloud: true
+            });
+        }
+
+        const rawTargetUrl = req.query.url;
         const filename = req.query.name || 'External File';
+        if (!rawTargetUrl) return res.redirect('/');
 
-        if (!targetUrl) return res.redirect('/');
-
-        // Extract the hostname (e.g., "linkvertise.com", "mega.nz") to show the user
-        const urlObj = new URL(targetUrl);
-        const destinationHost = urlObj.hostname.replace('www.', '');
+        const urlObj = new URL(rawTargetUrl);
+        const providerName = detectCloudProviderName(rawTargetUrl, urlObj.hostname.replace('www.', ''));
+        const maskedUrl = await shortenWithBitly(rawTargetUrl, providerName);
+        const proceedToken = createIpBoundToken({
+            kind: 'proceed',
+            u: maskedUrl || rawTargetUrl,
+            p: providerName
+        }, clientIp);
 
         res.render('pages/leave', {
-            targetUrl: targetUrl,
-            filename: filename,
-            destination: destinationHost
+            proceedUrl: `/dl/proceed/${encodeURIComponent(proceedToken)}`,
+            targetUrl: `/dl/proceed/${encodeURIComponent(proceedToken)}`,
+            filename,
+            destination: providerName,
+            providerName,
+            isMaskedCloud: true
         });
     } catch (e) {
-        // If the URL is invalid, just send them home
         console.error("Invalid URL passed to /leave:", e);
         res.redirect('/');
     }
@@ -4848,7 +5257,7 @@ app.get('/search', async (req, res, next) => {
         const activeTab = req.query.tab || 'mods'; // 'mods' | 'users' | 'community'
         const platform = req.query.platform || 'all';
         const subCategory = req.query.subCategory || 'all';
-        const sort = req.query.sort || 'newest';
+        const sort = req.query.sort || 'relevance';
         const page = parseInt(req.query.page) || 1;
         const resultsPerPage = 12;
 
@@ -4856,64 +5265,59 @@ app.get('/search', async (req, res, next) => {
         const queryEscaped = escapeRegex(rawQuery);
         const queryRegex = new RegExp(queryEscaped, 'i');
 
-        // Multi-token match: each token must match in at least one searchable field
-        const tokenConditions = tokens.map(t => {
-            const tr = new RegExp(escapeRegex(t), 'i');
-            return {
-                $or: [
-                    { name: { $regex: tr } },
-                    { modDescription: { $regex: tr } },
-                    { tags: { $regex: tr } },
-                    { developer: { $regex: tr } },
-                    { category: { $regex: tr } },
-                    { platforms: { $regex: tr } },
-                    { originalApkName: { $regex: tr } }
-                ]
-            };
-        });
-
         const showVariants = shouldShowVariants(req);
 
-        // 1. MODS & PLATFORM QUERY
-        let searchQuery = {
+        // 1. MODS & PLATFORM QUERY (Weighted multi-field + synonym search)
+        const baseConstraints = {
             isLatestVersion: true,
-            status: 'live',
-            $or: [
-                { name: { $regex: queryRegex } },
-                { modDescription: { $regex: queryRegex } },
-                { tags: { $regex: queryRegex } },
-                { developer: { $regex: queryRegex } },
-                { originalApkName: { $regex: queryRegex } },
-                ...(tokens.length > 1 ? [{ $and: tokenConditions }] : [])
-            ]
+            status: 'live'
         };
         if (!showVariants) {
-            searchQuery.isVariant = { $ne: true };
+            baseConstraints.isVariant = { $ne: true };
         }
-
         if (platform && platform !== 'all') {
-            searchQuery.category = platform;
+            baseConstraints.category = platform;
         }
-
         if (subCategory && subCategory !== 'all') {
-            searchQuery.platforms = { $in: [subCategory] };
+            baseConstraints.platforms = { $in: [subCategory] };
         }
 
-        let sortQuery = {};
-        switch (sort) {
-            case 'downloads': sortQuery = { downloads: -1 }; break;
-            case 'rating': sortQuery = { averageRating: -1 }; break;
-            default: sortQuery = { createdAt: -1 }; break;
+        const searchQuery = buildModSearchFilter(rawQuery, baseConstraints);
+
+        let totalResults = 0;
+        let totalPages = 0;
+        let searchResults = [];
+
+        if (sort === 'relevance') {
+            const candidateDocs = await File.find(searchQuery)
+                .sort({ downloads: -1, createdAt: -1 })
+                .limit(120)
+                .lean();
+
+            candidateDocs.sort((a, b) => {
+                const scoreDiff = scoreModSearchResult(b, rawQuery) - scoreModSearchResult(a, rawQuery);
+                if (scoreDiff !== 0) return scoreDiff;
+                return (b.downloads || 0) - (a.downloads || 0);
+            });
+
+            totalResults = candidateDocs.length;
+            totalPages = Math.ceil(totalResults / resultsPerPage);
+            searchResults = candidateDocs.slice((page - 1) * resultsPerPage, page * resultsPerPage);
+        } else {
+            let sortQuery = { createdAt: -1 };
+            switch (sort) {
+                case 'downloads': sortQuery = { downloads: -1 }; break;
+                case 'rating': sortQuery = { averageRating: -1 }; break;
+                case 'newest': default: sortQuery = { createdAt: -1 }; break;
+            }
+            totalResults = await File.countDocuments(searchQuery);
+            totalPages = Math.ceil(totalResults / resultsPerPage);
+            searchResults = await File.find(searchQuery)
+                .sort(sortQuery)
+                .skip((page - 1) * resultsPerPage)
+                .limit(resultsPerPage)
+                .lean();
         }
-
-        const totalResults = await File.countDocuments(searchQuery);
-        const totalPages = Math.ceil(totalResults / resultsPerPage);
-
-        const searchResults = await File.find(searchQuery)
-            .sort(sortQuery)
-            .skip((page - 1) * resultsPerPage)
-            .limit(resultsPerPage)
-            .lean();
 
         const resultsWithUrls = await Promise.all(searchResults.map(async (file) => {
             const key = file.iconUrl || file.iconKey;
@@ -5657,13 +6061,15 @@ async function renderModDownloadPage(req, res, next, { category, slug, variantId
         const cookieName = `viewed_mod_${trackingId}`;
         const hasCookie = req.cookies && req.cookies[cookieName];
 
-        // Direct shared link visits (or external referrers) and visits outside a 5-minute window increment views accurately
+        // Direct shared link visits (or external referrers) and visits outside a 5-minute window increment views accurately.
+        // Automated bots & search crawlers MUST NEVER count toward views.
+        const isCrawlerRequest = Boolean(res.locals.isCrawler || isABot(req.get('User-Agent') || '', req));
         const isPreviewMode = req.query.preview === 'true' ||
             Boolean(req.headers.referer && req.headers.referer.includes('/preview')) ||
             (masterFile.status !== 'live') ||
             Boolean(req.user && (masterFile.uploader === req.user.username || req.user.role === 'admin' || req.user.role === 'owner'));
         const isDirectShare = Boolean(req.query.ref || req.query.share || req.query.source || req.query.v || (req.headers.referer && !req.headers.referer.includes(req.headers.host || '')));
-        if (!isPreviewMode && (isDirectShare || !hasCookie || (now - lastViewedAt > 5 * 60 * 1000))) {
+        if (!isCrawlerRequest && !isPreviewMode && (isDirectShare || !hasCookie || (now - lastViewedAt > 5 * 60 * 1000))) {
             shouldIncrementView = true;
             req.session.viewedMods[trackingId] = now;
             try {
@@ -7038,6 +7444,7 @@ app.post('/mods/:id/add-version', ensureAuthenticated, upload.single('modFile'),
 
         if (incomingVer && incomingVer === prevVer) {
             console.log(`[Add-Version] Same version detected (${incomingVer}). Overwriting previousVersion in-place.`);
+            const beforeOverwriteSnap = captureVisibleModSnapshot(previousVersion);
             if (newFileKey && newFileKey !== 'external-link') {
                 if (previousVersion.fileKey && previousVersion.fileKey !== 'external-link' && previousVersion.fileKey !== newFileKey) {
                     await deleteFromB2(previousVersion.fileKey);
@@ -7068,10 +7475,12 @@ app.post('/mods/:id/add-version', ensureAuthenticated, upload.single('modFile'),
             await previousVersion.save();
             saveModMetadata(previousVersion);
 
-            const baseUrl = process.env.BASE_URL || 'https://gplmods.webredirect.org';
-            const modUrl = `${baseUrl}/mods/${encodeURIComponent(previousVersion.category)}/${encodeURIComponent(previousVersion.slug || previousVersion._id.toString())}`;
-            notifyIndexNow([modUrl]);
-            notifyGoogle(modUrl, 'URL_UPDATED');
+            if (previousVersion.status === 'live') {
+                await notifySearchEnginesIfLive(previousVersion, {
+                    prevDoc: beforeOverwriteSnap,
+                    becameLive: false
+                });
+            }
 
             return res.json({ success: true, redirectUrl: `/mods/${previousVersion._id}` });
         }
@@ -7198,10 +7607,11 @@ app.post('/mods/:id/add-version', ensureAuthenticated, upload.single('modFile'),
             })();
         }
 
-        const baseUrl = process.env.BASE_URL || 'https://gplmods.webredirect.org';
-        const modUrl = `${baseUrl}/mods/${encodeURIComponent(newVersion.category)}/${encodeURIComponent(newVersion.slug || newVersion._id.toString())}`;
-        notifyIndexNow([modUrl]);
-        notifyGoogle(modUrl, 'URL_UPDATED');
+        if (newVersion.status === 'live') {
+            await notifySearchEnginesIfLive(newVersion, { becameLive: true });
+        } else {
+            console.log(`[SEO Ping Skipped] New version ${newVersion._id} has status="${newVersion.status}" (pending until live).`);
+        }
 
         return res.json({ success: true, redirectUrl: `/mods/${newVersion._id}` });
     } catch (error) {
@@ -7311,6 +7721,22 @@ app.get('/download-file/:id', async (req, res) => {
             }
         }
         if (!file) return res.status(404).render('pages/404');
+        const isCrawlerDownload = Boolean(res.locals.isCrawler || isABot(req.get('User-Agent') || '', req));
+        if (isCrawlerDownload) {
+            return res.status(403).set('X-Robots-Tag', 'noindex, nofollow').render('pages/unavailable', {
+                title: 'Downloads Disabled for Crawlers',
+                message: 'Direct file download links and statistics are hidden for automated bots and search engine crawlers.'
+            });
+        }
+
+        // Strict 24-Hour IP-Bound Download Token Verification (prevents sharing direct mod/cloud links)
+        const dltCheck = verifyIpBoundToken(req.query.dlt, getClientIp(req));
+        if (!dltCheck.valid || !dltCheck.data || String(dltCheck.data.fileId) !== String(fileId)) {
+            return res.status(dltCheck.expired ? 410 : 403).set('X-Robots-Tag', 'noindex, nofollow').render('pages/unavailable', {
+                title: dltCheck.expired ? '24-Hour Download Link Expired' : 'IP-Protected Download Link',
+                message: dltCheck.reason || 'Download links are strictly valid for 24 hours on the originating IP address. Please return to the mod page to generate your own link.'
+            });
+        }
         if (file.isDmcaHidden) {
             return res.status(451).render('pages/unavailable', {
                 title: 'Download Unavailable (DMCA Notice)',
@@ -7349,30 +7775,43 @@ app.get('/download-file/:id', async (req, res) => {
         }
         // ==========================================
 
+        const redirectViaSecuredMaskedLeave = async (rawCloudUrl, providerHint = '') => {
+            const filename = downloadTarget.originalApkName || file.originalFilename || file.name;
+            const provider = detectCloudProviderName(rawCloudUrl, providerHint);
+            const bitlyTarget = await shortenWithBitly(rawCloudUrl, provider);
+            const t = createIpBoundToken({
+                kind: 'leave',
+                u: bitlyTarget || rawCloudUrl,
+                n: filename,
+                p: provider
+            }, getClientIp(req));
+            return res.redirect(`/leave?t=${encodeURIComponent(t)}`);
+        };
+
         // --- 1. CHECK FOR DIRECT CLOUD DOWNLOAD FIRST (Dropbox, Google Drive, OneDrive, etc.) ---
         if (downloadTarget.directDownloadUrl) {
-            const encodedUrl = encodeURIComponent(downloadTarget.directDownloadUrl);
-            const encodedName = encodeURIComponent(downloadTarget.originalApkName || file.originalFilename || file.name);
-            return res.redirect(`/leave?url=${encodedUrl}&name=${encodedName}`);
+            return redirectViaSecuredMaskedLeave(downloadTarget.directDownloadUrl);
         }
 
         // --- 1b. CHECK FOR EXTERNAL CLOUD LINK ---
         if (downloadTarget.externalDownloadUrl) {
-            const encodedUrl = encodeURIComponent(downloadTarget.externalDownloadUrl);
-            const encodedName = encodeURIComponent(downloadTarget.originalApkName || file.originalFilename || file.name);
-            return res.redirect(`/leave?url=${encodedUrl}&name=${encodedName}`);
+            return redirectViaSecuredMaskedLeave(downloadTarget.externalDownloadUrl);
         }
 
         // --- 2. MULTI-PART / ALTERNATIVE URL PASSTHROUGH ---
         if (req.query.url) {
             const requestedUrl = req.query.url;
             const allowedMirrorUrls = [];
+            let matchedProvider = '';
 
             if (downloadTarget.alternativeLinks && downloadTarget.alternativeLinks.length > 0) {
                 downloadTarget.alternativeLinks.forEach(mirror => {
                     allowedMirrorUrls.push(mirror.url);
+                    if (mirror.url === requestedUrl) matchedProvider = mirror.providerName;
                     if (res.locals.showAds && res.locals.linkvertiseEnabled && !isUploaderDistributor) {
-                        allowedMirrorUrls.push(res.locals.generateAdLink(mirror.url));
+                        const adVer = res.locals.generateAdLink(mirror.url);
+                        allowedMirrorUrls.push(adVer);
+                        if (adVer === requestedUrl) matchedProvider = mirror.providerName;
                     }
                 });
             }
@@ -7382,17 +7821,17 @@ app.get('/download-file/:id', async (req, res) => {
                 return res.status(400).send("Invalid download URL.");
             }
 
-            const encodedName = encodeURIComponent(downloadTarget.originalApkName || file.originalFilename || file.name);
-            return res.redirect(`/leave?url=${encodeURIComponent(requestedUrl)}&name=${encodedName}`);
+            return redirectViaSecuredMaskedLeave(requestedUrl, matchedProvider);
         }
 
         // --- 3. FALLBACK TO ALTERNATIVE LINKS IF EXTERNAL LINK KEY ---
         const fileKey = downloadTarget.fileKey || downloadTarget.fileUrl;
         if (fileKey === 'external-link') {
             if (downloadTarget.alternativeLinks && downloadTarget.alternativeLinks.length > 0 && downloadTarget.alternativeLinks[0].url) {
-                const encodedUrl = encodeURIComponent(downloadTarget.alternativeLinks[0].url);
-                const encodedName = encodeURIComponent(downloadTarget.originalApkName || file.originalFilename || file.name);
-                return res.redirect(`/leave?url=${encodedUrl}&name=${encodedName}`);
+                return redirectViaSecuredMaskedLeave(
+                    downloadTarget.alternativeLinks[0].url,
+                    downloadTarget.alternativeLinks[0].providerName || ''
+                );
             }
             return res.status(404).send("File download link not available.");
         }
@@ -8271,7 +8710,7 @@ app.get('/settings/social-connections', ensureAuthenticated, async (req, res) =>
 
         const role = String(req.user.role || '').toLowerCase();
         const membership = String(req.user.membership || '').toLowerCase();
-        const isPlus = (role === 'admin' || role === 'owner' || role === 'distributor' || membership === 'premium' || membership === 'plus' || membership === 'gplplus');
+        const isPlus = (role === 'admin' || role === 'owner' || role === 'distributor' || membership === 'premium' || membership === 'plus' || membership === 'gplplus' || membership === 'developer' || membership === 'gpldeveloper');
 
         res.render('pages/social-connections', {
             title: 'Social Bot Connections | GPL Mods',
@@ -8292,7 +8731,7 @@ app.post('/api/social-connect/generate-code', ensureAuthenticated, async (req, r
     try {
         const role = String(req.user.role || '').toLowerCase();
         const membership = String(req.user.membership || '').toLowerCase();
-        const isPlus = (role === 'admin' || role === 'owner' || role === 'distributor' || membership === 'premium' || membership === 'plus' || membership === 'gplplus');
+        const isPlus = (role === 'admin' || role === 'owner' || role === 'distributor' || membership === 'premium' || membership === 'plus' || membership === 'gplplus' || membership === 'developer' || membership === 'gpldeveloper');
 
         if (!isPlus) {
             return res.status(403).json({
@@ -11308,6 +11747,8 @@ app.post('/mods/:id/edit', ensureAuthenticated, upload.fields([
         const targetCategory = formData.modPlatform || file.category;
         const targetModName = formData.modName || file.name;
         const uploaderUser = req.user || { username: file.uploader };
+        const wasLiveBeforeEdit = (file.status === 'live');
+        const beforeEditVisibleSnapshot = captureVisibleModSnapshot(file);
 
         // --- HANDLE ICON OVERWRITE ---
         if (softwareIcon && softwareIcon.length > 0) {
@@ -11645,11 +12086,15 @@ app.post('/mods/:id/edit', ensureAuthenticated, upload.fields([
             }
         }
 
-        // --- INDEXNOW PING ---
-        const baseUrl = process.env.BASE_URL || 'https://gplmods.webredirect.org';
-        const modUrl = `${baseUrl}/mods/${encodeURIComponent(file.category)}/${encodeURIComponent(file.slug || file._id.toString())}`;
-        notifyIndexNow([modUrl]);
-        notifyGoogle(modUrl, 'URL_UPDATED');
+        // --- CONDITIONAL SEARCH ENGINE PING (ONLY WHEN LIVE + VISIBLE PUBLISHED CHANGES) ---
+        if (file.status === 'live') {
+            await notifySearchEnginesIfLive(file, {
+                prevDoc: beforeEditVisibleSnapshot,
+                becameLive: !wasLiveBeforeEdit
+            });
+        } else {
+            console.log(`[SEO Ping Skipped] Mod ${file._id} edit saved with status="${file.status}" (draft/pending ignored until live).`);
+        }
 
         if (actionType === 'draft') {
             res.redirect(`/mods/${file._id}/edit?success=Draft saved successfully. This mod is hidden from public review until you submit it.`);
@@ -12180,9 +12625,7 @@ app.post('/upload-finalize/:fileId', ensureAuthenticated, upload.fields([
             }
             if (justUploadedFile && justUploadedFile.status === 'live') {
                 notifyClubModFeeds(justUploadedFile, false);
-                const baseUrl = process.env.BASE_URL || 'https://gplmods.webredirect.org';
-                const modUrl = `${baseUrl}/mods/${encodeURIComponent(justUploadedFile.category)}/${encodeURIComponent(justUploadedFile.slug || justUploadedFile._id)}`;
-                submitToGoogleIndex(modUrl, 'URL_UPDATED').catch(() => { });
+                await notifySearchEnginesIfLive(justUploadedFile, { becameLive: true });
             }
             res.redirect('/my-uploads?success=Upload complete and submitted for review!');
         }
@@ -13023,23 +13466,19 @@ app.get('/api/search/suggestions', async (req, res) => {
             };
         });
 
-        // 1. Fetch matching mods with icons
-        const modResults = await File.find({
+        // 1. Fetch & relevance-rank matching mods with icons
+        const suggestionFilter = buildModSearchFilter(rawQuery, {
             status: 'live',
-            isLatestVersion: true,
-            $or: [
-                { name: { $regex: queryRegex } },
-                { tags: { $regex: queryRegex } },
-                { category: { $regex: queryRegex } },
-                { developer: { $regex: queryRegex } },
-                { originalApkName: { $regex: queryRegex } },
-                ...(tokens.length > 1 ? [{ $and: tokenConditions }] : [])
-            ]
-        })
-            .select('name slug category platforms iconKey iconUrl downloads averageRating developer isVariant variants')
+            isLatestVersion: true
+        });
+        const modCandidates = await File.find(suggestionFilter)
+            .select('name slug category platforms tags modFeatures modDescription originalApkName packageId iosPackageId iconKey iconUrl downloads averageRating developer isVariant variants certification isEditorsChoice')
             .sort({ downloads: -1 })
-            .limit(5)
+            .limit(24)
             .lean();
+
+        modCandidates.sort((a, b) => scoreModSearchResult(b, rawQuery) - scoreModSearchResult(a, rawQuery));
+        const modResults = modCandidates.slice(0, 6);
 
         const modsWithIcons = await Promise.all(modResults.map(async (file) => {
             let iconUrl = '/images/default-app-icon.png';
@@ -13832,6 +14271,349 @@ app.post('/files/:fileId/whitelist', ensureAuthenticated, async (req, res) => {
     } catch (e) { res.status(500).send("Error."); }
 });
 
+// User Theme & Appearance Preferences API (Light/Dark for all; Custom Themes & Background Patterns for registered users)
+app.post('/api/user/theme-preferences', async (req, res) => {
+    try {
+        const allowedModes = ['dark', 'light', 'auto'];
+        const allowedThemes = ['classic-gold', 'cyber-neon', 'emerald-matrix', 'crimson-obsidian', 'royal-amethyst', 'arctic-cobalt', 'custom'];
+        const allowedPatterns = ['none', 'circuit-grid', 'hex-mesh', 'dots-matrix', 'diagonal-stripes', 'carbon-weave', 'aurora-waves', 'custom-image'];
+        const allowedSizes = ['auto', 'cover', 'contain', 'tile-sm', 'tile-md', 'tile-lg'];
+        const { colorMode, siteTheme, customTheme } = req.body || {};
+
+        const cleanMode = allowedModes.includes(colorMode) ? colorMode : 'dark';
+        const requestedTheme = typeof siteTheme === 'string' && allowedThemes.includes(siteTheme) ? siteTheme : 'classic-gold';
+
+        const isAuth = Boolean(req.isAuthenticated && req.isAuthenticated() && req.user);
+        if (!isAuth && requestedTheme !== 'classic-gold') {
+            return res.status(401).json({
+                success: false,
+                requiresAuth: true,
+                colorMode: cleanMode,
+                siteTheme: 'classic-gold',
+                message: 'Custom site themes are available for registered users only. Sign in or create a free account to unlock themes!'
+            });
+        }
+
+        const sanitizeHex = (v, fallback = '') => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v.trim())) ? v.trim() : fallback;
+        const sanitizeBgUrl = (v) => {
+            if (typeof v !== 'string') return '';
+            const u = v.trim().slice(0, 2048);
+            if ((/^https:\/\//i.test(u) || /^\/[a-zA-Z0-9_\-./]+$/.test(u) || /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(u)) && !/["'()\\<>]/.test(u)) {
+                return u;
+            }
+            return '';
+        };
+
+        let sanitizedCustom = null;
+        if (isAuth && customTheme && typeof customTheme === 'object') {
+            const bgPattern = allowedPatterns.includes(customTheme.bgPattern) ? customTheme.bgPattern : 'none';
+            const bgSize = allowedSizes.includes(customTheme.bgSize) ? customTheme.bgSize : 'tile-md';
+            const rawOpacity = Number(customTheme.bgOpacity);
+            const bgOpacity = Number.isFinite(rawOpacity) ? Math.min(0.85, Math.max(0.03, rawOpacity)) : 0.16;
+            sanitizedCustom = {
+                name: String(customTheme.name || 'My Custom Theme').trim().slice(0, 40) || 'My Custom Theme',
+                accentColor: sanitizeHex(customTheme.accentColor, '#FFD700'),
+                accentHoverColor: sanitizeHex(customTheme.accentHoverColor, '#f5b800'),
+                backgroundColor: sanitizeHex(customTheme.backgroundColor, ''),
+                surfaceColor: sanitizeHex(customTheme.surfaceColor, ''),
+                textColor: sanitizeHex(customTheme.textColor, ''),
+                bgPattern,
+                bgImageUrl: bgPattern === 'custom-image' ? sanitizeBgUrl(customTheme.bgImageUrl) : sanitizeBgUrl(customTheme.bgImageUrl),
+                bgOpacity,
+                bgSize
+            };
+        }
+
+        if (isAuth) {
+            const updatePayload = {
+                'themePreferences.colorMode': cleanMode,
+                'themePreferences.siteTheme': requestedTheme
+            };
+            if (sanitizedCustom) {
+                updatePayload['themePreferences.customTheme'] = sanitizedCustom;
+            }
+            await User.findByIdAndUpdate(req.user._id, updatePayload);
+        }
+
+        return res.json({
+            success: true,
+            colorMode: cleanMode,
+            siteTheme: isAuth ? requestedTheme : 'classic-gold',
+            customTheme: isAuth ? sanitizedCustom : null
+        });
+    } catch (err) {
+        console.error('Theme preferences save error:', err);
+        return res.status(500).json({ success: false, message: 'Failed to save theme preferences.' });
+    }
+});
+
+// ============================================================================
+// MODULAR EXTERNAL APIS & EMBEDDABLE MIRROR (SEPARATE SOURCE FILES UNDER routes/)
+// ============================================================================
+const { requireDeveloperSession, getRequestBaseUrl } = require('./utils/apiAuthHelper');
+const ApiClientApp = require('./models/apiClientApp');
+const oauthApiRouter = require('./routes/oauthApi');
+const gpl2goApiRouter = require('./routes/gpl2goApi');
+const searchEngineApiRouter = require('./routes/searchEngineApi');
+const embedMirrorRouter = require('./routes/embedMirror');
+
+app.locals.resolveImageUrl = getSmartImageUrl;
+app.locals.getClientIp = getClientIp;
+
+app.use(oauthApiRouter);
+app.use(gpl2goApiRouter);
+app.use(searchEngineApiRouter);
+app.use(embedMirrorRouter);
+
+// Animated Noto Emoji Mod Reactions API
+app.post('/api/mods/:id/react', ensureAuthenticated, async (req, res) => {
+    try {
+        const allowedReactions = ['👍', '❤️', '🔥', '🚀', '🎉', '👏'];
+        const emoji = String((req.body && req.body.emoji) || '').trim();
+        if (!allowedReactions.includes(emoji)) {
+            return res.status(400).json({ success: false, error: 'Unsupported reaction emoji.' });
+        }
+        const file = await File.findById(req.params.id);
+        if (!file) return res.status(404).json({ success: false, error: 'Mod not found.' });
+
+        file.reactions = Array.isArray(file.reactions) ? file.reactions : [];
+        const uid = String(req.user._id);
+        const existingBucket = file.reactions.find(r => r.emoji === emoji);
+        const alreadyInTarget = existingBucket && existingBucket.users.some(u => String(u) === uid);
+
+        file.reactions.forEach(r => {
+            r.users = (r.users || []).filter(u => String(u) !== uid);
+        });
+
+        if (!alreadyInTarget) {
+            if (existingBucket) {
+                existingBucket.users.push(req.user._id);
+            } else {
+                file.reactions.push({ emoji, users: [req.user._id] });
+            }
+        }
+        file.reactions = file.reactions.filter(r => Array.isArray(r.users) && r.users.length > 0);
+        await file.save();
+
+        const summary = allowedReactions.map(em => {
+            const bucket = file.reactions.find(r => r.emoji === em);
+            return {
+                emoji: em,
+                count: bucket ? bucket.users.length : 0,
+                reacted: Boolean(bucket && bucket.users.some(u => String(u) === uid))
+            };
+        });
+        return res.json({ success: true, reactions: summary });
+    } catch (err) {
+        console.error('[Mod Reaction API Error]:', err);
+        return res.status(500).json({ success: false, error: 'Failed to save reaction.' });
+    }
+});
+
+app.get('/developer/api', requireDeveloperSession, async (req, res) => {
+    try {
+        const apps = await ApiClientApp.find({ owner: req.user._id })
+            .select('-clientSecretHash -apiKeyHash')
+            .sort({ createdAt: -1 })
+            .lean();
+        return res.render('pages/developer-api', {
+            baseUrl: getRequestBaseUrl(req),
+            apps
+        });
+    } catch (err) {
+        console.error('[Developer API Portal Error]:', err);
+        return res.status(500).render('pages/error', {
+            errorCode: '500',
+            errorTitle: 'Portal <span>Error</span>',
+            errorMessage: 'Unable to load Developer API Portal.'
+        });
+    }
+});
+
+// ==========================================
+// TRUSTSPOT & SERVICE REVIEWS HUB ROUTES
+// ==========================================
+async function renderReviewsHubPage(req, res, next) {
+    try {
+        const activeFocus = (req.query.focus || 'all').toLowerCase();
+        const matchQuery = { status: 'published' };
+        if (activeFocus && activeFocus !== 'all' && ['overall', 'android', 'ios', 'windows', 'wordpress', 'support'].includes(activeFocus)) {
+            matchQuery.platformFocus = activeFocus;
+        }
+
+        const [reviews, aggStats, recommendCount] = await Promise.all([
+            SiteReview.find(matchQuery).sort({ createdAt: -1 }).limit(30).lean(),
+            SiteReview.aggregate([
+                { $match: { status: 'published' } },
+                { $group: { _id: '$rating', count: { $sum: 1 } } }
+            ]),
+            SiteReview.countDocuments({ status: 'published', wouldRecommend: true })
+        ]);
+
+        const breakdown = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+        let totalReviews = 0;
+        let weightedSum = 0;
+        aggStats.forEach(item => {
+            const star = Number(item._id);
+            if (star >= 1 && star <= 5) {
+                breakdown[star] = item.count;
+                totalReviews += item.count;
+                weightedSum += star * item.count;
+            }
+        });
+
+        const avgRating = totalReviews > 0 ? Number((weightedSum / totalReviews).toFixed(1)) : 5.0;
+        const recommendPercent = totalReviews > 0 ? Math.round((recommendCount / totalReviews) * 100) : 100;
+        const baseUrl = process.env.BASE_URL || 'https://gplmods.webredirect.org';
+
+        const externalPlatforms = [
+            {
+                name: 'Trustspot',
+                icon: 'fas fa-certificate',
+                color: '#10b981',
+                tagline: 'Rate our reliability, download speed & scan transparency on Trustspot.',
+                ctaLabel: 'Review on Trustspot',
+                url: process.env.TRUSTSPOT_REVIEW_URL || `https://trustspot.io/store/gplmods?utm_source=gplmods&utm_medium=reviews_page`
+            },
+            {
+                name: 'Trustpilot',
+                icon: 'fas fa-star',
+                color: '#00b67a',
+                tagline: 'Share public community feedback to help new users trust GPL Mods.',
+                ctaLabel: 'Rate on Trustpilot',
+                url: process.env.TRUSTPILOT_REVIEW_URL || `https://www.trustpilot.com/evaluate/gplmods.webredirect.org`
+            },
+            {
+                name: 'AlternativeTo',
+                icon: 'fas fa-thumbs-up',
+                color: '#38bdf8',
+                tagline: 'Like & review GPL Mods as your safe cross-platform app repository.',
+                ctaLabel: 'Recommend on AlternativeTo',
+                url: 'https://alternativeto.net/software/gpl-mods/'
+            },
+            {
+                name: 'Sitejabber / Community',
+                icon: 'fas fa-shield-alt',
+                color: '#f59e0b',
+                tagline: 'Join verified community discussions and submit service ratings.',
+                ctaLabel: 'Visit Community Forum',
+                url: `${baseUrl}/community`
+            }
+        ];
+
+        res.render('pages/reviews', {
+            pageTitle: 'Trustspot & Service Reviews - GPL Mods',
+            pageDescription: 'Read verified user reviews, Trustspot ratings, and community feedback about GPL Mods safety, speed, and support.',
+            reviews,
+            activeFocus,
+            summary: { avgRating, totalReviews, recommendPercent, breakdown },
+            externalPlatforms,
+            success: req.query.success || null,
+            error: req.query.error || null
+        });
+    } catch (err) {
+        console.error('Error rendering reviews hub:', err);
+        return next(err);
+    }
+}
+
+app.get('/reviews', renderReviewsHubPage);
+app.get('/trustspot', renderReviewsHubPage);
+
+app.post('/reviews/site', async (req, res) => {
+    try {
+        const ratingNum = Math.min(5, Math.max(1, parseInt(req.body.rating, 10) || 5));
+        const focus = ['overall', 'android', 'ios', 'windows', 'wordpress', 'support'].includes(req.body.platformFocus)
+            ? req.body.platformFocus
+            : 'overall';
+        const rawTitle = String(req.body.title || '').trim();
+        const rawComment = String(req.body.comment || '').trim();
+        const isAuth = Boolean(req.isAuthenticated && req.isAuthenticated() && req.user);
+        const authorName = isAuth
+            ? req.user.username
+            : String(req.body.authorName || 'Anonymous User').trim().slice(0, 60);
+
+        if (!rawTitle || !rawComment) {
+            return res.redirect('/reviews?error=' + encodeURIComponent('Please provide both a headline and review comment.'));
+        }
+
+        let cleanTitle = rawTitle;
+        let cleanComment = rawComment;
+        try {
+            if (global.profanityFilter && typeof global.profanityFilter.clean === 'function') {
+                cleanTitle = global.profanityFilter.clean(rawTitle);
+                cleanComment = global.profanityFilter.clean(rawComment);
+            }
+        } catch (_) {}
+
+        let authorAvatar = '/images/default-avatar.png';
+        if (isAuth && req.user.profileImageKey) {
+            try { authorAvatar = await getSmartImageUrl(req.user.profileImageKey); } catch (_) {}
+        }
+
+        let isFirstReview = false;
+        if (isAuth) {
+            const existing = await SiteReview.findOne({ user: req.user._id });
+            if (existing) {
+                existing.rating = ratingNum;
+                existing.platformFocus = focus;
+                existing.title = cleanTitle;
+                existing.comment = cleanComment;
+                existing.wouldRecommend = req.body.wouldRecommend === 'true' || req.body.wouldRecommend === 'on';
+                existing.authorAvatar = authorAvatar;
+                await existing.save();
+                return res.redirect('/reviews?success=' + encodeURIComponent('Your service review has been updated!'));
+            }
+            isFirstReview = true;
+        }
+
+        await SiteReview.create({
+            user: isAuth ? req.user._id : null,
+            authorName,
+            authorAvatar,
+            verifiedMember: Boolean(isAuth && req.user.isVerified),
+            rating: ratingNum,
+            platformFocus: focus,
+            title: cleanTitle,
+            comment: cleanComment,
+            wouldRecommend: req.body.wouldRecommend !== 'false'
+        });
+
+        if (isAuth && isFirstReview) {
+            await User.adjustForumPoints(req.user._id, 15, 'Submitted a GPL Mods service review').catch(() => {});
+        }
+
+        return res.redirect('/reviews?success=' + encodeURIComponent('Thank you! Your review is now live on the GPL Mods Trustspot & Reviews page.'));
+    } catch (err) {
+        console.error('Error saving site review:', err);
+        return res.redirect('/reviews?error=' + encodeURIComponent('Could not submit your review right now.'));
+    }
+});
+
+app.post('/reviews/site/:id/helpful', async (req, res) => {
+    try {
+        const rev = await SiteReview.findById(req.params.id);
+        if (!rev) return res.redirect('/reviews');
+        if (req.isAuthenticated && req.isAuthenticated() && req.user) {
+            const uid = String(req.user._id);
+            const already = (rev.helpfulVoters || []).some(id => String(id) === uid);
+            if (already) {
+                rev.helpfulVoters = rev.helpfulVoters.filter(id => String(id) !== uid);
+                rev.helpfulCount = Math.max(0, (rev.helpfulCount || 1) - 1);
+            } else {
+                rev.helpfulVoters.push(req.user._id);
+                rev.helpfulCount = (rev.helpfulCount || 0) + 1;
+            }
+        } else {
+            rev.helpfulCount = (rev.helpfulCount || 0) + 1;
+        }
+        await rev.save();
+        return res.redirect('/reviews');
+    } catch (err) {
+        return res.redirect('/reviews');
+    }
+});
+
 app.post('/reviews/add/:fileId', ensureAuthenticated, async (req, res) => {
     try {
         const { rating, comment } = req.body;
@@ -14072,6 +14854,396 @@ app.get('/admin/support', ensureSupportOrAdmin, async (req, res) => {
         error: req.query.error || null,
         domain: process.env.IMPROVMX_DOMAIN || 'gplmods.webredirect.org'
     });
+});
+
+// ==========================================
+// UNIFIED STAFF MAILBOX, AUTO-REPLIES, AI EMAIL ASSISTANT & CLOUDFLARE WEBHOOK
+// ==========================================
+const MAILBOX_AUTO_TEMPLATES = {
+    support_submitted: (ctx = {}) => ({
+        subject: `Re: ${ctx.subject || 'Your Support Ticket'} - Received`,
+        body: `Hello ${ctx.name || 'Community Member'},\n\nYour support ticket has been submitted successfully${ctx.ref ? ` (Reference #${ctx.ref})` : ''}.\n\nOur Admin & Support team has received your inquiry in our unified mailbox and will follow up shortly.\n\nRegards,\nGPL Mods Support Team`
+    }),
+    dmca_submitted: (ctx = {}) => ({
+        subject: `Re: ${ctx.subject || 'DMCA Request'} - Submitted Successfully`,
+        body: `Dear ${ctx.name || 'Claimant'},\n\nYour DMCA request has been submitted successfully${ctx.ref ? ` (Notice #${ctx.ref})` : ''}.\n\nOur compliance administrators review verified copyright notices within 24-48 hours and update affected links accordingly.\n\nRegards,\nGPL Mods Compliance Team`
+    })
+};
+
+async function analyzeAndDraftMailboxReply({ subject = '', textBody = '', channel = 'general', fromEmail = '' }) {
+    const cleanChannel = ['support', 'dmca', 'verification', 'security', 'general'].includes(channel) ? channel : 'general';
+    let intent = cleanChannel;
+    if (/dmca|copyright|takedown|infring/i.test(`${subject} ${textBody}`)) intent = 'dmca_takedown';
+    else if (/verif|otp|code|activate/i.test(`${subject} ${textBody}`)) intent = 'email_verification';
+    else if (/support|download|broken|error|help/i.test(`${subject} ${textBody}`)) intent = 'support_request';
+
+    const ref = Math.random().toString(36).slice(2, 8).toUpperCase();
+    let summary = `${cleanChannel.toUpperCase()} email from ${fromEmail || 'sender'}: "${String(subject).slice(0, 80)}"`;
+    let suggestedReply = intent === 'dmca_takedown'
+        ? MAILBOX_AUTO_TEMPLATES.dmca_submitted({ subject, ref }).body
+        : MAILBOX_AUTO_TEMPLATES.support_submitted({ subject, ref }).body;
+
+    if (typeof executeGeminiWithFallback === 'function') {
+        try {
+            const prompt = [
+                'You are GPL Mods Official Email Assistant.',
+                'Read this incoming email and respond with JSON ONLY:',
+                '{"intent":"...","summary":"1 sentence summary","replyDraft":"polite, helpful email reply matching the query"}',
+                `Channel: ${cleanChannel}`,
+                `From: ${fromEmail}`,
+                `Subject: ${subject}`,
+                `Body:\n${String(textBody || '').slice(0, 2000)}`
+            ].join('\n');
+
+            const raw = await executeGeminiWithFallback(async (modelToUse) => {
+                const res = await modelToUse.generateContent(prompt);
+                return res?.response?.text ? res.response.text() : '';
+            });
+            const m = String(raw || '').match(/\{[\s\S]*\}/);
+            if (m) {
+                const parsed = JSON.parse(m[0]);
+                if (parsed.intent) intent = parsed.intent;
+                if (parsed.summary) summary = parsed.summary;
+                if (parsed.replyDraft) suggestedReply = parsed.replyDraft;
+            }
+        } catch (_) {}
+    }
+
+    return { intent, summary, suggestedReply, ref };
+}
+
+app.get('/admin/mailbox', ensureSupportOrAdmin, async (req, res) => {
+    try {
+        const activeView = ['inbox', 'compose', 'logs', 'cloudflare'].includes(req.query.view) ? req.query.view : 'inbox';
+        const activeChannel = ['all', 'dmca', 'support', 'verification', 'security', 'general'].includes(req.query.channel) ? req.query.channel : 'all';
+        const logSearch = String(req.query.logSearch || '').trim();
+
+        const msgFilter = activeChannel === 'all' ? {} : { mailboxChannel: activeChannel };
+        const logFilter = logSearch
+            ? {
+                $or: [
+                    { to: { $regex: escapeRegex(logSearch), $options: 'i' } },
+                    { category: { $regex: escapeRegex(logSearch), $options: 'i' } },
+                    { subject: { $regex: escapeRegex(logSearch), $options: 'i' } }
+                ]
+            }
+            : {};
+
+        const [messages, emailLogs, totalInbox, unreadCount, dmcaCount, supportCount, verificationLogsCount] = await Promise.all([
+            MailboxMessage.find(msgFilter).sort({ createdAt: -1 }).limit(60).lean(),
+            EmailLog.find(logFilter).sort({ createdAt: -1 }).limit(100).lean(),
+            MailboxMessage.countDocuments(),
+            MailboxMessage.countDocuments({ status: 'unread' }),
+            MailboxMessage.countDocuments({ mailboxChannel: 'dmca' }),
+            MailboxMessage.countDocuments({ mailboxChannel: 'support' }),
+            EmailLog.countDocuments()
+        ]);
+
+        let selectedMessage = null;
+        if (req.query.id && Types.ObjectId.isValid(req.query.id)) {
+            selectedMessage = await MailboxMessage.findById(req.query.id);
+            if (selectedMessage && selectedMessage.status === 'unread') {
+                selectedMessage.status = 'read';
+                await selectedMessage.save();
+            }
+            selectedMessage = selectedMessage ? selectedMessage.toObject() : null;
+        } else if (messages.length > 0 && activeView === 'inbox') {
+            selectedMessage = messages[0];
+        }
+
+        res.render('pages/admin/mailbox', {
+            activeView,
+            activeChannel,
+            logSearch,
+            messages,
+            selectedMessage,
+            emailLogs,
+            stats: { totalInbox, unreadCount, dmcaCount, supportCount, verificationLogsCount },
+            success: req.query.success || null,
+            error: req.query.error || null
+        });
+    } catch (err) {
+        console.error('Admin mailbox error:', err);
+        res.status(500).send('Failed to load staff mailbox.');
+    }
+});
+
+app.post('/admin/mailbox/:id/reply', ensureSupportOrAdmin, async (req, res) => {
+    try {
+        const msg = await MailboxMessage.findById(req.params.id);
+        if (!msg) return res.redirect('/admin/mailbox?error=Message+not+found');
+        const replyText = String(req.body.replyText || '').trim();
+        if (!replyText) return res.redirect(`/admin/mailbox?id=${msg._id}&error=Reply+text+cannot+be+empty`);
+
+        const isAiGenerated = req.body.isAiGenerated === 'true';
+        const sendResult = await sendMailboxReplyEmail({
+            toEmail: msg.fromEmail,
+            subject: /^re:/i.test(msg.subject) ? msg.subject : `Re: ${msg.subject}`,
+            replyText,
+            fromEmail: process.env.EMAIL_FROM,
+            isAiGenerated,
+            triggeredBy: `staff:${req.user.username}`,
+            category: isAiGenerated ? 'ai-reply' : 'admin-reply'
+        });
+
+        msg.replies.push({
+            senderRole: isAiGenerated ? 'ai' : String(req.user.role || 'support').toLowerCase(),
+            senderName: req.user.username || 'Staff Team',
+            fromEmail: process.env.EMAIL_FROM || 'support@gplmods.webredirect.org',
+            body: replyText,
+            isAiGenerated,
+            sentVia: 'smtp2go'
+        });
+        msg.status = 'replied';
+        await msg.save();
+
+        const noticeMsg = sendResult.success
+            ? `Reply sent to ${msg.fromEmail} and logged.`
+            : `Reply recorded in mailbox (SMTP note: ${sendResult.error || 'saved locally'}).`;
+        return res.redirect(`/admin/mailbox?id=${msg._id}&success=${encodeURIComponent(noticeMsg)}`);
+    } catch (err) {
+        return res.redirect(`/admin/mailbox?error=${encodeURIComponent(err.message)}`);
+    }
+});
+
+app.post('/admin/mailbox/:id/auto-reply', ensureSupportOrAdmin, async (req, res) => {
+    try {
+        const msg = await MailboxMessage.findById(req.params.id);
+        if (!msg) return res.redirect('/admin/mailbox?error=Message+not+found');
+
+        const templateKey = req.body.templateKey === 'dmca_submitted' ? 'dmca_submitted' : 'support_submitted';
+        const tplFn = MAILBOX_AUTO_TEMPLATES[templateKey];
+        const ref = String(msg._id).slice(-6).toUpperCase();
+        const rendered = tplFn({ subject: msg.subject, name: msg.fromName || msg.fromEmail, ref });
+
+        await sendMailboxReplyEmail({
+            toEmail: msg.fromEmail,
+            subject: rendered.subject,
+            replyText: rendered.body,
+            isAiGenerated: false,
+            triggeredBy: `auto-template:${templateKey}:${req.user.username}`,
+            category: 'auto-reply'
+        });
+
+        msg.replies.push({
+            senderRole: 'system',
+            senderName: 'GPL Mods Automated Responder',
+            fromEmail: process.env.EMAIL_FROM || 'support@gplmods.webredirect.org',
+            body: rendered.body,
+            isAiGenerated: false,
+            sentVia: 'auto-template'
+        });
+        msg.status = 'auto-replied';
+        await msg.save();
+
+        return res.redirect(`/admin/mailbox?id=${msg._id}&success=${encodeURIComponent(`Automated confirmation (${templateKey}) sent to ${msg.fromEmail}.`)}`);
+    } catch (err) {
+        return res.redirect(`/admin/mailbox?error=${encodeURIComponent(err.message)}`);
+    }
+});
+
+app.post('/admin/mailbox/:id/ai-draft', ensureSupportOrAdmin, async (req, res) => {
+    try {
+        const msg = await MailboxMessage.findById(req.params.id);
+        if (!msg) return res.status(404).json({ success: false, error: 'Message not found' });
+
+        const analysis = await analyzeAndDraftMailboxReply({
+            subject: msg.subject,
+            textBody: msg.textBody,
+            channel: msg.mailboxChannel,
+            fromEmail: msg.fromEmail
+        });
+
+        msg.aiAnalysis = {
+            ...(msg.aiAnalysis || {}),
+            intent: analysis.intent,
+            summary: analysis.summary,
+            suggestedReply: analysis.suggestedReply,
+            analyzedAt: new Date()
+        };
+        await msg.save();
+
+        return res.json({
+            success: true,
+            intent: analysis.intent,
+            summary: analysis.summary,
+            replyDraft: analysis.suggestedReply
+        });
+    } catch (err) {
+        return res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+app.post('/admin/mailbox/send', ensureSupportOrAdmin, async (req, res) => {
+    try {
+        const { sendType, toEmail, subject, bodyText } = req.body;
+        const cleanTo = String(toEmail || '').trim().toLowerCase();
+        if (!cleanTo) return res.redirect('/admin/mailbox?view=compose&error=Recipient+email+required');
+
+        if (sendType === 'verification') {
+            const targetUser = await User.findOne({ email: cleanTo });
+            const otp = String(Math.floor(100000 + Math.random() * 900000));
+            if (targetUser) {
+                targetUser.verificationOtp = otp;
+                targetUser.verificationOtpExpires = new Date(Date.now() + 10 * 60 * 1000);
+                await targetUser.save();
+                await sendVerificationEmail(targetUser);
+            } else {
+                await sendMailboxReplyEmail({
+                    toEmail: cleanTo,
+                    subject: subject || 'Your GPL Mods Verification Code',
+                    replyText: `Welcome to GPL Mods!\n\nYour email verification code is: ${otp}\n\nThis code is valid for 10 minutes.`,
+                    triggeredBy: `staff-verification:${req.user.username}`,
+                    category: 'verification'
+                });
+            }
+            return res.redirect('/admin/mailbox?view=logs&success=' + encodeURIComponent(`Verification OTP sent & logged for ${cleanTo}.`));
+        }
+
+        if (sendType === 'support_submitted' || sendType === 'dmca_submitted') {
+            const ref = Math.random().toString(36).slice(2, 8).toUpperCase();
+            const tpl = MAILBOX_AUTO_TEMPLATES[sendType]({ subject: subject || 'GPL Mods Request', ref, name: cleanTo });
+            await sendMailboxReplyEmail({
+                toEmail: cleanTo,
+                subject: subject || tpl.subject,
+                replyText: (bodyText && bodyText.trim()) ? bodyText.trim() : tpl.body,
+                triggeredBy: `staff:${req.user.username}`,
+                category: sendType === 'dmca_submitted' ? 'dmca-confirmation' : 'support-confirmation'
+            });
+            return res.redirect('/admin/mailbox?view=logs&success=' + encodeURIComponent(`Automated confirmation sent & logged for ${cleanTo}.`));
+        }
+
+        if (!subject || !bodyText) {
+            return res.redirect('/admin/mailbox?view=compose&error=Subject+and+body+are+required');
+        }
+        await sendMailboxReplyEmail({
+            toEmail: cleanTo,
+            subject: subject.trim(),
+            replyText: bodyText.trim(),
+            triggeredBy: `staff:${req.user.username}`,
+            category: 'custom'
+        });
+        return res.redirect('/admin/mailbox?view=logs&success=' + encodeURIComponent(`Email sent to ${cleanTo} and logged.`));
+    } catch (err) {
+        return res.redirect('/admin/mailbox?view=compose&error=' + encodeURIComponent(err.message));
+    }
+});
+
+app.post('/admin/mailbox/ingest-test', ensureSupportOrAdmin, async (req, res) => {
+    try {
+        const fromEmail = String(req.body.fromEmail || 'visitor@example.com').trim().toLowerCase();
+        const toEmail = String(req.body.toEmail || 'support@gplmods.webredirect.org').trim().toLowerCase();
+        const subject = String(req.body.subject || 'Support Inquiry').trim();
+        const textBody = String(req.body.textBody || '').trim();
+        const channel = toEmail.includes('dmca') || /dmca|copyright/i.test(subject)
+            ? 'dmca'
+            : (toEmail.includes('verif') || /verif|otp/i.test(textBody) ? 'verification' : 'support');
+
+        const ai = await analyzeAndDraftMailboxReply({ subject, textBody, channel, fromEmail });
+        const doc = await MailboxMessage.create({
+            messageId: `<test-${Date.now()}@gplmods.local>`,
+            mailboxChannel: channel,
+            fromEmail,
+            toEmail,
+            subject,
+            textBody,
+            sourceProvider: 'test',
+            status: 'unread',
+            aiAnalysis: {
+                intent: ai.intent,
+                summary: ai.summary,
+                suggestedReply: ai.suggestedReply,
+                autoReplied: false,
+                analyzedAt: new Date()
+            }
+        });
+        await recordEmailLog({
+            direction: 'inbound',
+            category: channel === 'dmca' ? 'dmca-confirmation' : 'support-confirmation',
+            to: [toEmail],
+            from: fromEmail,
+            subject,
+            textPreview: textBody.slice(0, 280),
+            status: 'received',
+            provider: 'cloudflare-email-routing',
+            triggeredBy: `test-ingest:${req.user.username}`
+        });
+
+        if (typeof notifyStaffOfSupportMessage === 'function') {
+            notifyStaffOfSupportMessage({
+                source: 'ticket',
+                senderName: fromEmail,
+                subject: `[Mailbox ${channel.toUpperCase()}] ${subject}`,
+                preview: textBody,
+                link: `/admin/mailbox?id=${doc._id}`
+            }).catch(() => {});
+        }
+
+        return res.redirect(`/admin/mailbox?id=${doc._id}&success=${encodeURIComponent('Simulated Cloudflare Email routed, analyzed with AI, and logged in mailbox!')}`);
+    } catch (err) {
+        return res.redirect('/admin/mailbox?view=compose&error=' + encodeURIComponent(err.message));
+    }
+});
+
+// Cloudflare Email Routing Worker Webhook Bridge
+app.post('/api/webhooks/cloudflare-email', async (req, res) => {
+    try {
+        const expectedSecret = process.env.CLOUDFLARE_EMAIL_WEBHOOK_SECRET || process.env.WEBHOOK_SECRET || '';
+        const providedSecret = req.get('X-GPL-Webhook-Secret') || '';
+        if (expectedSecret && providedSecret !== expectedSecret) {
+            return res.status(401).json({ success: false, error: 'Invalid webhook secret' });
+        }
+
+        const {
+            threadId, messageId, mailboxChannel, fromEmail, fromName,
+            toEmail, subject, textBody, htmlBody, r2RawEmailKey, aiAnalysis
+        } = req.body || {};
+
+        if (!fromEmail || !subject) {
+            return res.status(400).json({ success: false, error: 'Missing required email fields' });
+        }
+
+        const channel = ['support', 'dmca', 'general', 'security', 'verification'].includes(mailboxChannel)
+            ? mailboxChannel
+            : 'general';
+
+        const created = await MailboxMessage.create({
+            messageId: messageId || `<cf-${Date.now()}@gplmods.worker>`,
+            d1ThreadId: threadId || '',
+            r2RawEmailKey: r2RawEmailKey || '',
+            mailboxChannel: channel,
+            fromEmail: String(fromEmail).toLowerCase(),
+            fromName: fromName || '',
+            toEmail: String(toEmail || 'support@gplmods.webredirect.org').toLowerCase(),
+            subject,
+            textBody: textBody || '',
+            htmlBody: htmlBody || '',
+            sourceProvider: 'cloudflare-email-routing',
+            status: aiAnalysis && aiAnalysis.autoReplied ? 'auto-replied' : 'unread',
+            aiAnalysis: {
+                ...(aiAnalysis || {}),
+                analyzedAt: new Date()
+            }
+        });
+
+        await recordEmailLog({
+            direction: 'inbound',
+            category: channel === 'dmca' ? 'dmca-confirmation' : (channel === 'verification' ? 'verification' : 'support-confirmation'),
+            to: [String(toEmail || 'support@gplmods.webredirect.org')],
+            from: String(fromEmail),
+            subject,
+            textPreview: String(textBody || '').slice(0, 300),
+            status: 'received',
+            provider: 'cloudflare-worker',
+            providerMessageId: String(messageId || threadId || ''),
+            triggeredBy: 'cloudflare-email-routing'
+        });
+
+        return res.json({ success: true, id: created._id, mailboxChannel: channel });
+    } catch (err) {
+        console.error('[Cloudflare Email Webhook Error]:', err);
+        return res.status(500).json({ success: false, error: 'Failed to ingest email' });
+    }
 });
 
 // --- AI DIAGNOSTICS & DEBUGGER ROUTES ---
@@ -15082,8 +16254,69 @@ const MEMBERSHIP_PLANS = {
         name: 'GPL Plus Lifetime',
         planId: 'gpl-mods-plus-lifetime',
         durationDays: 36500
+    },
+
+    // --- GPL DEVELOPER PLANS (DEVELOPER-ONLY API & SDK MEMBERSHIP) ---
+    developer_monthly: {
+        tier: 'developer',
+        INR: 249,
+        originalINR: 249,
+        saveINR: 0,
+        savePercent: 0,
+        USD: 4.00,
+        EUR: 3.60,
+        GBP: 3.20,
+        name: 'GPL Developer (Monthly)',
+        planId: null,
+        durationDays: 30
+    },
+    developer_6months: {
+        tier: 'developer',
+        INR: 1199,
+        originalINR: 1494,
+        saveINR: 295,
+        savePercent: 20,
+        USD: 18.00,
+        EUR: 16.50,
+        GBP: 14.50,
+        name: 'GPL Developer 6 Months',
+        planId: null,
+        durationDays: 180
+    },
+    developer_yearly: {
+        tier: 'developer',
+        INR: 1999,
+        originalINR: 2988,
+        saveINR: 989,
+        savePercent: 33,
+        USD: 30.00,
+        EUR: 27.00,
+        GBP: 24.00,
+        name: 'GPL Developer Yearly',
+        planId: null,
+        durationDays: 365
+    },
+    developer_lifetime: {
+        tier: 'developer',
+        INR: 4999,
+        originalINR: 4999,
+        saveINR: 0,
+        savePercent: 0,
+        USD: 65.00,
+        EUR: 59.00,
+        GBP: 52.00,
+        name: 'GPL Developer Lifetime',
+        planId: null,
+        durationDays: 36500
     }
 };
+
+function resolveMembershipTierField(tier) {
+    const t = String(tier || '').toLowerCase();
+    if (t === 'developer' || t === 'gpldeveloper') return 'developer';
+    if (t === 'lite' || t === 'gpllite') return 'lite';
+    return 'plus';
+}
 
 // Aliases for backwards compatibility with any existing queries, webhooks, or references
 MEMBERSHIP_PLANS.monthly = MEMBERSHIP_PLANS.plus_monthly;
@@ -15448,7 +16681,7 @@ app.get('/payment/verify-membership', async (req, res) => {
 
             const targetTier = memOrder.tier || durationConfig.tier || 'plus';
             const updatedUser = await User.findByIdAndUpdate(memOrder.user, {
-                membership: targetTier === 'lite' ? 'lite' : 'plus',
+                membership: resolveMembershipTierField(targetTier),
                 membershipExpiresAt: expiresAt,
                 membershipPlan: memOrder.duration
             }, { new: true });
@@ -15524,7 +16757,7 @@ app.get('/payment/verify-subscription', async (req, res) => {
 
             const targetTier = memOrder.tier || durationConfig.tier || 'plus';
             const updatedUser = await User.findByIdAndUpdate(memOrder.user, {
-                membership: targetTier === 'lite' ? 'lite' : 'plus',
+                membership: resolveMembershipTierField(targetTier),
                 membershipExpiresAt: expiresAt,
                 membershipPlan: memOrder.duration,
                 subscriptionId: subId
@@ -16115,7 +17348,7 @@ app.get(['/my-membership', '/membership/manage'], async (req, res) => {
             planConfig = { name: 'Distributor Partner', tier: 'distributor', privileges: 'Distributor Partner Privileges' };
         } else {
             planConfig = MEMBERSHIP_PLANS[planKey] || {
-                name: user.membership === 'plus' ? 'GPL Plus' : (user.membership === 'lite' ? 'GPL Lite' : 'Free Member'),
+                name: (user.membership === 'developer' || user.membership === 'GPLDeveloper') ? 'GPL Developer' : ((user.membership === 'plus' || user.membership === 'GPLPlus') ? 'GPL Plus' : ((user.membership === 'lite' || user.membership === 'GPLLite') ? 'GPL Lite' : 'Free Member')),
                 tier: user.membership || 'free'
             };
         }
@@ -16892,7 +18125,7 @@ app.post('/webhook/cashfree/pg', (req, res) => {
 
                         const targetTier = memOrder.tier || durationConfig.tier || 'plus';
                         const updatedUser = await User.findByIdAndUpdate(memOrder.user, {
-                            membership: targetTier === 'lite' ? 'lite' : 'plus',
+                            membership: resolveMembershipTierField(targetTier),
                             membershipExpiresAt: expiresAt,
                             membershipPlan: memOrder.duration
                         }, { new: true });
@@ -16976,7 +18209,7 @@ app.post('/webhook/cashfree/subscriptions', (req, res) => {
 
                 const targetTier = memOrder.tier || durationConfig.tier || 'plus';
                 const updatedUser = await User.findByIdAndUpdate(memOrder.user, {
-                    membership: targetTier === 'lite' ? 'lite' : 'plus',
+                    membership: resolveMembershipTierField(targetTier),
                     membershipExpiresAt: expiresAt,
                     membershipPlan: memOrder.duration,
                     subscriptionId: subId
@@ -19983,6 +21216,27 @@ app.post('/dmca-request', async (req, res) => {
 
         await newDmca.save();
 
+        // Mirror DMCA submission into unified staff Mailbox
+        MailboxMessage.create({
+            messageId: `<dmca-${newDmca._id}@gplmods.local>`,
+            mailboxChannel: 'dmca',
+            fromEmail: newDmca.email,
+            fromName: newDmca.fullName,
+            toEmail: 'dmca@gplmods.webredirect.org',
+            subject: `[DMCA #${String(newDmca._id).slice(-8).toUpperCase()}] Copyright Notice by ${newDmca.copyrightHolder || newDmca.fullName}`,
+            textBody: `Claimant: ${newDmca.fullName} (${newDmca.email})\nCopyright Holder: ${newDmca.copyrightHolder}\nOriginal Work: ${newDmca.originalWorkUrl}\nInfringing URLs:\n${(newDmca.infringingUrls || []).join('\n')}`,
+            sourceProvider: 'dmca-bridge',
+            status: 'unread',
+            linkedDmcaId: newDmca._id,
+            aiAnalysis: {
+                intent: 'dmca_takedown',
+                summary: `Automated DMCA form submission referencing ${urlsList.length} URL(s).`,
+                suggestedReply: `Dear ${newDmca.fullName},\n\nYour DMCA request has been submitted successfully (#${String(newDmca._id).slice(-8).toUpperCase()}). Our compliance team reviews verified claims within 24 hours.`,
+                autoReplied: true,
+                analyzedAt: new Date()
+            }
+        }).catch(() => {});
+
         // Send automated confirmation email to claimant
         sendDmcaReportConfirmationEmail(newDmca, newDmca.email, newDmca.fullName).catch(err => console.error('DMCA confirmation email error:', err));
 
@@ -20283,6 +21537,39 @@ app.post('/support', ensureAuthenticated, async (req, res) => {
         });
 
         await newTicket.save();
+
+        // Mirror Support ticket into unified staff Mailbox
+        MailboxMessage.create({
+            messageId: `<ticket-${newTicket._id}@gplmods.local>`,
+            mailboxChannel: 'support',
+            fromEmail: req.user.email || `${req.user.username}@users.gplmods.local`,
+            fromName: req.user.username,
+            toEmail: 'support@gplmods.webredirect.org',
+            subject: `[Support #${String(newTicket._id).slice(-8).toUpperCase()}] ${subject}`,
+            textBody: `Category: ${category}\nUser: ${req.user.username}\n\n${message}`,
+            sourceProvider: 'ticket-bridge',
+            status: 'unread',
+            linkedTicketId: newTicket._id,
+            aiAnalysis: {
+                intent: 'support_request',
+                summary: `Support ticket (${category}) submitted by ${req.user.username}.`,
+                suggestedReply: `Hi ${req.user.username},\n\nYour support ticket has been submitted successfully (#${String(newTicket._id).slice(-8).toUpperCase()}). Our team is reviewing it now.`,
+                autoReplied: true,
+                analyzedAt: new Date()
+            }
+        }).catch(() => {});
+
+        // Notify ONLY admin, owner, and support staff live
+        if (typeof notifyStaffOfSupportMessage === 'function') {
+            notifyStaffOfSupportMessage({
+                source: 'ticket',
+                senderName: req.user.username || 'User',
+                subject: subject,
+                preview: message,
+                ticketId: newTicket._id,
+                link: '/admin/support'
+            }).catch(() => {});
+        }
 
         // Send automated ticket confirmation email to the user
         sendTicketConfirmationEmail(newTicket, req.user.email, req.user.username).catch(err => console.error('Ticket confirmation email error:', err));
@@ -21285,20 +22572,107 @@ const startServer = async () => {
         }
 
         // Socket.IO logic
+        const recentStaffChatNotifyTimes = new Map();
+        async function notifyStaffOfSupportMessage({
+            source = 'support',
+            senderName = 'Visitor',
+            subject = 'New Support Message',
+            preview = '',
+            ticketId = null,
+            sessionId = null,
+            link = '/admin/support'
+        } = {}) {
+            try {
+                const staffUsers = await User.find({ role: { $in: ['admin', 'owner', 'support'] } })
+                    .select('_id role username')
+                    .lean();
+                if (!staffUsers || staffUsers.length === 0) return;
+
+                const cleanPreview = String(preview || '').replace(/\s+/g, ' ').trim().slice(0, 140);
+                const notifTitle = source === 'ticket'
+                    ? `Support Ticket: ${String(subject || 'New Ticket').slice(0, 70)}`
+                    : `Live Support Message from ${String(senderName || 'Visitor').slice(0, 40)}`;
+                const notifBody = cleanPreview
+                    ? `${senderName}: "${cleanPreview}"`
+                    : `${senderName} sent a new support message.`;
+
+                const sessionKey = sessionId ? String(sessionId) : '';
+                const nowMs = Date.now();
+                const shouldPersistDb = source === 'ticket' || !sessionKey ||
+                    ((nowMs - (recentStaffChatNotifyTimes.get(sessionKey) || 0)) > 25000);
+
+                if (sessionKey && shouldPersistDb) {
+                    recentStaffChatNotifyTimes.set(sessionKey, nowMs);
+                }
+
+                let insertedNotifId = null;
+                if (shouldPersistDb) {
+                    const docs = staffUsers.map(st => ({
+                        user: st._id,
+                        title: notifTitle,
+                        message: notifBody,
+                        type: 'support-alert',
+                        link: link || '/admin/support',
+                        isRead: false,
+                        metadata: {
+                            ticketId: ticketId || undefined,
+                            sessionId: sessionKey || '',
+                            senderName: String(senderName || 'Visitor')
+                        }
+                    }));
+                    const inserted = await UserNotification.insertMany(docs);
+                    if (inserted && inserted[0]) insertedNotifId = inserted[0]._id;
+                }
+
+                const payload = {
+                    _id: insertedNotifId ? String(insertedNotifId) : `live-${nowMs}`,
+                    source,
+                    title: notifTitle,
+                    message: notifBody,
+                    body: notifBody,
+                    senderName,
+                    sessionId: sessionKey || null,
+                    ticketId: ticketId ? String(ticketId) : null,
+                    link: link || '/admin/support',
+                    url: link || '/admin/support',
+                    createdAt: new Date().toISOString(),
+                    sound: true
+                };
+
+                // Emit strictly ONLY to authenticated admin, owner, and support sockets
+                io.to('staff_notifications').emit('staff_support_notification', payload);
+                io.to('staff_notifications').emit('gpl_live_notification', payload);
+            } catch (err) {
+                console.error('[Staff Support Notification Error]:', err.message);
+            }
+        }
+
         io.on('connection', async (socket) => {
             connectedSupportSockets.add(socket.id);
 
             if (socket.request && socket.request.user) {
                 const u = socket.request.user;
+                const roleLower = String(u.role || 'user').toLowerCase();
+                const isStaffUser = ['support', 'admin', 'owner'].includes(roleLower);
                 const avatar = await resolveUserAvatar(u);
                 connectedUsers.set(socket.id, {
                     userId: String(u._id || u.id),
                     username: u.username || 'Member',
                     role: u.role || 'user',
                     avatarUrl: avatar,
-                    isStaff: ['support', 'admin', 'owner'].includes(u.role)
+                    isStaff: isStaffUser
                 });
+                socket.join(`user_${String(u._id || u.id)}`);
+                if (isStaffUser) {
+                    socket.join('staff_notifications');
+                }
             }
+            socket.on('join_staff_notifications', () => {
+                const u = socket.request && socket.request.user;
+                if (u && ['admin', 'owner', 'support'].includes(String(u.role || '').toLowerCase())) {
+                    socket.join('staff_notifications');
+                }
+            });
             broadcastOnlineStats();
 
             socket.emit('chat history', recentMessages);
@@ -22164,6 +23538,13 @@ const startServer = async () => {
                             await session.save();
                             io.to(`support_${session._id}`).emit('new_support_message', sysMsg);
                             io.to('support_agents').emit('agent_alert_new_chat', session);
+                            notifyStaffOfSupportMessage({
+                                source: 'live-chat',
+                                senderName: session.guestEmail || data.guestId || 'Guest',
+                                preview: text || 'Requested live support with email.',
+                                sessionId: session._id,
+                                link: '/admin/support'
+                            }).catch(() => {});
                             return;
                         } else {
                             const promptMsg = { sender: 'system', text: "Please provide a valid email address so we can reach you if disconnected." };
@@ -22174,9 +23555,17 @@ const startServer = async () => {
                         }
                     }
 
-                    // If agent is active or already waiting, alert the agents room
+                    // If agent is active or already waiting, alert the agents room + staff notification bell
                     if (session.status === 'active-agent' || session.status === 'waiting-for-agent') {
                         io.to('support_agents').emit('agent_receive_message', { sessionId: session._id, message: userMsg });
+                        const chatSender = (socket.request?.user?.username) || session.guestEmail || 'User';
+                        notifyStaffOfSupportMessage({
+                            source: 'live-chat',
+                            senderName: chatSender,
+                            preview: text || (Array.isArray(mediaUrls) && mediaUrls.length ? '[Media Attachment]' : 'New support message'),
+                            sessionId: session._id,
+                            link: '/admin/support'
+                        }).catch(() => {});
                         return;
                     }
 
@@ -22198,6 +23587,14 @@ const startServer = async () => {
                             io.to(`support_${session._id}`).emit('new_support_message', sysMsg);
 
                             io.to('support_agents').emit('agent_alert_new_chat', session);
+                            const handoffSender = (socket.request?.user?.username) || session.guestEmail || 'User';
+                            notifyStaffOfSupportMessage({
+                                source: 'live-chat',
+                                senderName: handoffSender,
+                                preview: text || 'Requested human support agent',
+                                sessionId: session._id,
+                                link: '/admin/support'
+                            }).catch(() => {});
                             return;
                         }
 

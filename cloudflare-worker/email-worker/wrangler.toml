@@ -1,0 +1,29 @@
+name = "gplmods-email-mailbox-worker"
+main = "worker.js"
+compatibility_date = "2025-05-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Free-tier Cloudflare Workers AI (10,000 Neurons / day)
+[ai]
+binding = "AI"
+
+# Free-tier Cloudflare D1 Database (run: wrangler d1 create gplmods-mailbox-db)
+[[d1_databases]]
+binding = "EMAIL_DB"
+database_name = "gplmods-mailbox-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+# Free-tier Cloudflare R2 Knowledge & Attachment Storage (run: wrangler r2 bucket create gplmods-email-knowledge)
+[[r2_buckets]]
+binding = "EMAIL_KNOWLEDGE_BUCKET"
+bucket_name = "gplmods-email-knowledge"
+
+[vars]
+ORIGIN_WEBHOOK_URL = "https://gplmods.webredirect.org/api/webhooks/cloudflare-email"
+BRAND_EMAIL_DOMAIN = "gplmods.webredirect.org"
+AUTO_REPLY_ENABLED = "true"
+AI_AUTO_REPLY_CONFIDENCE_MIN = "0.78"
+FORWARD_ADMIN_EMAIL = ""
+
+# Set secret via:
+# wrangler secret put WEBHOOK_SECRET

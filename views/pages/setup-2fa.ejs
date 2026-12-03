@@ -549,7 +549,7 @@
                     }, 2000);
                 } catch (err) {
                     console.error('Failed to copy text: ', err);
-                    prompt("Copy your setup key:", codeToCopy);
+                    window.gplDialog && window.gplDialog.prompt("Copy your setup key:", codeToCopy, { title: '2FA Setup Key', readOnly: true });
                 }
             });
         }

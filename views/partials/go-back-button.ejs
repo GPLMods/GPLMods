@@ -9,7 +9,7 @@
     const linkStyle = (typeof buttonStyle !== 'undefined' && buttonStyle) ? buttonStyle : '';
 %>
 <div class="<%= outerClass %>"<%- outerStyle ? ` style="${outerStyle}"` : '' %>>
-    <a href="javascript:void(0)" onclick="event.preventDefault(); window.smartGoBack('<%= targetFallback %>');" class="<%= linkClass %>" data-fallback="<%= targetFallback %>"<%- linkStyle ? ` style="${linkStyle}"` : '' %>>
+    <a href="javascript:void(0)" onclick="event.preventDefault(); window.smartGoBack('<%= targetFallback %>');" class="<%= linkClass %>" data-fallback="<%= targetFallback %>" title="Tap to go back • Hold to go Home" aria-label="<%= textLabel %> (Hold to go Home)"<%- linkStyle ? ` style="${linkStyle}"` : '' %>>
         <i class="fas fa-arrow-left"></i> <span><%= textLabel %></span>
     </a>
 </div>

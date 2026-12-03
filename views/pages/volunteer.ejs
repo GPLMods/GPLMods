@@ -803,7 +803,10 @@
     }
 
     async function requestVolunteerRefund(applicationId) {
-        if (!confirm('Are you sure you want to request a refund of your volunteer safety commitment fee under the 7-day guarantee?')) {
+        const confirmed = window.gplDialog
+            ? await window.gplDialog.confirm('Are you sure you want to request a refund of your volunteer safety commitment fee under the 7-day guarantee?', { title: 'Request Refund?', danger: true })
+            : true;
+        if (!confirmed) {
             return;
         }
 

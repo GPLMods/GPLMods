@@ -2,14 +2,55 @@ const axios = require('axios');
 const Subscriber = require('../../models/subscriber');
 const User = require('../../models/user');
 const NewsletterCampaign = require('../../models/newsletterCampaign');
+const EmailLog = require('../../models/emailLog');
 const { reserveApiQuotaSet, releaseApiQuotaSet, disableApiQuotaOnError } = require('../apiQuota');
 
-async function sendSmtpEmail(payload) {
+async function recordEmailLog(entry) {
+    try {
+        await EmailLog.create(entry);
+    } catch (logErr) {
+        console.warn('[EmailLog Error]:', logErr.message);
+    }
+}
+
+async function sendSmtpEmail(payload, meta = {}) {
     const quota = await reserveApiQuotaSet('smtp2go', 'emails', 1, ['hourly', 'daily', 'monthly']);
-    if (!quota.allowed) throw new Error(`SMTP2GO quota unavailable: ${quota.reason}`);
+    if (!quota.allowed) {
+        await recordEmailLog({
+            direction: meta.direction || 'outbound',
+            category: meta.category || 'system',
+            to: Array.isArray(payload.to) ? payload.to : [payload.to].filter(Boolean),
+            from: payload.sender || process.env.EMAIL_FROM || '',
+            subject: payload.subject || '',
+            textPreview: String(payload.text_body || '').slice(0, 300),
+            status: 'failed',
+            provider: 'smtp2go',
+            errorMessage: `SMTP2GO quota unavailable: ${quota.reason}`,
+            triggeredBy: meta.triggeredBy || 'system',
+            relatedUser: meta.relatedUser || null,
+            metadata: meta.metadata || {}
+        });
+        throw new Error(`SMTP2GO quota unavailable: ${quota.reason}`);
+    }
 
     try {
-        await axios.post('https://api.smtp2go.com/v3/email/send', payload);
+        const resp = await axios.post('https://api.smtp2go.com/v3/email/send', payload);
+        const msgId = resp?.data?.data?.email_id || resp?.data?.request_id || '';
+        await recordEmailLog({
+            direction: meta.direction || 'outbound',
+            category: meta.category || 'system',
+            to: Array.isArray(payload.to) ? payload.to : [payload.to].filter(Boolean),
+            from: payload.sender || process.env.EMAIL_FROM || '',
+            subject: payload.subject || '',
+            textPreview: String(payload.text_body || '').slice(0, 300),
+            status: 'sent',
+            provider: 'smtp2go',
+            providerMessageId: String(msgId),
+            triggeredBy: meta.triggeredBy || 'system',
+            relatedUser: meta.relatedUser || null,
+            metadata: meta.metadata || {}
+        });
+        return resp;
     } catch (error) {
         await releaseApiQuotaSet(quota.reservations);
         await Promise.all([
@@ -17,6 +58,20 @@ async function sendSmtpEmail(payload) {
             disableApiQuotaOnError('smtp2go', 'daily', error, 'emails'),
             disableApiQuotaOnError('smtp2go', 'monthly', error, 'emails')
         ]);
+        await recordEmailLog({
+            direction: meta.direction || 'outbound',
+            category: meta.category || 'system',
+            to: Array.isArray(payload.to) ? payload.to : [payload.to].filter(Boolean),
+            from: payload.sender || process.env.EMAIL_FROM || '',
+            subject: payload.subject || '',
+            textPreview: String(payload.text_body || '').slice(0, 300),
+            status: 'failed',
+            provider: 'smtp2go',
+            errorMessage: error.response ? JSON.stringify(error.response.data).slice(0, 300) : error.message,
+            triggeredBy: meta.triggeredBy || 'system',
+            relatedUser: meta.relatedUser || null,
+            metadata: meta.metadata || {}
+        });
         throw error;
     }
 }
@@ -110,7 +165,12 @@ exports.sendVerificationEmail = async (user) => {
             html_body: getBrandedEmailHtml(emailContent)
         };
 
-        await sendSmtpEmail(payload);
+        await sendSmtpEmail(payload, {
+            direction: 'verification',
+            category: 'verification',
+            triggeredBy: 'registration-verification',
+            relatedUser: user._id || null
+        });
         console.log(`OTP email sent successfully to ${user.email}`);
     } catch (error) {
         console.error("SMTP2GO Verification Error:", error.response ? error.response.data : error.message);
@@ -143,7 +203,12 @@ exports.sendPasswordResetEmail = async (user, resetURL) => {
             html_body: getBrandedEmailHtml(emailContent)
         };
 
-        await sendSmtpEmail(payload);
+        await sendSmtpEmail(payload, {
+            direction: 'outbound',
+            category: 'password-reset',
+            triggeredBy: 'password-reset',
+            relatedUser: user._id || null
+        });
         console.log(`Password reset email sent successfully to ${user.email}`);
     } catch (error) {
         console.error("SMTP2GO Password Reset Error:", error.response ? error.response.data : error.message);
@@ -175,6 +240,11 @@ exports.sendLoginAlertEmail = async (user, deviceInfo, ipAddress, token, req) =>
             subject: 'New Login to your GPL Mods Account',
             text_body: `New login from ${deviceInfo} (${ipAddress}). Confirm: ${acceptUrl} | Deny: ${denyUrl} (Links valid for 1 hour).`,
             html_body: getBrandedEmailHtml(emailContent)
+        }, {
+            direction: 'outbound',
+            category: 'security-alert',
+            triggeredBy: 'login-alert',
+            relatedUser: user._id || null
         });
     } catch (error) {
         console.error('SMTP2GO Login Alert Error:', error.response ? error.response.data : error.message);
@@ -197,6 +267,11 @@ exports.sendFailedAttemptEmail = async (user, req) => {
             subject: 'SECURITY ALERT: Failed Login Attempts',
             text_body: `Security alert: five failed login attempts on your account. Reset your password here: ${resetUrl}`,
             html_body: getBrandedEmailHtml(emailContent)
+        }, {
+            direction: 'outbound',
+            category: 'security-alert',
+            triggeredBy: 'failed-login-attempts',
+            relatedUser: user._id || null
         });
     } catch (error) {
         console.error('SMTP2GO Failed Attempt Error:', error.response ? error.response.data : error.message);
@@ -262,7 +337,12 @@ exports.send2faEmail = async (user, otp) => {
             html_body: getBrandedEmailHtml(emailContent)
         };
 
-        await sendSmtpEmail(payload);
+        await sendSmtpEmail(payload, {
+            direction: 'outbound',
+            category: '2fa',
+            triggeredBy: '2fa-code',
+            relatedUser: user._id || null
+        });
         console.log(`2FA OTP email sent successfully to ${user.email}`);
     } catch (error) {
         console.error("SMTP2GO 2FA Error:", error.response ? error.response.data : error.message);
@@ -436,7 +516,11 @@ exports.sendTicketConfirmationEmail = async (ticket, userEmail, userName = 'Comm
             html_body: getBrandedEmailHtml(emailContent)
         };
 
-        await sendSmtpEmail(payload);
+        await sendSmtpEmail(payload, {
+            direction: 'auto-reply',
+            category: 'support-confirmation',
+            triggeredBy: 'ticket-auto-confirmation'
+        });
         console.log(`Support ticket confirmation email sent successfully to ${userEmail} (#${ticketRef})`);
     } catch (error) {
         console.error("SMTP2GO Support Ticket Email Error:", error.response ? error.response.data : error.message);
@@ -491,7 +575,11 @@ exports.sendDmcaReportConfirmationEmail = async (dmca, claimantEmail, claimantNa
             html_body: getBrandedEmailHtml(emailContent)
         };
 
-        await sendSmtpEmail(payload);
+        await sendSmtpEmail(payload, {
+            direction: 'auto-reply',
+            category: 'dmca-confirmation',
+            triggeredBy: 'dmca-auto-confirmation'
+        });
         console.log(`DMCA confirmation email sent successfully to ${claimantEmail} (#${dmcaRef})`);
     } catch (error) {
         console.error("SMTP2GO DMCA Email Error:", error.response ? error.response.data : error.message);
@@ -579,10 +667,65 @@ exports.sendSubscriptionStatusEmail = async (user, orderDetails = {}) => {
             html_body: getBrandedEmailHtml(emailContent)
         };
 
-        await sendSmtpEmail(payload);
+        await sendSmtpEmail(payload, {
+            direction: 'outbound',
+            category: 'subscription',
+            triggeredBy: 'subscription-status',
+            relatedUser: user._id || null
+        });
         console.log(`Subscription status email sent successfully to ${user.email} for ${planName}`);
     } catch (error) {
         console.error("SMTP2GO Subscription Status Email Error:", error.response ? error.response.data : error.message);
     }
 };
+
+exports.sendMailboxReplyEmail = async ({
+    toEmail,
+    subject,
+    replyText,
+    fromEmail = process.env.EMAIL_FROM,
+    isAiGenerated = false,
+    triggeredBy = 'staff-mailbox',
+    category = 'admin-reply',
+    relatedUser = null
+}) => {
+    if (!toEmail || !replyText) return { success: false, error: 'Recipient and reply text required.' };
+    const safeHtmlParagraphs = String(replyText)
+        .replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]))
+        .split(/\r?\n/)
+        .map(line => `<p style="margin: 0 0 12px 0; color: #d1d5db; font-size: 15px; line-height: 1.65;">${line || '&nbsp;'}</p>`)
+        .join('');
+
+    const emailContent = `
+        <div style="border-left: 4px solid #FFD700; padding-left: 14px; margin-bottom: 20px;">
+            <h2 style="margin: 0; color: #ffffff; font-size: 20px;">${String(subject || 'GPL Mods Support Update').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]))}</h2>
+            <div style="color: #9ca3af; font-size: 12px; margin-top: 4px;">Official GPL Mods Response${isAiGenerated ? ' • AI-Assisted' : ''}</div>
+        </div>
+        ${safeHtmlParagraphs}
+    `;
+
+    const payload = {
+        api_key: process.env.SMTP2GO_API_KEY,
+        to: [toEmail],
+        sender: fromEmail || process.env.EMAIL_FROM || 'support@gplmods.webredirect.org',
+        subject: subject || 'Re: GPL Mods Support',
+        text_body: replyText,
+        html_body: getBrandedEmailHtml(emailContent)
+    };
+
+    try {
+        await sendSmtpEmail(payload, {
+            direction: category === 'auto-reply' ? 'auto-reply' : 'outbound',
+            category: isAiGenerated ? 'ai-reply' : category,
+            triggeredBy,
+            relatedUser
+        });
+        return { success: true };
+    } catch (err) {
+        return { success: false, error: err.message };
+    }
+};
+
+exports.recordEmailLog = recordEmailLog;
+exports.getBrandedEmailHtml = getBrandedEmailHtml;
 

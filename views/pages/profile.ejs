@@ -1112,7 +1112,7 @@ GLOBAL|Earth
                         <a href="/id-card" class="submit-button btn-responsive-mobile" style="text-decoration: none; display: inline-flex; align-items: center; justify-content: center; width: auto; padding: 12px 22px; font-weight: bold; background: var(--gold); color: var(--black);">
                             <i class="fas fa-id-badge" style="margin-right: 8px;"></i> Open My ID Card
                         </a>
-                        <form action="/account/quit-distributor" method="POST" style="display:inline; margin: 0;" onsubmit="return confirm('Are you sure you want to leave the Distributor Partnership program? All your external-link uploads will be transferred to GPL Community and your ID Card will be revoked.');">
+                        <form action="/account/quit-distributor" method="POST" style="display:inline; margin: 0;" data-gpl-confirm="Are you sure you want to leave the Distributor Partnership program? All your external-link uploads will be transferred to GPL Community and your ID Card will be revoked." data-gpl-confirm-title="Leave Partnership?" data-gpl-confirm-danger="true">
                             <button type="submit" class="submit-button secondary-button btn-responsive-mobile" style="width: auto; padding: 12px 20px; border-color: var(--red); color: var(--red);">
                                 <i class="fas fa-sign-out-alt" style="margin-right: 8px;"></i> Quit Partnership
                             </button>
@@ -1200,7 +1200,7 @@ GLOBAL|Earth
                                 <li style="margin-bottom: 8px;"><strong style="color: var(--silver);">Username:</strong> <%= user.customEmailAlias %></li>
                                 <li><strong style="color: var(--silver);">Password:</strong> <em>(The password generated when you clicked the button)</em></li>
                             </ul>
-                            <form action="/account/generate-smtp" method="POST" onsubmit="return confirm('Generating a new password will invalidate any previous SMTP password. Continue?');">
+                            <form action="/account/generate-smtp" method="POST" data-gpl-confirm="Generating a new password will invalidate any previous SMTP password. Continue?" data-gpl-confirm-title="Regenerate SMTP Password?">
                                 <button type="submit" class="submit-button secondary-button btn-responsive-mobile" style="border-color: #555; color: var(--silver); font-size: 0.85em; width: auto; padding: 8px 16px;">
                                     <i class="fas fa-sync-alt" style="margin-right: 6px;"></i> Regenerate SMTP Password
                                 </button>

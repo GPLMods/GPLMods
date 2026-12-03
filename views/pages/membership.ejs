@@ -3,7 +3,7 @@
 <style>
     .membership-page { padding: 60px 20px; text-align: center; }
     .membership-header { position: relative; z-index: 2; }
-    .membership-header h1 { font-size: 3em; color: var(--white); margin-bottom: 10px; }
+    .membership-header h1 { font-size: 3em; color: var(--text-primary); margin-bottom: 10px; }
     .membership-header h1 span { color: var(--gold); text-shadow: 0 0 4px var(--glow-gold); }
     .membership-header p { color: var(--silver); font-size: 1.1em; max-width: 700px; margin: 0 auto 30px auto; }
 
@@ -94,6 +94,10 @@
     .card-member { border-top: 4px solid var(--silver); }
     .card-lite { border: 2px solid #00bcd4; box-shadow: 0 0 20px rgba(0, 188, 212, 0.15); }
     .card-plus { border: 2px solid var(--gold); transform: scale(1.03); z-index: 5; box-shadow: 0 0 25px rgba(255, 215, 0, 0.2); }
+    .card-developer { border: 2px solid #a855f7; box-shadow: 0 0 25px rgba(168, 85, 247, 0.22); }
+    .card-developer .tier-name { color: #a855f7; }
+    .btn-dev { background: linear-gradient(135deg, #a855f7, #6366f1); color: #fff; border: 1px solid #a855f7; }
+    .btn-dev:hover { filter: brightness(1.08); box-shadow: 0 6px 20px rgba(168, 85, 247, 0.35); color: #fff; }
     .card-distributor { border-top: 4px solid var(--blue); }
 
     .popular-badge {
@@ -266,7 +270,7 @@
         color: var(--gold);
     }
     .active-banner-title {
-        color: var(--white);
+        color: var(--text-primary);
         font-weight: 700;
         font-size: 1.05rem;
         display: flex;
@@ -279,7 +283,7 @@
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        color: #fff;
+        color: var(--text-primary);
     }
     .active-banner-tag {
         display: inline-flex;
@@ -533,17 +537,18 @@
 
         <% 
             const isOwnerOrAdmin = user && ['admin', 'owner', 'support'].includes(user.role);
-            const hasPlusMembership = user && (user.membership === 'plus' || user.isPlus || isOwnerOrAdmin);
-            const hasLiteMembership = user && (user.membership === 'lite');
+            const hasDevMembership = user && (user.membership === 'developer' || user.membership === 'GPLDeveloper');
+            const hasPlusMembership = user && (user.membership === 'plus' || user.membership === 'GPLPlus' || user.isPlus || isOwnerOrAdmin || hasDevMembership);
+            const hasLiteMembership = user && (user.membership === 'lite' || user.membership === 'GPLLite');
             const hasActiveMembership = hasPlusMembership || hasLiteMembership || (user && user.membership === 'premium');
         %>
         <% if (hasActiveMembership) { %>
             <div class="active-membership-banner <%= (hasLiteMembership && !isOwnerOrAdmin) ? 'banner-lite' : '' %>">
                 <div class="active-banner-info">
-                    <i class="<%= (hasLiteMembership && !isOwnerOrAdmin) ? 'fas fa-bolt' : 'fas fa-crown' %>"></i>
+                    <i class="<%= hasDevMembership ? 'fas fa-code' : ((hasLiteMembership && !isOwnerOrAdmin) ? 'fas fa-bolt' : 'fas fa-crown') %>"></i>
                     <div>
                         <div class="active-banner-title">
-                            <span class="active-tier-name">Active Membership: <strong><%= hasPlusMembership ? 'GPL Plus' : (hasLiteMembership ? 'GPL Lite' : 'Premium') %></strong></span>
+                            <span class="active-tier-name">Active Membership: <strong><%= hasDevMembership ? 'GPL Developer' : (hasPlusMembership ? 'GPL Plus' : (hasLiteMembership ? 'GPL Lite' : 'Premium')) %></strong></span>
                             <% if (isOwnerOrAdmin) { %>
                                 <span class="active-banner-tag"><i class="fas fa-shield-alt"></i> <%= user.role.toUpperCase() %> VIP</span>
                             <% } else if (user.membershipExpiresAt) { %>
@@ -671,8 +676,8 @@
                     <a href="/login?message=Please log in to upgrade to GPL Lite." class="plan-btn btn-cyan">Log in to Upgrade</a>
                 <% } else if (user.membership === 'lite') { %>
                     <button class="plan-btn btn-cyan" disabled style="opacity: 0.7;">Active Plan (GPL Lite)</button>
-                <% } else if (user.membership === 'plus' || user.membership === 'premium') { %>
-                    <button class="plan-btn btn-cyan" disabled style="opacity: 0.4;">Included in Plus</button>
+                <% } else if (user.membership === 'plus' || user.membership === 'premium' || user.membership === 'developer' || user.membership === 'GPLDeveloper') { %>
+                    <button class="plan-btn btn-cyan" disabled style="opacity: 0.4;"><%= (user.membership === 'developer' || user.membership === 'GPLDeveloper') ? 'Included in Developer' : 'Included in Plus' %></button>
                 <% } else { %>
                     <button id="lite-purchase-btn" class="plan-btn btn-cyan">Get GPL Lite</button>
                 <% } %>
@@ -714,14 +719,56 @@
 
                 <% if (!user) { %>
                     <a href="/login?message=Please log in to upgrade to GPL Plus." class="plan-btn btn-gold">Log in to Upgrade</a>
-                <% } else if (user.membership === 'plus' || user.membership === 'premium' || (user && ['admin', 'owner', 'support'].includes(user.role))) { %>
-                    <button class="plan-btn btn-gold" disabled style="background: transparent; color: var(--gold); border-color: var(--gold);"><i class="fas fa-crown"></i> Active Plan (<%= (user && ['admin', 'owner', 'support'].includes(user.role)) ? user.role.toUpperCase() + ' VIP' : 'GPL Plus' %>)</button>
+                <% } else if (user.membership === 'plus' || user.membership === 'premium' || user.membership === 'developer' || user.membership === 'GPLDeveloper' || (user && ['admin', 'owner', 'support'].includes(user.role))) { %>
+                    <button class="plan-btn btn-gold" disabled style="background: transparent; color: var(--gold); border-color: var(--gold);"><i class="fas fa-crown"></i> Active Plan (<%= (user && ['admin', 'owner', 'support'].includes(user.role)) ? user.role.toUpperCase() + ' VIP' : ((user.membership === 'developer' || user.membership === 'GPLDeveloper') ? 'Included in Developer' : 'GPL Plus') %>)</button>
                 <% } else { %>
                     <button id="plus-purchase-btn" class="plan-btn btn-gold">Upgrade to Plus</button>
                 <% } %>
             </div>
 
-            <!-- 4. DISTRIBUTOR -->
+            <!-- 4. GPL DEVELOPER (API & SDK TIER) -->
+            <div class="pricing-card card-developer">
+                <div class="popular-badge" style="background: linear-gradient(135deg, #a855f7, #6366f1); color: #fff;">DEV API</div>
+                <div class="tier-header">
+                    <h2 class="tier-name"><i class="fas fa-code" style="font-size: 0.85em;"></i> GPL Developer</h2>
+                    <p class="tier-desc">Full OAuth SSO, GPL2Go Local CLI, Search API &amp; Embed Widgets.</p>
+                </div>
+
+                <div class="price-container" id="dev-price-box">
+                    <div class="price-original" id="dev-original-price" style="display: none;"></div>
+                    <div class="price-main">
+                        <span class="currency-symbol" data-currency>₹</span>
+                        <span class="price-value" id="dev-price"
+                              data-monthly-inr="249" data-monthly-usd="4.00" data-monthly-eur="3.60" data-monthly-gbp="3.20"
+                              data-6months-inr="1199" data-6months-usd="18.00" data-6months-eur="16.50" data-6months-gbp="14.50"
+                              data-yearly-inr="1999" data-yearly-usd="30.00" data-yearly-eur="27.00" data-yearly-gbp="24.00"
+                              data-lifetime-inr="4999" data-lifetime-usd="65.00" data-lifetime-eur="59.00" data-lifetime-gbp="52.00">
+                              249
+                        </span>
+                        <span class="price-period" id="dev-period">/ month</span>
+                    </div>
+                    <div id="dev-savings-badge" class="savings-badge" style="display: none;"></div>
+                </div>
+
+                <ul class="feature-list">
+                    <li class="check"><i class="fas fa-check" style="color:#a855f7;"></i> <strong>All GPL Plus Ad-Free Perks</strong></li>
+                    <li class="check"><i class="fas fa-check" style="color:#a855f7;"></i> <strong>GPLMods Account OAuth / SSO API</strong></li>
+                    <li class="check"><i class="fas fa-check" style="color:#a855f7;"></i> <strong>GPL2Go Local CLI &amp; Mod Manager API</strong></li>
+                    <li class="check"><i class="fas fa-check" style="color:#a855f7;"></i> <strong>Embeddable Search Engine API</strong> (CORS)</li>
+                    <li class="check"><i class="fas fa-check" style="color:#a855f7;"></i> <strong>Static Download Mirror Widgets</strong></li>
+                    <li class="check"><i class="fas fa-check" style="color:#a855f7;"></i> <strong>25 Upload Slots &amp; 4GB Max</strong> File Size</li>
+                </ul>
+
+                <% if (!user) { %>
+                    <a href="/login?message=Please log in to unlock GPL Developer APIs." class="plan-btn btn-dev">Log in for Dev API</a>
+                <% } else if (user.membership === 'developer' || user.membership === 'GPLDeveloper' || ['admin', 'owner'].includes(user.role)) { %>
+                    <a href="/developer/api" class="plan-btn btn-dev"><i class="fas fa-terminal"></i> Open Developer API Portal</a>
+                <% } else { %>
+                    <button id="dev-purchase-btn" class="plan-btn btn-dev">Get GPL Developer</button>
+                <% } %>
+            </div>
+
+            <!-- 5. DISTRIBUTOR -->
             <div class="pricing-card card-distributor">
                 <div class="tier-header">
                     <h2 class="tier-name" style="color: var(--blue);">Distributor</h2>
@@ -1016,6 +1063,12 @@
                 '6months': { orig: '₹594', save: 'You Save ₹95 (16% OFF)' },
                 yearly: { orig: '₹1,188', save: 'You Save ₹289 (24% OFF)' },
                 lifetime: { orig: null, save: null }
+            },
+            developer: {
+                monthly: { orig: null, save: null },
+                '6months': { orig: '₹1,494', save: 'You Save ₹295 (20% OFF)' },
+                yearly: { orig: '₹2,988', save: 'You Save ₹989 (33% OFF)' },
+                lifetime: { orig: null, save: null }
             }
         };
 
@@ -1092,6 +1145,32 @@
             } else {
                 if (plusOrigEl) plusOrigEl.style.display = 'none';
                 if (plusSaveEl) plusSaveEl.style.display = 'none';
+            }
+
+            // Developer Tier UI
+            const devPriceEl = document.getElementById('dev-price');
+            const devPeriodEl = document.getElementById('dev-period');
+            const devOrigEl = document.getElementById('dev-original-price');
+            const devSaveEl = document.getElementById('dev-savings-badge');
+
+            let devDataVal = devPriceEl ? devPriceEl.getAttribute(`data-${currentDuration}-${currentCurrency.toLowerCase()}`) : null;
+            if (!devDataVal) {
+                const inrVal = devPriceEl ? parseFloat(devPriceEl.getAttribute(`data-${currentDuration}-inr`)) : NaN;
+                if (!isNaN(inrVal) && window.GPLCurrency) {
+                    const converted = window.GPLCurrency.convert(inrVal, currentCurrency);
+                    devDataVal = currentCurrency === 'INR' || currentCurrency === 'JPY' ? Math.round(converted).toLocaleString() : (converted >= 10 ? Math.round(converted) : converted.toFixed(2));
+                }
+            }
+            if (devPriceEl && devDataVal) devPriceEl.textContent = devDataVal;
+            if (devPeriodEl) devPeriodEl.textContent = periods[currentDuration];
+
+            const metaD = pricingMeta.developer[currentDuration];
+            if (currentCurrency === 'INR' && metaD && metaD.orig) {
+                if (devOrigEl) { devOrigEl.textContent = metaD.orig; devOrigEl.style.display = 'block'; }
+                if (devSaveEl) { devSaveEl.innerHTML = `<i class="fas fa-tag"></i> ${metaD.save}`; devSaveEl.style.display = 'inline-flex'; }
+            } else {
+                if (devOrigEl) devOrigEl.style.display = 'none';
+                if (devSaveEl) devSaveEl.style.display = 'none';
             }
         }
 
@@ -1172,7 +1251,10 @@
         function initiateCheckout(tier) {
             errorMessage.textContent = '';
             const durationKey = `${tier}_${currentDuration}`;
-            const targetBtn = tier === 'lite' ? document.getElementById('lite-purchase-btn') : document.getElementById('plus-purchase-btn');
+            const targetBtn = tier === 'lite'
+                ? document.getElementById('lite-purchase-btn')
+                : (tier === 'developer' ? document.getElementById('dev-purchase-btn') : document.getElementById('plus-purchase-btn'));
+            const defaultBtnText = tier === 'lite' ? 'Get GPL Lite' : (tier === 'developer' ? 'Get GPL Developer' : 'Upgrade to Plus');
             
             if (targetBtn) {
                 targetBtn.disabled = true;
@@ -1207,7 +1289,7 @@
                     }).then(result => {
                         if (targetBtn) {
                             targetBtn.disabled = false;
-                            targetBtn.textContent = tier === 'lite' ? 'Get GPL Lite' : 'Upgrade to Plus';
+                            targetBtn.textContent = defaultBtnText;
                         }
                         if (result && result.error) {
                             if (typeof window.showCancellationSurvey === 'function') {
@@ -1229,7 +1311,7 @@
                 errorMessage.textContent = err.message || 'Error processing request. Please try again.';
                 if (targetBtn) {
                     targetBtn.disabled = false;
-                    targetBtn.textContent = tier === 'lite' ? 'Get GPL Lite' : 'Upgrade to Plus';
+                    targetBtn.textContent = defaultBtnText;
                 }
             });
         }
@@ -1247,6 +1329,14 @@
             plusBtn.addEventListener('click', (e) => {
                 e.preventDefault();
                 initiateCheckout('plus');
+            });
+        }
+
+        const devBtn = document.getElementById('dev-purchase-btn');
+        if (devBtn) {
+            devBtn.addEventListener('click', (e) => {
+                e.preventDefault();
+                initiateCheckout('developer');
             });
         }
     });

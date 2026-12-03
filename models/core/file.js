@@ -261,7 +261,11 @@ const FileSchema = new Schema({
     googleIndexStatus: {
         type: String,
         default: null
-    }
+    },
+    reactions: [{
+        emoji: { type: String, required: true },
+        users: [{ type: Schema.Types.ObjectId, ref: 'User' }]
+    }]
 }, {
     timestamps: true
 }); 

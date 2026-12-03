@@ -35,6 +35,14 @@ const TIER_CONFIGS = {
         maxFileSizeBytes: 2048 * 1024 * 1024,
         supportAdDownloads: false
     },
+    developer: {
+        tier: 'developer',
+        label: 'GPL Developer',
+        totalSlots: 25,
+        maxFileSizeMb: 4096,
+        maxFileSizeBytes: 4096 * 1024 * 1024,
+        supportAdDownloads: false
+    },
     distributor: {
         tier: 'distributor',
         label: 'Distributor Partner Privileges',
@@ -79,11 +87,15 @@ function getTierQuotaConfig(user) {
         return TIER_CONFIGS.distributor;
     }
 
-    if (user.membership === 'plus' || user.membership === 'premium') {
+    if (user.membership === 'developer' || user.membership === 'GPLDeveloper') {
+        return TIER_CONFIGS.developer;
+    }
+
+    if (user.membership === 'plus' || user.membership === 'premium' || user.membership === 'GPLPlus') {
         return TIER_CONFIGS.plus;
     }
 
-    if (user.membership === 'lite') {
+    if (user.membership === 'lite' || user.membership === 'GPLLite') {
         return TIER_CONFIGS.lite;
     }
 

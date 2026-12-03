@@ -188,6 +188,7 @@
                 <h3><i class="fas fa-shield-alt"></i> Trust &amp; Legal</h3>
                 <ul>
                     <li><a href="/why-choose-us">Why Choose Us</a></li>
+                    <li><a href="/reviews">Trustspot &amp; Reviews</a></li>
                     <li><a href="/understanding-scans">Understanding Scans</a></li>
                     <li><a href="/distributor-features">Partnership Benefits</a></li>
                     <li><a href="/partnership-policy">Distributor Policy</a></li>
@@ -2064,6 +2065,7 @@
                                                             isSocketInitialized = true;
 
                                                             socket = io();
+                                                            window.socket = socket;
                                                             window.gplSupportSocket = socket;
 
                                                             // Sync current active session
@@ -2107,6 +2109,7 @@
                                                             // Initial connect / reconnect listener
                                                             socket.on('connect', () => {
                                                                 emitJoinChat();
+                                                                try { socket.emit('join_staff_notifications'); } catch (_) {}
                                                             });
                                                             emitJoinChat();
 

@@ -348,12 +348,14 @@ async function submitToGoogleIndex(url, type = 'URL_UPDATED') {
 async function syncAllPublicUrlsForIndexing(baseUrl = 'https://gplmods.webredirect.org', FileModel = null, options = {}) {
     const googleLimit = options.googleLimit || 40;
     const now = Date.now();
-    const corePages = [
+        const corePages = [
         '/',
         '/about',
         '/faq',
         '/docs',
         '/community',
+        '/reviews',
+        '/trustspot',
         '/leaderboard',
         '/ai-directory',
         '/category?platform=android',
