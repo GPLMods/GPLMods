@@ -466,4 +466,99 @@ router.delete('/api/account/v1/apps/:id', requireDeveloperSession, async (req, r
     }
 });
 
+/**
+ * GET /offers & /developer/offer
+ * Displays Contributor 6-Month Free Developer API grant and Distributor Partnership inclusion.
+ */
+async function renderDeveloperOffersPage(req, res) {
+    try {
+        let liveModCount = 0;
+        if (req.user && req.user.username) {
+            const File = require('../models/file');
+            liveModCount = await File.countDocuments({
+                uploader: req.user.username,
+                status: 'live',
+                isDmcaHidden: { $ne: true }
+            });
+        }
+        return res.render('pages/developer-offer', {
+            pageTitle: 'Contributor & Developer Offers | GPL Mods',
+            liveModCount
+        });
+    } catch (err) {
+        console.error('[Developer Offers Error]:', err);
+        return res.status(500).render('pages/error', {
+            errorCode: '500',
+            errorTitle: 'Offers <span>Error</span>',
+            errorMessage: 'Unable to load developer offers right now.'
+        });
+    }
+}
+
+router.get('/offers', renderDeveloperOffersPage);
+router.get('/developer/offer', renderDeveloperOffersPage);
+
+/**
+ * POST /offers/claim-contributor-developer
+ * One-time 180-day GPL Developer Membership grant for contributors with >= 1 live approved mod.
+ */
+router.post('/offers/claim-contributor-developer', async (req, res) => {
+    try {
+        if (!req.isAuthenticated || !req.isAuthenticated() || !req.user) {
+            return res.status(401).json({ success: false, error: 'Please sign in first.' });
+        }
+        const userDoc = await User.findById(req.user._id);
+        if (!userDoc || userDoc.isBanned) {
+            return res.status(403).json({ success: false, error: 'Account unavailable.' });
+        }
+        if (userDoc.contributorDevOfferClaimed) {
+            return res.status(400).json({ success: false, error: 'Contributor 6-month Developer API offer has already been claimed on this account.' });
+        }
+        const role = String(userDoc.role || '').toLowerCase();
+        if (role === 'distributor' || role === 'owner') {
+            return res.status(400).json({ success: false, error: 'Developer API access is already included with your role.' });
+        }
+
+        const File = require('../models/file');
+        const liveModCount = await File.countDocuments({
+            uploader: userDoc.username,
+            status: 'live',
+            isDmcaHidden: { $ne: true }
+        });
+
+        if (liveModCount < 1) {
+            return res.status(403).json({
+                success: false,
+                error: 'Upload at least 1 live approved mod on GPLMods to unlock 6 months of free GPL Developer API.'
+            });
+        }
+
+        const grantDaysMs = 180 * 24 * 60 * 60 * 1000;
+        const baseTime = (userDoc.membershipExpiresAt && new Date(userDoc.membershipExpiresAt).getTime() > Date.now() && String(userDoc.membership || '').toLowerCase() === 'developer')
+            ? new Date(userDoc.membershipExpiresAt).getTime()
+            : Date.now();
+
+        userDoc.membership = 'developer';
+        userDoc.membershipPlan = 'contributor_offer_6months';
+        userDoc.membershipExpiresAt = new Date(baseTime + grantDaysMs);
+        userDoc.contributorDevOfferClaimed = true;
+        userDoc.contributorDevOfferClaimedAt = new Date();
+        await userDoc.save();
+
+        req.user.membership = userDoc.membership;
+        req.user.membershipPlan = userDoc.membershipPlan;
+        req.user.membershipExpiresAt = userDoc.membershipExpiresAt;
+        req.user.contributorDevOfferClaimed = true;
+
+        return res.json({
+            success: true,
+            redirectUrl: '/developer/api?claimed=1',
+            expiresAt: userDoc.membershipExpiresAt
+        });
+    } catch (err) {
+        console.error('[Claim Contributor Dev Offer Error]:', err);
+        return res.status(500).json({ success: false, error: 'Failed to activate contributor offer.' });
+    }
+});
+
 module.exports = router;

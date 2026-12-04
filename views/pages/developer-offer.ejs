@@ -1,0 +1,147 @@
+<%- include('../partials/header', { pageTitle: 'Contributor & Developer Offers | GPL Mods' }) %>
+
+<main style="max-width: 1120px; margin: 0 auto; padding: 30px 18px 70px;">
+    <%- include('../partials/go-back-button', { fallback: '/membership' }) %>
+
+    <%
+        const isPartner = user && String(user.role || '').toLowerCase() === 'distributor';
+        const isDev = user && (String(user.membership || '').toLowerCase() === 'developer' || String(user.membership || '').toLowerCase() === 'gpldeveloper');
+        const isOwner = user && String(user.role || '').toLowerCase() === 'owner';
+        const hasClaimed = Boolean(user && user.contributorDevOfferClaimed);
+        const modCount = typeof liveModCount === 'number' ? liveModCount : 0;
+        const canClaimFree = Boolean(user && !hasClaimed && modCount >= 1 && !isPartner && !isOwner);
+    %>
+
+    <section class="settings-section gpl-dev-hero dev-machine-glow">
+        <div style="flex: 1 1 560px;">
+            <span style="display:inline-flex; align-items:center; gap:6px; padding:5px 12px; border-radius:999px; background:rgba(255,215,0,0.14); border:1px solid var(--gold); color:var(--gold); font-size:0.78rem; font-weight:700;">
+                <i class="fas fa-gift"></i> OFFICIAL DEVELOPER OFFERS
+            </span>
+            <h1 style="margin: 12px 0 8px; font-size: clamp(1.7rem, 4vw, 2.35rem);">6 Months Free Developer API for Contributors &amp; Partners</h1>
+            <p style="color: var(--text-secondary, var(--silver)); margin: 0; max-width: 740px; line-height: 1.6;">
+                Creators who upload mods to GPLMods and verified Distributor Partners receive full access to the <strong>GPL Developer API Suite</strong> — including Account OAuth SSO, GPL2Go Local CLI, Search Engine API, and Static Embed Mirrors.
+            </p>
+        </div>
+        <div style="display:flex; flex-wrap:wrap; gap:10px;">
+            <a href="/membership" class="btn btn-secondary" style="padding: 11px 18px; border-radius: 10px; font-weight: 600; text-decoration: none;">Compare All Plans</a>
+            <% if (isDev || isPartner || isOwner) { %>
+                <a href="/developer/api" class="btn dev-machine-btn" style="padding: 11px 20px; border-radius: 10px; text-decoration: none;"><i class="fas fa-terminal"></i> Open Developer API Portal</a>
+            <% } %>
+        </div>
+    </section>
+
+    <div class="gpl-dev-grid" style="margin-bottom: 26px;">
+        <!-- Card 1: Contributor 6-Month Free Developer Offer -->
+        <section class="settings-section dev-machine-glow" style="margin-bottom: 0; display:flex; flex-direction:column; justify-content:space-between; gap:16px;">
+            <div>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+                    <span style="padding:4px 11px; border-radius:999px; font-size:0.75rem; font-weight:700; background:rgba(168,85,247,0.18); border:1px solid #a855f7; color:#c084fc;">
+                        <i class="fas fa-cloud-upload-alt"></i> CONTRIBUTOR PERK
+                    </span>
+                    <span style="font-size: 0.85rem; font-weight: 700; color: var(--gold);">180 DAYS FREE (₹0)</span>
+                </div>
+                <h2 style="margin: 0 0 8px; font-size: 1.4rem;">6 Months Free GPL Developer API</h2>
+                <p style="color: var(--text-secondary, var(--silver)); font-size: 0.92rem; line-height: 1.6; margin: 0 0 14px;">
+                    Every creator who contributes at least <strong>1 live approved mod</strong> on GPLMods is eligible for a one-time 6-month (180-day) grant of the <strong>GPL Developer Membership</strong> — at zero cost.
+                </p>
+
+                <div style="padding: 12px 14px; border-radius: 10px; background: var(--surface-secondary, rgba(255,255,255,0.04)); border: 1px solid var(--border-color); font-size: 0.88rem; margin-bottom: 14px;">
+                    <% if (!user) { %>
+                        <div><i class="fas fa-user-lock" style="color: var(--gold);"></i> Sign in to check your live uploaded mod count and claim immediately.</div>
+                    <% } else { %>
+                        <div><strong>Account:</strong> <%= user.username %> &bull; <strong>Live Approved Mods:</strong> <span style="color: <%= modCount >= 1 ? '#4caf50' : 'var(--gold)' %>; font-weight: 700;"><%= modCount %></span></div>
+                        <div style="margin-top: 4px; color: var(--text-secondary);">
+                            <% if (hasClaimed) { %>
+                                <i class="fas fa-check-circle" style="color: #4caf50;"></i> Contributor 6-Month Free offer already claimed on your account.
+                            <% } else if (modCount >= 1) { %>
+                                <i class="fas fa-check-circle" style="color: #4caf50;"></i> Eligible! You meet the contributor requirement (&ge; 1 live mod).
+                            <% } else { %>
+                                <i class="fas fa-info-circle" style="color: var(--gold);"></i> Upload and publish at least 1 live mod to unlock this free 6-month grant.
+                            <% } %>
+                        </div>
+                    <% } %>
+                </div>
+            </div>
+
+            <div>
+                <% if (!user) { %>
+                    <a href="/login?returnTo=/offers" class="btn filter-button" style="width:100%; text-decoration:none;">Log In to Check Eligibility</a>
+                <% } else if (isPartner || isOwner) { %>
+                    <a href="/developer/api" class="btn dev-machine-btn" style="width:100%; padding:12px 18px; border-radius:10px; text-decoration:none; text-align:center; display:inline-block;">Already Included via Partner/Owner Role</a>
+                <% } else if (hasClaimed) { %>
+                    <a href="/developer/api" class="btn dev-machine-btn" style="width:100%; padding:12px 18px; border-radius:10px; text-decoration:none; text-align:center; display:inline-block;"><i class="fas fa-terminal"></i> Open Developer API Portal</a>
+                <% } else if (canClaimFree) { %>
+                    <button type="button" id="claimContributorDevBtn" class="btn filter-button" style="width:100%;">
+                        <i class="fas fa-bolt"></i> Claim 6 Months Free GPL Developer API
+                    </button>
+                <% } else { %>
+                    <a href="/upload" class="btn filter-button" style="width:100%; text-decoration:none;">
+                        <i class="fas fa-upload"></i> Upload a Mod to Qualify Free
+                    </a>
+                <% } %>
+            </div>
+        </section>
+
+        <!-- Card 2: Partnership Included Developer Integration -->
+        <section class="settings-section" style="margin-bottom: 0; border-color: rgba(59, 130, 246, 0.5); display:flex; flex-direction:column; justify-content:space-between; gap:16px;">
+            <div>
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+                    <span style="padding:4px 11px; border-radius:999px; font-size:0.75rem; font-weight:700; background:rgba(59,130,246,0.18); border:1px solid var(--blue); color:#60a5fa;">
+                        <i class="fas fa-handshake"></i> PARTNERSHIP TIER
+                    </span>
+                    <span style="font-size: 0.85rem; font-weight: 700; color: #60a5fa;">AUTOMATICALLY INCLUDED</span>
+                </div>
+                <h2 style="margin: 0 0 8px; font-size: 1.4rem;">Distributor Partnership + Dev API</h2>
+                <p style="color: var(--text-secondary, var(--silver)); font-size: 0.92rem; line-height: 1.6; margin: 0 0 14px;">
+                    Mod studios, Telegram channels, and distributors who join our <strong>Distributor Partnership</strong> automatically receive full Developer API access included — no extra Developer plan purchase needed.
+                </p>
+                <ul style="list-style:none; padding:0; margin:0; display:flex; flex-direction:column; gap:8px; font-size:0.9rem;">
+                    <li><i class="fas fa-check" style="color: var(--blue); margin-right: 8px;"></i> Full OAuth Account SSO for your own site/app</li>
+                    <li><i class="fas fa-check" style="color: var(--blue); margin-right: 8px;"></i> Static "Get It on GPLMods" Download Mirrors</li>
+                    <li><i class="fas fa-check" style="color: var(--blue); margin-right: 8px;"></i> GPL2Go Local CLI &amp; Search Engine API</li>
+                    <li><i class="fas fa-check" style="color: var(--blue); margin-right: 8px;"></i> Verified Organization Badge &amp; 50 Upload Slots</li>
+                </ul>
+            </div>
+
+            <div>
+                <% if (isPartner) { %>
+                    <a href="/developer/api" class="btn dev-machine-btn" style="width:100%; padding:12px 18px; border-radius:10px; text-decoration:none; text-align:center; display:inline-block;">Partner Active &bull; Open Dev Portal</a>
+                <% } else { %>
+                    <a href="/partnership" class="btn btn-secondary" style="width:100%; padding:12px 18px; border-radius:10px; border: 1px solid var(--blue); text-decoration:none; text-align:center; display:inline-block; font-weight:700;">Apply for Distributor Partnership</a>
+                <% } %>
+            </div>
+        </section>
+    </div>
+</main>
+
+<script>
+    (function () {
+        const claimBtn = document.getElementById('claimContributorDevBtn');
+        if (!claimBtn) return;
+        claimBtn.addEventListener('click', async function () {
+            claimBtn.disabled = true;
+            claimBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Activating 6 Months Free...';
+            try {
+                const res = await fetch('/offers/claim-contributor-developer', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }
+                });
+                const data = await res.json();
+                if (data && data.success) {
+                    window.location.href = data.redirectUrl || '/developer/api?claimed=1';
+                    return;
+                }
+                if (window.gplDialog) {
+                    window.gplDialog.alert((data && data.error) || 'Unable to claim offer.', { title: 'Offer Eligibility', danger: true });
+                }
+                claimBtn.disabled = false;
+                claimBtn.innerHTML = '<i class="fas fa-bolt"></i> Claim 6 Months Free GPL Developer API';
+            } catch (e) {
+                claimBtn.disabled = false;
+                claimBtn.innerHTML = '<i class="fas fa-bolt"></i> Claim 6 Months Free GPL Developer API';
+            }
+        });
+    })();
+</script>
+
+<%- include('../partials/footer') %>

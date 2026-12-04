@@ -198,7 +198,7 @@
     <meta name="audience" content="all">
     <meta name="rating" content="General">
     <meta name="revisit-after" content="1 days">
-    <meta name="referrer" content="origin-when-cross-origin">
+    <meta name="referrer" content="no-referrer-when-downgrade">
 
     <!-- Multi-Country / Regional hreflang Alternates (Global Indexing in Every Country & Region) -->
     <link rel="alternate" hreflang="x-default" href="<%= metaCanonical %>">
@@ -690,6 +690,10 @@
                 }
             })();
         </script>
+
+        <% if (typeof showAds !== 'undefined' && showAds && (typeof isCrawler === 'undefined' || !isCrawler) && typeof customHeadAdCode !== 'undefined' && customHeadAdCode) { %>
+            <%- customHeadAdCode %>
+        <% } %>
 
         </head>
 
@@ -1221,7 +1225,8 @@
                                         <li><a href="/user/<%= user.username.toLowerCase() %>"><i class="fas fa-id-badge" style="margin-right: 8px; color: #4caf50;"></i> Public Profile</a></li>
                                         <li><a href="/my-membership"><i class="fas fa-crown" style="margin-right: 8px; color: var(--gold);"></i> My Membership Status</a></li>
                                         <li><a href="/membership"><i class="fas fa-gem" style="margin-right: 8px; color: #e91e63;"></i> VIP Membership Plans</a></li>
-                                        <% if (user.membership === 'developer' || user.membership === 'GPLDeveloper' || ['admin', 'owner'].includes(user.role)) { %>
+                                        <li><a href="/offers"><i class="fas fa-gift" style="margin-right: 8px; color: var(--gold);"></i> Contributor &amp; Dev Offers</a></li>
+                                        <% if (user.membership === 'developer' || user.membership === 'GPLDeveloper' || ['distributor', 'owner'].includes(user.role)) { %>
                                             <li><a href="/developer/api"><i class="fas fa-code" style="margin-right: 8px; color: #a855f7;"></i> Developer API Portal</a></li>
                                         <% } %>
                                         <li><a href="/wishlist"><i class="fas fa-heart" style="margin-right: 8px; color: #f44336;"></i> My Wishlist</a></li>
@@ -1231,6 +1236,7 @@
                                         <li><a href="/login" rel="nofollow"><i class="fas fa-sign-in-alt" style="margin-right: 8px; color: var(--gold);"></i> Sign In / Login</a></li>
                                         <li><a href="/register" rel="nofollow"><i class="fas fa-user-plus" style="margin-right: 8px; color: #4caf50;"></i> Create Account / Sign Up</a></li>
                                         <li><a href="/membership"><i class="fas fa-gem" style="margin-right: 8px; color: #e91e63;"></i> VIP Membership Plans</a></li>
+                                        <li><a href="/offers"><i class="fas fa-gift" style="margin-right: 8px; color: var(--gold);"></i> Contributor &amp; Dev Offers</a></li>
                                         <li><a href="/guest/notifications"><i class="fas fa-bell" style="margin-right: 8px; color: var(--gold);"></i> Guest Notifications</a></li>
                                     <% } %>
                                 </ul>

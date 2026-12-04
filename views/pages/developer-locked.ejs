@@ -1,0 +1,44 @@
+<%- include('../partials/header', { pageTitle: 'Developer Membership Required | GPL Mods' }) %>
+
+<main style="max-width: 900px; margin: 0 auto; padding: 34px 18px 70px;">
+    <%- include('../partials/go-back-button', { fallback: '/membership' }) %>
+
+    <section class="settings-section dev-machine-glow" style="text-align: center; padding: 40px 26px;">
+        <div style="width: 74px; height: 74px; border-radius: 20px; margin: 0 auto 18px; display: flex; align-items: center; justify-content: center; background: rgba(168, 85, 247, 0.16); border: 1.5px solid #a855f7; font-size: 2rem; color: #c084fc; box-shadow: 0 0 24px rgba(168, 85, 247, 0.35);">
+            <i class="fas fa-lock"></i>
+        </div>
+        <span style="display:inline-flex; align-items:center; gap:6px; padding:5px 14px; border-radius:999px; background:rgba(168,85,247,0.16); border:1px solid #a855f7; color:#c084fc; font-size:0.78rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em;">
+            <i class="fas fa-code"></i> Developer Access Required (HTTP 403)
+        </span>
+        <h1 style="margin: 14px 0 10px; font-size: clamp(1.6rem, 4vw, 2.3rem);">GPL Developer API Portal is Locked</h1>
+        <p style="color: var(--text-secondary, var(--silver)); max-width: 640px; margin: 0 auto 24px; line-height: 1.65;">
+            Account OAuth SSO, GPL2Go Local CLI &amp; Scoped Env, Embeddable Search Engine API, and Static Download Mirrors are exclusively available to active <strong>GPL Developer</strong> members and approved <strong>Distributor Partners</strong>.
+        </p>
+
+        <div style="display: inline-flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 28px; padding: 10px 18px; border-radius: 12px; background: var(--surface-secondary, rgba(255,255,255,0.04)); border: 1px solid var(--border-color, rgba(255,255,255,0.12)); font-size: 0.9rem;">
+            <span>Your Account Plan: <strong><%= String(currentMembership || 'free').toUpperCase() %></strong></span>
+            <span>&bull;</span>
+            <span>Role: <strong><%= String(currentRole || 'member').toUpperCase() %></strong></span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; text-align: left; margin-bottom: 26px;">
+            <div style="padding: 18px; border-radius: 14px; border: 1px solid rgba(168,85,247,0.38); background: var(--surface-secondary, rgba(255,255,255,0.03));">
+                <h3 style="margin: 0 0 6px; font-size: 1.05rem; color: #c084fc;"><i class="fas fa-gift" style="color: var(--gold);"></i> Contributors: 6 Months FREE</h3>
+                <p style="font-size: 0.86rem; color: var(--text-secondary, var(--silver)); margin: 0 0 12px;">Have at least 1 live approved mod uploaded on GPLMods? Claim 6 Months of GPL Developer API completely free!</p>
+                <a href="/offers" class="btn filter-button" style="width: 100%; min-height: 40px; padding: 9px 14px; font-size: 0.86rem; text-decoration: none;">Check Contributor Offer</a>
+            </div>
+            <div style="padding: 18px; border-radius: 14px; border: 1px solid rgba(168,85,247,0.38); background: var(--surface-secondary, rgba(255,255,255,0.03));">
+                <h3 style="margin: 0 0 6px; font-size: 1.05rem; color: #c084fc;"><i class="fas fa-crown" style="color: #a855f7;"></i> Upgrade to GPL Developer</h3>
+                <p style="font-size: 0.86rem; color: var(--text-secondary, var(--silver)); margin: 0 0 12px;">Unlock full Developer APIs + all GPL Plus ad-free perks starting with flexible Monthly or Lifetime plans.</p>
+                <a href="/membership" class="btn dev-machine-btn" style="width: 100%; padding: 10px 14px; border-radius: 10px; font-size: 0.86rem; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px;">Upgrade Membership</a>
+            </div>
+            <div style="padding: 18px; border-radius: 14px; border: 1px solid rgba(59,130,246,0.4); background: var(--surface-secondary, rgba(255,255,255,0.03));">
+                <h3 style="margin: 0 0 6px; font-size: 1.05rem; color: var(--blue);"><i class="fas fa-handshake"></i> Distributor Partnership</h3>
+                <p style="font-size: 0.86rem; color: var(--text-secondary, var(--silver)); margin: 0 0 12px;">Organizations &amp; Partners automatically get full Developer API access included for custom integrations.</p>
+                <a href="/partnership" class="btn btn-secondary" style="width: 100%; padding: 10px 14px; border-radius: 10px; font-size: 0.86rem; text-decoration: none; text-align: center;">Apply as Partner</a>
+            </div>
+        </div>
+    </section>
+</main>
+
+<%- include('../partials/footer') %>

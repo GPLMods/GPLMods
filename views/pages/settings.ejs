@@ -255,9 +255,9 @@
                                     <i class="fas fa-gem"></i> All Plans
                                 </a>
                                 <% if (user.membership==='developer' || user.membership==='GPLDeveloper' ||
-                                    ['admin', 'owner' ].includes(user.role)) { %>
-                                    <a href="/developer/api" class="btn"
-                                        style="background: linear-gradient(135deg, #a855f7, #6366f1); color: #fff; font-weight: 700; padding: 8px 14px; border-radius: 8px; text-decoration: none; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px;">
+                                    ['distributor', 'owner' ].includes(user.role)) { %>
+                                    <a href="/developer/api" class="btn dev-machine-btn"
+                                        style="padding: 8px 14px; border-radius: 8px; text-decoration: none; font-size: 0.85rem; display: inline-flex; align-items: center; gap: 6px;">
                                         <i class="fas fa-terminal"></i> Developer API Portal
                                     </a>
                                     <% } %>

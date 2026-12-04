@@ -94,10 +94,34 @@
     .card-member { border-top: 4px solid var(--silver); }
     .card-lite { border: 2px solid #00bcd4; box-shadow: 0 0 20px rgba(0, 188, 212, 0.15); }
     .card-plus { border: 2px solid var(--gold); transform: scale(1.03); z-index: 5; box-shadow: 0 0 25px rgba(255, 215, 0, 0.2); }
-    .card-developer { border: 2px solid #a855f7; box-shadow: 0 0 25px rgba(168, 85, 247, 0.22); }
-    .card-developer .tier-name { color: #a855f7; }
-    .btn-dev { background: linear-gradient(135deg, #a855f7, #6366f1); color: #fff; border: 1px solid #a855f7; }
-    .btn-dev:hover { filter: brightness(1.08); box-shadow: 0 6px 20px rgba(168, 85, 247, 0.35); color: #fff; }
+    .card-developer {
+        border: 2px solid #a855f7;
+        background-image:
+            repeating-linear-gradient(
+                -45deg,
+                rgba(168, 85, 247, 0.06) 0px,
+                rgba(168, 85, 247, 0.06) 8px,
+                rgba(255, 215, 0, 0.04) 8px,
+                rgba(255, 215, 0, 0.04) 16px
+            );
+        box-shadow: 0 0 28px rgba(168, 85, 247, 0.34), inset 0 0 18px rgba(168, 85, 247, 0.12);
+        animation: devMachineCardPulse 3.2s ease-in-out infinite alternate;
+    }
+    @keyframes devMachineCardPulse {
+        0% { box-shadow: 0 0 22px rgba(168, 85, 247, 0.26), 0 0 10px rgba(255, 215, 0, 0.14), inset 0 0 14px rgba(168, 85, 247, 0.08); }
+        100% { box-shadow: 0 0 38px rgba(168, 85, 247, 0.52), 0 0 20px rgba(255, 215, 0, 0.26), inset 0 0 22px rgba(168, 85, 247, 0.16); }
+    }
+    .card-developer .tier-name { color: #c084fc; text-shadow: 0 0 12px rgba(168, 85, 247, 0.5); }
+    .btn-dev {
+        background: linear-gradient(135deg, #a855f7, #6366f1);
+        background-image:
+            repeating-linear-gradient(-45deg, rgba(255,255,255,0.09) 0px, rgba(255,255,255,0.09) 6px, rgba(0,0,0,0.06) 6px, rgba(0,0,0,0.06) 12px),
+            linear-gradient(135deg, #a855f7, #6366f1);
+        color: #fff;
+        border: 1px solid rgba(216, 180, 254, 0.7);
+        box-shadow: inset 0 1px 1px rgba(255,255,255,0.4), 0 6px 20px rgba(168, 85, 247, 0.35);
+    }
+    .btn-dev:hover { filter: brightness(1.08); box-shadow: 0 8px 26px rgba(168, 85, 247, 0.5); color: #fff; }
     .card-distributor { border-top: 4px solid var(--blue); }
 
     .popular-badge {
@@ -603,6 +627,14 @@
             <button class="duration-btn" data-duration="lifetime">Lifetime Deal</button>
         </div>
 
+        <div style="max-width: 960px; margin: 0 auto 28px auto; padding: 14px 20px; border-radius: 14px; border: 1px solid rgba(168, 85, 247, 0.4); background: linear-gradient(135deg, rgba(168, 85, 247, 0.14), rgba(255, 215, 0, 0.08)); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; text-align: left;">
+            <div>
+                <strong style="color: #c084fc; font-size: 0.98rem;"><i class="fas fa-gift" style="color: var(--gold);"></i> Contributor &amp; Partner Offer:</strong>
+                <span style="font-size: 0.9rem; color: var(--silver);"> Mod contributors get <strong style="color: var(--gold);">6 Months FREE GPL Developer API</strong>, and Distributors get Developer API included automatically!</span>
+            </div>
+            <a href="/offers" class="btn dev-machine-btn" style="padding: 9px 18px; border-radius: 10px; font-size: 0.85rem; text-decoration: none; white-space: nowrap;">View Contributor Offers <i class="fas fa-arrow-right"></i></a>
+        </div>
+
         <!-- Pricing Cards Grid -->
         <div class="pricing-grid">
             
@@ -761,7 +793,7 @@
 
                 <% if (!user) { %>
                     <a href="/login?message=Please log in to unlock GPL Developer APIs." class="plan-btn btn-dev">Log in for Dev API</a>
-                <% } else if (user.membership === 'developer' || user.membership === 'GPLDeveloper' || ['admin', 'owner'].includes(user.role)) { %>
+                <% } else if (user.membership === 'developer' || user.membership === 'GPLDeveloper' || ['distributor', 'owner'].includes(user.role)) { %>
                     <a href="/developer/api" class="plan-btn btn-dev"><i class="fas fa-terminal"></i> Open Developer API Portal</a>
                 <% } else { %>
                     <button id="dev-purchase-btn" class="plan-btn btn-dev">Get GPL Developer</button>
@@ -772,15 +804,16 @@
             <div class="pricing-card card-distributor">
                 <div class="tier-header">
                     <h2 class="tier-name" style="color: var(--blue);">Distributor</h2>
-                    <p class="tier-desc">For Mod Distributors, Studios & Organizations.</p>
+                    <p class="tier-desc">For Mod Distributors, Studios &amp; Organizations.</p>
                 </div>
                 <div class="price-container">
                     <div class="price-main">Partner <span class="price-period">Tier</span></div>
-                    <div style="font-size: 0.8em; color: #90caf9; margin-top: 6px;">Application & Verified Onboarding</div>
+                    <div style="font-size: 0.8em; color: #90caf9; margin-top: 6px;">Application &amp; Verified Onboarding</div>
                 </div>
                 <ul class="feature-list">
                     <li class="check"><i class="fas fa-check"></i> All GPL Plus Features Included</li>
-                    <li class="check"><i class="fas fa-check"></i> <strong>50 Upload Slots & Unlimited Sizes</strong></li>
+                    <li class="check"><i class="fas fa-check"></i> <strong>GPL Developer API Suite Included</strong></li>
+                    <li class="check"><i class="fas fa-check"></i> <strong>50 Upload Slots &amp; Unlimited Sizes</strong></li>
                     <li class="check"><i class="fas fa-check"></i> <strong>Use Monetized Links (Linkvertise)</strong></li>
                     <li class="check"><i class="fas fa-check"></i> Verified Organization Badge</li>
                     <li class="check"><i class="fas fa-check"></i> Promote Social Channels on Profile</li>
@@ -789,7 +822,7 @@
                 <% if (!user) { %>
                     <a href="/login?message=Please log in to apply for Partnership." class="plan-btn btn-blue">Log in to Apply</a>
                 <% } else if (user.role === 'distributor') { %>
-                    <button class="plan-btn btn-blue" disabled style="opacity: 0.6;">Active Partner</button>
+                    <a href="/developer/api" class="plan-btn btn-blue"><i class="fas fa-code"></i> Partner Active &bull; Open Dev API</a>
                 <% } else { %>
                     <a href="/partnership" class="plan-btn btn-blue">Apply for Partnership</a>
                 <% } %>
