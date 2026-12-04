@@ -160,39 +160,6 @@
                                                 </div>
                                             </div>
 
-                                            <!-- Google Fonts Animated Noto Emoji Mod Reactions -->
-                                            <div class="gpl-mod-reactions-bar" id="modReactionsBar"
-                                                data-file-id="<%= file._id %>">
-                                                <span
-                                                    style="font-size:0.78rem; color:var(--text-secondary); font-weight:700; text-transform:uppercase; letter-spacing:0.04em; margin-right:4px;">Reactions:</span>
-                                                <% const reactionList=['👍', '❤️' , '🔥' , '🚀' , '🎉' , '👏' ]; const
-                                                    savedReacts=Array.isArray(file.reactions) ? file.reactions : [];
-                                                    const currentUid=user ? String(user._id) : '' ; %>
-                                                    <% reactionList.forEach(em=> {
-                                                        const bucket = savedReacts.find(r => r.emoji === em);
-                                                        const cnt = bucket && Array.isArray(bucket.users) ?
-                                                        bucket.users.length : 0;
-                                                        const hasMe = currentUid && bucket &&
-                                                        Array.isArray(bucket.users) && bucket.users.some(u => String(u)
-                                                        === currentUid);
-                                                        %>
-                                                        <button type="button"
-                                                            class="gpl-mod-react-btn <%= hasMe ? 'active' : '' %>"
-                                                            data-emoji="<%= em %>"
-                                                            onclick="reactToMod('<%= file._id %>', '<%= em %>', this)">
-                                                            <span class="gpl-static-emoji" data-noto-emoji="<%= em %>"
-                                                                data-noto-size="20">
-                                                                <%= em %>
-                                                            </span>
-                                                            <span class="react-count">
-                                                                <%= cnt %>
-                                                            </span>
-                                                        </button>
-                                                        <% }); %>
-                                            </div>
-
-
-
                                             <!-- ======== DYNAMIC MAIN DOWNLOAD BUTTON & AGE GATE ======== -->
 
                                             <% /* Calculate User Age from DOB */ let userAge=0; let hasDOB=false; if (user
@@ -3106,37 +3073,6 @@
                             window.gplDialog.alert('Mod gateway link copied!', { title: 'Link Copied' });
                         }
                     }
-                }
-
-                async function reactToMod(fileId, emoji, btnEl) {
-                    const isAuth = <%= user ? 'true' : 'false' %>;
-                    if (!isAuth) {
-                        if (window.gplDialog) {
-                            const goLogin = await window.gplDialog.confirm('Sign in to react with animated emojis on mods!', { title: 'Sign In Required', confirmText: 'Log In' });
-                            if (goLogin) window.location.href = '/login?returnTo=' + encodeURIComponent(window.location.pathname);
-                        }
-                        return;
-                    }
-                    try {
-                        const res = await fetch('/api/mods/' + encodeURIComponent(fileId) + '/react', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ emoji })
-                        });
-                        const data = await res.json();
-                        if (data && data.success && Array.isArray(data.reactions)) {
-                            const bar = document.getElementById('modReactionsBar');
-                            if (bar) {
-                                data.reactions.forEach(item => {
-                                    const b = bar.querySelector('[data-emoji="' + item.emoji + '"]');
-                                    if (!b) return;
-                                    b.classList.toggle('active', Boolean(item.reacted));
-                                    const c = b.querySelector('.react-count');
-                                    if (c) c.textContent = String(item.count || 0);
-                                });
-                            }
-                        }
-                    } catch (e) { }
                 }
 
                 function openEmbedMirrorModal() {

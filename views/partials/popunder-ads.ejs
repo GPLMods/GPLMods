@@ -7,6 +7,8 @@ const isPrivilegedUser = typeof user !== 'undefined' && user && (
 %>
 <% if (typeof showAds !== 'undefined' && showAds && !isPrivilegedUser) { %>
 <script>
+    if (!window._popunderPartialMounted) {
+    window._popunderPartialMounted = true;
     document.addEventListener('DOMContentLoaded', () => {
         
         // Double check: if user is admin, owner, distributor, or premium, suppress popunders completely
@@ -14,7 +16,7 @@ const isPrivilegedUser = typeof user !== 'undefined' && user && (
             return;
         <% } %>
 
-        const POLICY_GRACE_PERIOD_MS = 30000; // 30 seconds delay after accepting policy
+        const POLICY_GRACE_PERIOD_MS = 1500; // Brief settle delay after policy acceptance
 
         // 0. GLOBAL WINDOW.OPEN & TRIGGER INTERCEPTORS: Strictly block any popunder/popup while video ad modal is visible
         if (!window._popunderWindowOpenGuarded) {
@@ -114,12 +116,14 @@ const isPrivilegedUser = typeof user !== 'undefined' && user && (
             (function(wiwacw){
                 var d = document,
                     s = d.createElement('script'),
-                    l = d.scripts[d.scripts.length - 1];
+                    target = d.body || d.head || d.documentElement;
                 s.settings = wiwacw || {};
-                s.src = "\/\/fluffy-management.com\/c.D\/9F6ubS2y5ilGS_WzQn9ANojnkY2FObD-kUycM\/Ss0m2GO-TjYh4kOTT\/Ik1G";
+                s.src = <%- JSON.stringify((typeof popunderScriptUrl !== 'undefined' && popunderScriptUrl) ? popunderScriptUrl : 'https://fluffy-management.com/c.D/9F6ubS2y5ilGS_WzQn9ANojnkY2FObD-kUycM/Ss0m2GO-TjYh4kOTT/Ik1G') %>;
                 s.async = true;
                 s.referrerPolicy = 'no-referrer-when-downgrade';
-                l.parentNode.insertBefore(s, l);
+                if (target) {
+                    target.appendChild(s);
+                }
             })({});
 
             // --- 3. BACKGROUND MUSIC PAUSE LOGIC ---
@@ -148,5 +152,6 @@ const isPrivilegedUser = typeof user !== 'undefined' && user && (
 
         initPopunderAds();
     });
+    }
 </script>
 <% } %>

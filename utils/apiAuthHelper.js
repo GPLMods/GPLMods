@@ -17,12 +17,15 @@ function generateRandomToken(prefix = 'gpl', bytes = 24) {
 
 /**
  * Checks whether the user currently holds Developer API access.
- * Granted to: owner, admin roles, or active non-expired 'developer' / 'GPLDeveloper' membership.
+ * Strictly granted ONLY to:
+ * - active non-expired 'developer' / 'GPLDeveloper' membership holders,
+ * - verified Partners ('distributor' role, whose partnership includes Developer API features),
+ * - or site 'owner'.
  */
 function hasDeveloperAccess(user) {
     if (!user || user.isBanned) return false;
     const role = String(user.role || '').toLowerCase();
-    if (role === 'owner' || role === 'admin') return true;
+    if (role === 'owner' || role === 'distributor') return true;
     const mem = String(user.membership || '').toLowerCase();
     if (mem !== 'developer' && mem !== 'gpldeveloper') return false;
     const plan = String(user.membershipPlan || '').toLowerCase();
@@ -31,7 +34,7 @@ function hasDeveloperAccess(user) {
 }
 
 /**
- * Middleware for browser session routes requiring Developer Membership, Admin, or Owner.
+ * Middleware for browser session & API routes requiring Developer Membership, Distributor Partnership, or Owner.
  */
 function requireDeveloperSession(req, res, next) {
     if (!req.isAuthenticated || !req.isAuthenticated() || !req.user) {
@@ -45,10 +48,14 @@ function requireDeveloperSession(req, res, next) {
         if (req.originalUrl.startsWith('/api/')) {
             return res.status(403).json({
                 success: false,
-                error: 'Developer Membership required. Upgrade to GPL Developer on /membership to unlock APIs.'
+                error: 'Developer Membership or Partnership required. Upgrade on /membership or claim 6 months free on /offers.'
             });
         }
-        return res.status(403).redirect('/membership?error=' + encodeURIComponent('Developer Membership is required to access the GPL Developer API Portal.'));
+        return res.status(403).render('pages/developer-locked', {
+            pageTitle: 'Developer Membership Required | GPL Mods',
+            currentMembership: req.user.membership || 'free',
+            currentRole: req.user.role || 'member'
+        });
     }
     next();
 }

@@ -26,6 +26,7 @@ const OFFICIAL_SITE_DIRECTORY = [
     { title: 'Mod Requests & Forums', path: '/requests', description: 'Request new mods, updates, or vote on upcoming community releases.', keywords: ['requests', 'forum', 'mod request', 'vote'] },
     { title: 'TrustSpot Ratings & Service Reviews', path: '/reviews', description: 'Read verified user ratings and service reviews of GPLMods.', keywords: ['trustspot', 'reviews', 'rating', 'feedback', 'trust'] },
     { title: 'GPL Developer API Portal', path: '/developer/api', description: 'Manage Account OAuth apps, GPL2Go CLI tokens, Search Engine API keys, and Download Embeds.', keywords: ['developer', 'api', 'oauth', 'gpl2go', 'sdk', 'embed'] },
+    { title: 'Contributor 6-Month Free Developer Offer', path: '/offers', description: 'Upload at least 1 live mod to claim 6 Months Free GPL Developer API, or get Developer API included via Partnership.', keywords: ['offers', 'contributor', 'free developer', '6 months', 'partnership'] },
     { title: 'Upload & Share a Mod', path: '/upload', description: 'Submit new Android, iOS, Windows, or WordPress releases to GPLMods.', keywords: ['upload', 'submit', 'publish', 'creator'] },
     { title: 'Support Center', path: '/support', description: 'Open a live support ticket or contact the GPLMods support & DMCA team.', keywords: ['support', 'ticket', 'contact', 'dmca', 'help'] }
 ];

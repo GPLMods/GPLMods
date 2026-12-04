@@ -1,14 +1,11 @@
-const CACHE_NAME = 'gplmods-cache-v3';
+const CACHE_NAME = 'gplmods-cache-v4';
 const urlsToCache = [
-  '/',
-  '/css/style.css',
-  '/js/main.js',
   '/sfx/notification.mp3',
   '/images/icon-192x192.png',
   '/images/icon-512x512.png'
 ];
 
-// Install event - Cache essential files
+// Install event - Cache essential binary assets (never cache dynamic HTML pages)
 self.addEventListener('install', event => {
   self.skipWaiting();
   event.waitUntil(
@@ -33,12 +30,18 @@ self.addEventListener('activate', event => {
   );
 });
 
-// Fetch event - Serve from cache, fallback to network
+// Fetch event - Never intercept third-party ad/CDN traffic; Network-First for same-origin pages & scripts
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
-  // Skip cross-origin or API calls
+  if (!event.request.url.startsWith(self.location.origin)) return;
   if (event.request.url.includes('/api/') || event.request.url.includes('/socket.io/')) return;
-  
+  if (event.request.mode === 'navigate' || event.request.destination === 'document' || event.request.destination === 'script' || event.request.destination === 'style') {
+    event.respondWith(
+      fetch(event.request).catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request).then(response => {
       return response || fetch(event.request);

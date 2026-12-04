@@ -2464,6 +2464,13 @@
                                                     <% } %>
                                                         <!-- ✅ THIS IS THE FIX: The closing tag for showModals is safely at the very bottom -->
 
+                                                        <% if (typeof showAds !== 'undefined' && showAds && (typeof isCrawler === 'undefined' || !isCrawler)) { %>
+                                                            <% if (typeof customBodyAdCode !== 'undefined' && customBodyAdCode) { %>
+                                                                <%- customBodyAdCode %>
+                                                            <% } %>
+                                                            <%- include('./popunder-ads') %>
+                                                        <% } %>
+
                                                         <!-- Global Click-to-Reveal Overlay Logic for Mod Cards on Touch/Mobile Devices -->
                                                         <script>
                                                             document.addEventListener('click', function (e) {

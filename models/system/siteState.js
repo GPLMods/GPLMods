@@ -75,6 +75,30 @@ const SiteStateSchema = new Schema({
         type: Boolean,
         default: true
     },
+    adsEnabled: {
+        type: Boolean,
+        default: true
+    },
+    customHeadAdCode: {
+        type: String,
+        default: ''
+    },
+    customBodyAdCode: {
+        type: String,
+        default: ''
+    },
+    popunderScriptUrl: {
+        type: String,
+        default: 'https://fluffy-management.com/c.D/9F6ubS2y5ilGS_WzQn9ANojnkY2FObD-kUycM/Ss0m2GO-TjYh4kOTT/Ik1G'
+    },
+    vastAdTagUrl: {
+        type: String,
+        default: 'https://fluffy-management.com/dmmOF.zmdUG/N/vCZFGAUZ/NeWmc9Au/Z/UclMkGPATyYa5_N/jOgK5/M/jTkdtHN/jok/2/OGDzkhzrMbwZ'
+    },
+    adsTxtContent: {
+        type: String,
+        default: ''
+    },
     linkvertiseId: {
         type: String,
         default: '5373913'

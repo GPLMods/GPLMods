@@ -3,7 +3,18 @@
 <head>
     <meta charset="UTF-8">
     <%- include('../partials/anti-zoom') %>
-    <title>Error - GPL Mods</title>
+    <title>Error <%= errorCode %> - GPL Mods</title>
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('gpl_color_mode') || 'dark';
+                var mode = saved === 'auto'
+                    ? ((window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark')
+                    : (saved === 'light' ? 'light' : 'dark');
+                document.documentElement.setAttribute('data-color-mode', mode);
+            } catch (e) {}
+        })();
+    </script>
     <!-- Link to Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -78,6 +89,42 @@
         .logo-silver-glow {
             color: #f0f4f8 !important;
             text-shadow: 0 0 10px var(--glow-silver, rgba(192, 192, 192, 0.55)), 0 0 20px rgba(255, 255, 255, 0.3) !important;
+        }
+        /* Light Mode Contrast Rules for Standalone Error Page */
+        html[data-color-mode="light"] body {
+            background-color: #F7F7F5;
+            color: #171717;
+        }
+        html[data-color-mode="light"] .main-header {
+            background-color: #FFFFFF;
+            border-bottom: 1px solid #E2E2DF;
+        }
+        html[data-color-mode="light"] .logo-gold-glow {
+            color: #B8860B !important;
+            text-shadow: 0 0 8px rgba(184, 134, 11, 0.25) !important;
+        }
+        html[data-color-mode="light"] .logo-silver-glow {
+            color: #171717 !important;
+            text-shadow: none !important;
+        }
+        html[data-color-mode="light"] .error-title { color: #171717; }
+        html[data-color-mode="light"] .error-message { color: #525252; }
+        html[data-color-mode="light"] .error-back-btn {
+            background: #FFFFFF;
+            color: #171717;
+            border-color: #D4D4D0;
+        }
+        html[data-color-mode="light"] .error-back-btn:hover {
+            background: #F0F0EE;
+            color: #171717;
+        }
+        html[data-color-mode="light"] .error-log-btn {
+            background: rgba(211, 47, 47, 0.1);
+            color: #B91C1C;
+            border-color: rgba(211, 47, 47, 0.45);
+        }
+        html[data-color-mode="light"] a {
+            color: #1657B8;
         }
         
 
@@ -506,24 +553,21 @@
             <a href="<%= targetHome %>" class="home-button">
                 <i class="fas fa-home"></i> Go to Homepage
             </a>
-            <% if (errorCode == '500') { %>
-                <button type="button" class="error-log-btn" id="openErrorLogBtn">
-                    <i class="fas fa-terminal"></i> View Log
-                </button>
-            <% } %>
+            <button type="button" class="error-log-btn" id="openErrorLogBtn">
+                <i class="fas fa-terminal"></i> View Log
+            </button>
         </div>
     </main>
 
-    <% if (errorCode == '500') { %>
-        <!-- ======== ERROR 500 DYNAMIC PARTICLE DIAGNOSTIC MODAL ======== -->
-        <div id="error-log-modal" class="error-log-modal" style="display: none;">
+    <!-- ======== ERROR DIAGNOSTIC PARTICLE MODAL ======== -->
+    <div id="error-log-modal" class="error-log-modal" style="display: none;">
             <canvas id="error-particles-canvas"></canvas>
             
             <div class="error-log-card">
                 <div class="error-log-header">
                     <div class="error-log-badge">
                         <span class="pulse-dot"></span>
-                        <strong>SYSTEM DIAGNOSTIC LOG (ERROR 500)</strong>
+                        <strong>SYSTEM DIAGNOSTIC LOG (ERROR <%= errorCode %>)</strong>
                     </div>
                     <button type="button" id="closeErrorLogBtn" class="error-log-close" title="Close Diagnostic Log">&times;</button>
                 </div>
@@ -544,7 +588,7 @@
                             <span class="diag-val" id="diag-os">Detecting...</span>
                         </div>
                         <div class="diag-item">
-                            <span class="diag-label"><i class="fas fa-expand"></i> Screen & Viewport</span>
+                            <span class="diag-label"><i class="fas fa-expand"></i> Screen &amp; Viewport</span>
                             <span class="diag-val" id="diag-screen">Detecting...</span>
                         </div>
                         <div class="diag-item">
@@ -562,7 +606,7 @@
                         <i class="fas fa-server"></i> Server Incident Report
                     </div>
                     <div class="diag-console">
-                        <div class="diag-line"><span class="c-red">[FATAL HTTP 500]</span> Internal Server Error</div>
+                        <div class="diag-line"><span class="c-red">[HTTP <%= errorCode %>]</span> <%- String(errorTitle || 'Error').replace(/<[^>]*>/g, '') %></div>
                         <div class="diag-line"><span class="c-silver">URL:</span> <span class="c-gold" id="diag-url"><%= typeof errorDetails !== 'undefined' && errorDetails && errorDetails.path ? errorDetails.path : '' %></span></div>
                         <div class="diag-line"><span class="c-silver">Method:</span> <span class="c-gold" id="diag-method"><%= typeof errorDetails !== 'undefined' && errorDetails && errorDetails.method ? errorDetails.method : 'GET' %></span></div>
                         <div class="diag-line"><span class="c-silver">Server Message:</span> <span class="c-white"><%= (typeof errorDetails !== 'undefined' && errorDetails && errorDetails.message) ? errorDetails.message : errorMessage %></span></div>
@@ -584,8 +628,7 @@
                     </button>
                 </div>
             </div>
-        </div>
-    <% } %>
+    </div>
 
     <script>
         function smartGoBack(fallbackUrl) {
@@ -632,8 +675,7 @@
             }
         }
 
-        <% if (errorCode == '500') { %>
-        (function initError500DiagnosticParticle() {
+        (function initErrorDiagnosticParticle() {
             const openBtn = document.getElementById('openErrorLogBtn');
             const closeBtn = document.getElementById('closeErrorLogBtn');
             const modal = document.getElementById('error-log-modal');
@@ -841,8 +883,8 @@
                 copyBtn.addEventListener('click', () => {
                     const client = getClientEnvironment();
                     const logPayload = {
-                        statusCode: 500,
-                        title: "Server Error",
+                        statusCode: <%- JSON.stringify(String(errorCode || '500')).replace(/</g, '\\u003c') %>,
+                        title: <%- JSON.stringify(String(errorTitle || 'Error').replace(/<[^>]*>/g, '')).replace(/</g, '\\u003c') %>,
                         message: <%- JSON.stringify(String((typeof errorDetails !== 'undefined' && errorDetails && errorDetails.message) ? errorDetails.message : (typeof errorMessage !== 'undefined' ? errorMessage : ''))).replace(/</g, '\\u003c') %>,
                         timestamp: client.isoTimestamp,
                         localTime: client.timestamp,
@@ -896,8 +938,8 @@
                     const serverPath = <%- JSON.stringify(String(typeof errorDetails !== 'undefined' && errorDetails && errorDetails.path ? errorDetails.path : '')).replace(/</g, '\\u003c') %>;
                     const serverMsg = <%- JSON.stringify(String((typeof errorDetails !== 'undefined' && errorDetails && errorDetails.message) ? errorDetails.message : (typeof errorMessage !== 'undefined' ? errorMessage : ''))).replace(/</g, '\\u003c') %>;
                     const reportText = [
-                        '================ GPL MODS ERROR 500 DIAGNOSTIC REPORT ================',
-                        'Status: HTTP 500 (Internal Server Error)',
+                        '================ GPL MODS ERROR DIAGNOSTIC REPORT ================',
+                        'Status: HTTP ' + <%- JSON.stringify(String(errorCode || '500')).replace(/</g, '\\u003c') %>,
                         'Timestamp: ' + client.isoTimestamp + ' (' + client.timestamp + ')',
                         'URL: ' + client.url,
                         '',
@@ -919,7 +961,7 @@
                     const blob = new Blob([reportText], { type: 'text/plain' });
                     const a = document.createElement('a');
                     a.href = URL.createObjectURL(blob);
-                    a.download = `gplmods-error-500-${Date.now()}.txt`;
+                    a.download = `gplmods-error-<%= String(errorCode || 'log').replace(/[^a-zA-Z0-9_-]/g, '') %>-${Date.now()}.txt`;
                     document.body.appendChild(a);
                     a.click();
                     document.body.removeChild(a);
@@ -927,7 +969,6 @@
                 });
             }
         })();
-        <% } %>
     </script>
 </body>
 </html>

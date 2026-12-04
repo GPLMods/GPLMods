@@ -163,6 +163,14 @@ const UserSchema = new Schema({
         trim: true,
         default: ''
     },
+    contributorDevOfferClaimed: {
+        type: Boolean,
+        default: false
+    },
+    contributorDevOfferClaimedAt: {
+        type: Date,
+        default: null
+    },
     forumPoints: {
         type: Number,
         default: 0

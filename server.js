@@ -1237,10 +1237,22 @@ async function createWelcomeNotification(user) {
 // ===============================
 const indexNowKey = process.env.INDEXNOW_KEY || '4387532a48904cbaae6f8ba7ad35d790';
 
-// 1. Verification Route: Search engines check this to verify ownership
+// 1. Verification Route: Search engines & ad networks check this to verify ownership
 app.get(`/${indexNowKey}.txt`, (req, res) => {
     res.type('text/plain');
     res.send(indexNowKey);
+});
+
+app.get('/ads.txt', async (req, res) => {
+    try {
+        const state = cachedSiteState || await SiteState.findOne({ singletonId: 'master-state' }).lean();
+        const content = (state && state.adsTxtContent && state.adsTxtContent.trim())
+            ? state.adsTxtContent.trim()
+            : (process.env.ADS_TXT_CONTENT || 'hilltopads.com, 378819, DIRECT\nlinkvertise.com, 5373913, DIRECT');
+        res.type('text/plain').send(content + '\n');
+    } catch (e) {
+        res.type('text/plain').send(process.env.ADS_TXT_CONTENT || 'hilltopads.com, 378819, DIRECT\n');
+    }
 });
 
 // 2. The Pinger Function
@@ -1753,7 +1765,7 @@ app.use((req, res, next) => {
         return res.status(403).send('Forbidden: Automated harvesting bot access restricted.');
     }
     res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Referrer-Policy', 'no-referrer-when-downgrade');
     res.setHeader('X-DNS-Prefetch-Control', 'on');
     next();
 });
@@ -2740,7 +2752,10 @@ app.use(async (req, res, next) => {
     try {
         // 1. ======== BASIC LOCALS & HELPERS ========
         if (req.user && ['admin', 'owner', 'support'].includes(String(req.user.role || '').toLowerCase())) {
-            req.user.membership = 'plus';
+            const existingMem = String(req.user.membership || '').toLowerCase();
+            if (existingMem !== 'developer' && existingMem !== 'gpldeveloper') {
+                req.user.membership = 'plus';
+            }
             req.user.isPlus = true;
         }
         res.locals.user = req.user || null;
@@ -2764,10 +2779,12 @@ app.use(async (req, res, next) => {
         res.locals.truncateText = typeof truncateText === 'function' ? truncateText : (str, len) => str.length > len ? str.substring(0, len) + '...' : str;
         res.locals.baseUrl = process.env.BASE_URL || 'https://gplmods.webredirect.org';
         res.locals.socialLinks = cachedSiteState?.socialLinks || {};
-        const requestHost = (req.hostname || '').toLowerCase().split(':')[0];
-        const isLocalHost = requestHost === 'localhost' || requestHost === '127.0.0.1' || requestHost === '::1' || requestHost === '0.0.0.0' || requestHost.startsWith('192.168.') || requestHost.startsWith('10.');
-        res.locals.isTestDeployment = isLocalHost || (!process.env.RENDER && process.env.NODE_ENV !== 'production' && requestHost !== officialSiteHost);
-        res.locals.isOfficialDeployment = !res.locals.isTestDeployment && requestHost === officialSiteHost && (
+        const forwardedHostRaw = req.get('x-forwarded-host') || req.get('host') || req.hostname || '';
+        const requestHost = String(forwardedHostRaw).split(',')[0].trim().toLowerCase().split(':')[0];
+        const isProductionHost = requestHost === officialSiteHost || requestHost.endsWith('.webredirect.org') || requestHost.endsWith('.onrender.com');
+        const isLocalHost = !isProductionHost && (requestHost === 'localhost' || requestHost === '127.0.0.1' || requestHost === '::1' || requestHost === '0.0.0.0' || requestHost.startsWith('192.168.') || requestHost.startsWith('10.'));
+        res.locals.isTestDeployment = isLocalHost || (!process.env.RENDER && process.env.NODE_ENV !== 'production' && !isProductionHost);
+        res.locals.isOfficialDeployment = !res.locals.isTestDeployment && (requestHost === officialSiteHost || requestHost.endsWith('.webredirect.org')) && (
             process.env.NODE_ENV !== 'production' || hasIntegrityConfiguration
         );
         res.locals.officialSiteUrl = officialSiteUrl;
@@ -2788,7 +2805,7 @@ app.use(async (req, res, next) => {
         res.locals.isCrawler = isCrawler;
 
         // 3. ======== AD DELIVERY & MODAL LOGIC ========
-        let shouldShowAds = true;
+        let shouldShowAds = cachedSiteState ? (cachedSiteState.adsEnabled !== false) : true;
         let shouldShowModals = true;
 
         // If site is running locally or in test deployment, no ads are displayed!
@@ -2808,15 +2825,19 @@ app.use(async (req, res, next) => {
         }
         res.locals.showAds = shouldShowAds;
         res.locals.showModals = shouldShowModals;
+        res.locals.customHeadAdCode = cachedSiteState?.customHeadAdCode || process.env.CUSTOM_HEAD_AD_CODE || '';
+        res.locals.customBodyAdCode = cachedSiteState?.customBodyAdCode || process.env.CUSTOM_BODY_AD_CODE || '';
+        res.locals.popunderScriptUrl = cachedSiteState?.popunderScriptUrl || 'https://fluffy-management.com/c.D/9F6ubS2y5ilGS_WzQn9ANojnkY2FObD-kUycM/Ss0m2GO-TjYh4kOTT/Ik1G';
+        res.locals.vastAdTagUrl = cachedSiteState?.vastAdTagUrl || 'https://fluffy-management.com/dmmOF.zmdUG/N/vCZFGAUZ/NeWmc9Au/Z/UclMkGPATyYa5_N/jOgK5/M/jTkdtHN/jok/2/OGDzkhzrMbwZ';
 
         // 4. ======== LINKVERTISE & AD MONETIZATION ========
         let linkvId = process.env.LINKVERTISE_ID || '5373913';
         let adBaseUrl = null;
-        res.locals.linkvertiseEnabled = false;
+        res.locals.linkvertiseEnabled = true;
 
-        // Safely pull from SiteState if you created that feature
+        // Safely pull from SiteState if available
         if (typeof cachedSiteState !== 'undefined' && cachedSiteState) {
-            res.locals.linkvertiseEnabled = cachedSiteState.enableLinkvertise || false;
+            res.locals.linkvertiseEnabled = cachedSiteState.enableLinkvertise !== false;
             if (cachedSiteState.linkvertiseId) linkvId = cachedSiteState.linkvertiseId;
             if (cachedSiteState.adNetworkBaseUrl) adBaseUrl = cachedSiteState.adNetworkBaseUrl;
         }
@@ -14418,7 +14439,8 @@ app.get('/developer/api', requireDeveloperSession, async (req, res) => {
             .lean();
         return res.render('pages/developer-api', {
             baseUrl: getRequestBaseUrl(req),
-            apps
+            apps,
+            claimed: req.query.claimed === '1'
         });
     } catch (err) {
         console.error('[Developer API Portal Error]:', err);
