@@ -47,9 +47,24 @@
         'user': 'role-user',
 
         // Memberships & Plans
+        'developer': 'plan-developer',
+        'gpldeveloper': 'plan-developer',
+        'gpl developer': 'plan-developer',
+        'gpl developer (api tier)': 'plan-developer',
+        'gpldeveloper (legacy alias)': 'plan-developer',
+        'gplplus': 'plan-plus',
+        'plus': 'plan-plus',
+        'gpl plus': 'plan-plus',
+        'plus (legacy)': 'plan-plus',
         'premium': 'plan-premium',
+        'premium (general)': 'plan-premium',
+        'gpllite': 'plan-lite',
+        'lite': 'plan-lite',
+        'gpl lite': 'plan-lite',
+        'lite (legacy)': 'plan-lite',
         'standard': 'plan-standard',
         'free': 'plan-free',
+        'free member': 'plan-free',
         'lifetime': 'plan-lifetime',
         'vip': 'plan-vip',
 
@@ -229,9 +244,17 @@
 
         document.querySelectorAll(cellSelectors.join(',')).forEach(cell => {
             const text = (cell.innerText || cell.textContent || '').trim().toLowerCase();
-            if (text && KNOWN_MAP[text]) {
+            if (!text) return;
+            if (KNOWN_MAP[text]) {
                 applyChipToCell(cell, KNOWN_MAP[text]);
+                return;
             }
+            if (text.includes('developer')) applyChipToCell(cell, 'plan-developer');
+            else if (text.includes('plus')) applyChipToCell(cell, 'plan-plus');
+            else if (text.includes('lite')) applyChipToCell(cell, 'plan-lite');
+            else if (text.includes('owner')) applyChipToCell(cell, 'role-owner');
+            else if (text.includes('admin')) applyChipToCell(cell, 'role-admin');
+            else if (text.includes('support')) applyChipToCell(cell, 'role-support');
         });
 
         // H. Generic fallback: any table cell with raw "YES" or "NO"

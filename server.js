@@ -1245,7 +1245,7 @@ app.get(`/${indexNowKey}.txt`, (req, res) => {
 
 app.get('/ads.txt', async (req, res) => {
     try {
-        const state = cachedSiteState || await SiteState.findOne({ singletonId: 'master-state' }).lean();
+        const state = cachedSiteState || await SiteState.getActiveState();
         const content = (state && state.adsTxtContent && state.adsTxtContent.trim())
             ? state.adsTxtContent.trim()
             : (process.env.ADS_TXT_CONTENT || 'hilltopads.com, 378819, DIRECT\nlinkvertise.com, 5373913, DIRECT');
@@ -2181,14 +2181,10 @@ global.invalidateSiteStateCache = () => {
 };
 
 app.use(async (req, res, next) => {
-    // 1. Fetch the state from DB, but cache it for 30 seconds for blazing fast performance
+    // 1. Fetch the active SiteState profile from DB (cached for 30s)
     if (Date.now() - lastStateCheck > 30 * 1000) {
         try {
-            // Find or create the singleton state document
-            cachedSiteState = await SiteState.findOne({ singletonId: 'master-state' });
-            if (!cachedSiteState) {
-                cachedSiteState = await new SiteState().save();
-            }
+            cachedSiteState = await SiteState.getActiveState();
             lastStateCheck = Date.now();
         } catch (e) {
             console.error("Site State Engine Error:", e);
@@ -2208,7 +2204,7 @@ app.use(async (req, res, next) => {
         const isStaticAsset = reqPath.startsWith('/public') || reqPath.startsWith('/dist') ||
             reqPath.startsWith('/css') || reqPath.startsWith('/images') ||
             reqPath.startsWith('/js') || reqPath.startsWith('/assets') ||
-            reqPath.startsWith('/favicon') || reqPath.startsWith('/api/devtool') ||
+            reqPath.startsWith('/favicon') || reqPath.startsWith('/api/devtool') || reqPath === '/debugger-locked' ||
             reqPath === '/robots.txt' || reqPath.startsWith('/sitemap') ||
             reqPath.startsWith('/admin') || reqPath === '/notify-launch' || reqPath === '/coming-soon' ||
             /\.(css|js|map|png|jpg|jpeg|gif|svg|ico|webp|woff|woff2|ttf|eot|otf|json|xml|txt)$/i.test(reqPath);
@@ -2343,7 +2339,7 @@ app.use(async (req, res, next) => {
                 // Rule has expired! Disable rule and let user through
                 p.enabled = false;
                 SiteState.updateOne(
-                    { singletonId: 'master-state', 'comingSoonPaths._id': p._id },
+                    { _id: cachedSiteState._id, 'comingSoonPaths._id': p._id },
                     { $set: { 'comingSoonPaths.$.enabled': false } }
                 ).catch(() => {});
                 continue;
@@ -2429,7 +2425,7 @@ app.use(async (req, res, next) => {
         if (cachedSiteState.comingSoonEnableTimer && launchDate && now >= launchDate && cachedSiteState.comingSoonAutoPublishOnTimerEnd) {
             // Timer expired! Automatically transition site to online for everyone!
             cachedSiteState.status = 'online';
-            SiteState.updateOne({ singletonId: 'master-state' }, { status: 'online' }).catch(err => console.error("Error auto-publishing on timer end:", err));
+            SiteState.updateOne({ _id: cachedSiteState._id }, { status: 'online' }).catch(err => console.error("Error auto-publishing on timer end:", err));
             return next();
         }
     }
@@ -2827,8 +2823,10 @@ app.use(async (req, res, next) => {
         res.locals.showModals = shouldShowModals;
         res.locals.customHeadAdCode = cachedSiteState?.customHeadAdCode || process.env.CUSTOM_HEAD_AD_CODE || '';
         res.locals.customBodyAdCode = cachedSiteState?.customBodyAdCode || process.env.CUSTOM_BODY_AD_CODE || '';
-        res.locals.popunderScriptUrl = cachedSiteState?.popunderScriptUrl || 'https://fluffy-management.com/c.D/9F6ubS2y5ilGS_WzQn9ANojnkY2FObD-kUycM/Ss0m2GO-TjYh4kOTT/Ik1G';
-        res.locals.vastAdTagUrl = cachedSiteState?.vastAdTagUrl || 'https://fluffy-management.com/dmmOF.zmdUG/N/vCZFGAUZ/NeWmc9Au/Z/UclMkGPATyYa5_N/jOgK5/M/jTkdtHN/jok/2/OGDzkhzrMbwZ';
+        res.locals.popunderScriptUrl = cachedSiteState?.popunderScriptUrl || 'https://expensive-pollution.com/cmDA9.6-bm2N5/lkSoWJQB9YNVjDkO2/O-Dpk_yLMcSH0i2IOXTeYA4nOCTsIu1i';
+        res.locals.popunderDirectUrl = cachedSiteState?.popunderDirectUrl || 'https://motionless-bus.com/b/3BVS0RP.3ipOv/bMm_V/JLZlDK0b3WNDjAg/wqOJDvQx1/LzTacG2hO-DRAq4kNCDTkg';
+        res.locals.vastAdTagUrl = cachedSiteState?.vastAdTagUrl || 'https://expensive-pollution.com/d/m/F/z.dCGoNrvoZ/GiUP/VePmo9GuEZ/U-lpkUP_TxY/5SN/jvgC5aMjj/kKtfNkjQkv2wOhDUkezHMzwz';
+        res.locals.vastImaTagUrl = cachedSiteState?.vastImaTagUrl || 'https://expensive-pollution.com/dRm.FMzhd/GqNAvwZYGjUg/ce/mK9/uHZRUQlqkmPgTWYL5zNSjEgA5qMrjhk/tNN/jCkS2gO/DBk/zxM/yCZ/szacW/1Cp_dkDT0uxX';
 
         // 4. ======== LINKVERTISE & AD MONETIZATION ========
         let linkvId = process.env.LINKVERTISE_ID || '5373913';
@@ -4281,7 +4279,7 @@ app.get('/source/:slug/download/:tag?', async (req, res) => {
 // Public playlist endpoint for floating music player (auto-falls back to all local tracks)
 app.get('/api/music/playlist', async (req, res) => {
     try {
-        const state = await SiteState.findOne({ singletonId: 'master-state' });
+        const state = await SiteState.getActiveState();
         let playlist = state?.weeklyPlaylist || [];
 
         // Combined Feature: If weeklyPlaylist is empty or not configured, serve all local tracks
@@ -4439,7 +4437,7 @@ app.post('/admin/events/:id/delete', ensureAdmin, async (req, res) => {
 app.get('/admin/music', ensureAdmin, async (req, res) => {
     try {
         const tracks = await getLocalAudioTracks();
-        const state = await SiteState.findOne({ singletonId: 'master-state' });
+        const state = await SiteState.getActiveState();
         const weeklyPlaylist = ensureOfficialTrackFirst(state?.weeklyPlaylist || [], true);
         res.render('pages/admin/music', {
             user: req.user,
@@ -4456,7 +4454,7 @@ app.get('/admin/music', ensureAdmin, async (req, res) => {
 app.get('/api/admin/music/tracks', ensureAdmin, async (req, res) => {
     try {
         const tracks = await getLocalAudioTracks();
-        const state = await SiteState.findOne({ singletonId: 'master-state' });
+        const state = await SiteState.getActiveState();
         const playlist = ensureOfficialTrackFirst(state?.weeklyPlaylist || [], true);
 
         const playlistMap = new Map();
@@ -4522,10 +4520,11 @@ app.delete('/api/admin/music/track/:filename', ensureAdmin, async (req, res) => 
 
         await fs.promises.unlink(filePath);
 
-        // Remove from SiteState.weeklyPlaylist if present
+        // Remove from active SiteState.weeklyPlaylist if present
         const trackSrc = `/audio/${rawFilename}`;
-        await SiteState.findOneAndUpdate(
-            { singletonId: 'master-state' },
+        const activePlState = await SiteState.getActiveState();
+        await SiteState.findByIdAndUpdate(
+            activePlState._id,
             { $pull: { weeklyPlaylist: { src: trackSrc } } }
         );
 
@@ -4547,10 +4546,10 @@ app.post('/api/admin/music/playlist', ensureAdmin, async (req, res) => {
             return res.status(400).json({ success: false, error: 'Playlist must be an array' });
         }
         const orderedPlaylist = ensureOfficialTrackFirst(playlist, true);
-        await SiteState.findOneAndUpdate(
-            { singletonId: 'master-state' },
-            { $set: { weeklyPlaylist: orderedPlaylist } },
-            { upsert: true }
+        const activePlState = await SiteState.getActiveState();
+        await SiteState.findByIdAndUpdate(
+            activePlState._id,
+            { $set: { weeklyPlaylist: orderedPlaylist } }
         );
         res.json({ success: true, message: 'Weekly playlist updated successfully', playlist: orderedPlaylist });
     } catch (error) {
@@ -5771,15 +5770,16 @@ async function resolvePlatformGuideDoc(file) {
         const rawPlatform = (file.platforms && file.platforms[0]) || file.category || '';
         const normPlatform = String(rawPlatform).toLowerCase().trim();
 
-        // 1. Try SiteState downloadPagePlatformDocs configuration
-        const siteState = await SiteState.findOne({ singletonId: 'master-state' })
+        // 1. Try active SiteState downloadPagePlatformDocs configuration
+        const activeSiteState = await SiteState.getActiveState();
+        const siteState = activeSiteState ? await SiteState.findById(activeSiteState._id)
             .populate([
                 { path: 'downloadPagePlatformDocs.android' },
                 { path: 'downloadPagePlatformDocs.ios' },
                 { path: 'downloadPagePlatformDocs.windows' },
                 { path: 'downloadPagePlatformDocs.wordpress' }
             ])
-            .lean();
+            .lean() : null;
 
         if (siteState && siteState.downloadPagePlatformDocs) {
             if (normPlatform.includes('android') && siteState.downloadPagePlatformDocs.android) {
@@ -7750,13 +7750,32 @@ app.get('/download-file/:id', async (req, res) => {
             });
         }
 
-        // Strict 24-Hour IP-Bound Download Token Verification (prevents sharing direct mod/cloud links)
-        const dltCheck = verifyIpBoundToken(req.query.dlt, getClientIp(req));
-        if (!dltCheck.valid || !dltCheck.data || String(dltCheck.data.fileId) !== String(fileId)) {
-            return res.status(dltCheck.expired ? 410 : 403).set('X-Robots-Tag', 'noindex, nofollow').render('pages/unavailable', {
-                title: dltCheck.expired ? '24-Hour Download Link Expired' : 'IP-Protected Download Link',
-                message: dltCheck.reason || 'Download links are strictly valid for 24 hours on the originating IP address. Please return to the mod page to generate your own link.'
-            });
+        const downloadTarget = targetVariant || file;
+        const resolvedFileKey = downloadTarget.fileKey || downloadTarget.fileUrl;
+        const hasB2File = Boolean(resolvedFileKey && resolvedFileKey !== 'external-link');
+        const hasExplicitExternal = Boolean(downloadTarget.externalDownloadUrl && String(downloadTarget.externalDownloadUrl).trim() !== '');
+        const isCloudOrExternalTarget = Boolean(
+            req.query.url ||
+            hasExplicitExternal ||
+            !hasB2File
+        );
+
+        let isUploaderDistributor = false;
+        try {
+            const uploaderDoc = await User.findOne({ username: file.uploader }).select('role').lean();
+            isUploaderDistributor = Boolean(uploaderDoc && String(uploaderDoc.role || '').toLowerCase() === 'distributor');
+        } catch (e) {}
+
+        // Enforce 24-Hour IP-Bound Download Token on cloud/external links (or if a token was supplied),
+        // while allowing direct B2 (GPLCloud) main downloads to proceed directly without an IP gateway block.
+        if (isCloudOrExternalTarget || req.query.dlt) {
+            const dltCheck = verifyIpBoundToken(req.query.dlt, getClientIp(req));
+            if (!dltCheck.valid || !dltCheck.data || String(dltCheck.data.fileId) !== String(fileId)) {
+                return res.status(dltCheck.expired ? 410 : 403).set('X-Robots-Tag', 'noindex, nofollow').render('pages/unavailable', {
+                    title: dltCheck.expired ? '24-Hour Download Link Expired' : 'IP-Protected Download Link',
+                    message: dltCheck.reason || 'Download links are strictly valid for 24 hours on the originating IP address. Please return to the mod page to generate your own link.'
+                });
+            }
         }
         if (file.isDmcaHidden) {
             return res.status(451).render('pages/unavailable', {
@@ -7765,8 +7784,6 @@ app.get('/download-file/:id', async (req, res) => {
             });
         }
         if (file.ageRating === '18+' && shouldHideAdultContent(req.user)) return res.status(404).render('pages/404');
-
-        const downloadTarget = targetVariant || file;
 
         // ==========================================
         // DOWNLOAD TRACKING LOGIC (Anti-Spam)
@@ -7809,17 +7826,7 @@ app.get('/download-file/:id', async (req, res) => {
             return res.redirect(`/leave?t=${encodeURIComponent(t)}`);
         };
 
-        // --- 1. CHECK FOR DIRECT CLOUD DOWNLOAD FIRST (Dropbox, Google Drive, OneDrive, etc.) ---
-        if (downloadTarget.directDownloadUrl) {
-            return redirectViaSecuredMaskedLeave(downloadTarget.directDownloadUrl);
-        }
-
-        // --- 1b. CHECK FOR EXTERNAL CLOUD LINK ---
-        if (downloadTarget.externalDownloadUrl) {
-            return redirectViaSecuredMaskedLeave(downloadTarget.externalDownloadUrl);
-        }
-
-        // --- 2. MULTI-PART / ALTERNATIVE URL PASSTHROUGH ---
+        // --- 1. MULTI-PART / ALTERNATIVE MIRROR PASSTHROUGH (?url=...) ---
         if (req.query.url) {
             const requestedUrl = req.query.url;
             const allowedMirrorUrls = [];
@@ -7845,28 +7852,41 @@ app.get('/download-file/:id', async (req, res) => {
             return redirectViaSecuredMaskedLeave(requestedUrl, matchedProvider);
         }
 
-        // --- 3. FALLBACK TO ALTERNATIVE LINKS IF EXTERNAL LINK KEY ---
-        const fileKey = downloadTarget.fileKey || downloadTarget.fileUrl;
-        if (fileKey === 'external-link') {
-            if (downloadTarget.alternativeLinks && downloadTarget.alternativeLinks.length > 0 && downloadTarget.alternativeLinks[0].url) {
-                return redirectViaSecuredMaskedLeave(
-                    downloadTarget.alternativeLinks[0].url,
-                    downloadTarget.alternativeLinks[0].providerName || ''
-                );
-            }
-            return res.status(404).send("File download link not available.");
+        // --- 2. EXTERNAL MAIN DOWNLOAD URL (Set on main button / Distributor site) ---
+        if (hasExplicitExternal) {
+            const distHint = isUploaderDistributor ? 'External Distributor Site' : '';
+            return redirectViaSecuredMaskedLeave(downloadTarget.externalDownloadUrl, distHint);
         }
 
-        if (!fileKey) return res.status(500).send("File record incomplete.");
+        // --- 3. DIRECT B2 STORAGE (GPLCloud) WHEN REAL B2 FILE EXISTS ---
+        const fileKey = resolvedFileKey;
+        if (hasB2File) {
+            const command = new GetObjectCommand({
+                Bucket: process.env.B2_BUCKET_NAME,
+                Key: fileKey,
+                ResponseContentDisposition: `attachment; filename="${downloadTarget.originalApkName || file.originalFilename || file.name}"`
+            });
 
-        const command = new GetObjectCommand({
-            Bucket: process.env.B2_BUCKET_NAME,
-            Key: fileKey,
-            ResponseContentDisposition: `attachment; filename="${downloadTarget.originalApkName || file.originalFilename || file.name}"`
-        });
+            const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
+            return res.redirect(signedUrl);
+        }
 
-        const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
-        res.redirect(signedUrl);
+        // --- 4. CLOUD FALLBACK ONLY WHEN NO B2 FILE IS STORED (e.g. external-link upload) ---
+        if (downloadTarget.directDownloadUrl) {
+            return redirectViaSecuredMaskedLeave(
+                downloadTarget.directDownloadUrl,
+                isUploaderDistributor ? 'External Distributor Site' : ''
+            );
+        }
+
+        if (downloadTarget.alternativeLinks && downloadTarget.alternativeLinks.length > 0 && downloadTarget.alternativeLinks[0].url) {
+            return redirectViaSecuredMaskedLeave(
+                downloadTarget.alternativeLinks[0].url,
+                downloadTarget.alternativeLinks[0].providerName || (isUploaderDistributor ? 'External Distributor Site' : '')
+            );
+        }
+
+        return res.status(404).send("File download link not available.");
 
     } catch (e) {
         console.error("Download generation error:", e);
@@ -13865,7 +13885,7 @@ app.post('/api/subscribe', async (req, res) => {
 // ===================================
 app.get('/coming-soon', async (req, res) => {
     try {
-        const state = cachedSiteState || await SiteState.findOne({ singletonId: 'master-state' });
+        const state = cachedSiteState || await SiteState.getActiveState();
         const messages = (state?.comingSoonMessages && state.comingSoonMessages.length > 0)
             ? state.comingSoonMessages
             : (state?.comingSoonMessage ? [state.comingSoonMessage] : []);
@@ -13949,10 +13969,11 @@ app.post('/api/admin/coming-soon/update', ensureAdmin, async (req, res) => {
                 : String(allowedUsers || '').split(',').map(u => u.trim().toLowerCase()).filter(Boolean);
         }
 
-        const updatedState = await SiteState.findOneAndUpdate(
-            { singletonId: 'master-state' },
+        const activeState = await SiteState.getActiveState();
+        const updatedState = await SiteState.findByIdAndUpdate(
+            activeState._id,
             { $set: updatePayload },
-            { new: true, upsert: true }
+            { new: true }
         );
         cachedSiteState = updatedState;
 
@@ -15312,7 +15333,7 @@ app.post('/api/admin/ai-ping', ensureSupportOrAdmin, async (req, res) => {
 // --- GEMINI VISIBILITY CONFIGURATION ROUTES ---
 app.get('/api/admin/gemini-config', ensureSupportOrAdmin, async (req, res) => {
     try {
-        const state = await SiteState.findOne({ singletonId: 'master-state' });
+        const state = await SiteState.getActiveState();
         res.json({
             success: true,
             enableGeminiChatbot: state?.enableGeminiChatbot !== false,
@@ -15339,10 +15360,11 @@ app.post('/api/admin/gemini-config', ensureSupportOrAdmin, async (req, res) => {
         }
         updateData.geminiHiddenPages = pagesArray;
 
-        const updatedState = await SiteState.findOneAndUpdate(
-            { singletonId: 'master-state' },
+        const activeGemState = await SiteState.getActiveState();
+        const updatedState = await SiteState.findByIdAndUpdate(
+            activeGemState._id,
             { $set: updateData },
-            { new: true, upsert: true }
+            { new: true }
         );
 
         // Immediately update in-memory cache to bypass 30s delay
@@ -21285,10 +21307,7 @@ function generate11DigitKey() {
 
 async function getOrRotateDebuggerKey(forceRotate = false, reason = 'routine') {
     try {
-        let siteState = await SiteState.findOne({ singletonId: 'master-state' });
-        if (!siteState) {
-            siteState = new SiteState({ singletonId: 'master-state' });
-        }
+        let siteState = await SiteState.getActiveState();
 
         const now = new Date();
         const isExpired = !siteState.debuggerHourlyKeyExpiresAt || siteState.debuggerHourlyKeyExpiresAt <= now;
@@ -21326,6 +21345,14 @@ async function getOrRotateDebuggerKey(forceRotate = false, reason = 'routine') {
         };
     }
 }
+
+app.get('/debugger-locked', (req, res) => {
+    res.set('X-Robots-Tag', 'noindex, nofollow');
+    res.set('Cache-Control', 'private, no-store');
+    return res.render('pages/debugger-locked', {
+        fromUrl: typeof req.query.from === 'string' ? req.query.from : '/'
+    });
+});
 
 // 1. Telemetry Log Route - Saves DevTools Breach Incident to Database
 app.post('/api/devtool/log', async (req, res) => {
@@ -24147,7 +24174,7 @@ cron.schedule('* * * * *', async () => {
     try {
         // --- 1. Check if the engine is enabled in SiteState ---
         const SiteState = require('./models/siteState'); // Ensure this is imported
-        const siteState = await SiteState.findOne({ singletonId: 'master-state' });
+        const siteState = await SiteState.getActiveState();
 
         // If the state document doesn't exist, or the toggle is false, DO NOTHING.
         if (!siteState || siteState.enableAutomationEngine !== true) {

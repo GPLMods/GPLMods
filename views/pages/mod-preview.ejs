@@ -966,11 +966,14 @@
             <div id="screenshots" class="tab-content">
                 <h2>Screenshots Gallery</h2>
                 <% if (file.screenshotUrls && file.screenshotUrls.length > 0) { %>
-                    <div class="screenshot-gallery" style="margin-top: 20px;">
-                        <% file.screenshotUrls.forEach(url => { %>
-                            <a href="<%= url %>" target="_blank" rel="noopener noreferrer">
-                                <img src="<%= url %>" alt="Screenshot of <%= file.name %>" loading="lazy">
-                            </a>
+                    <div class="screenshot-gallery gpl-ss-gallery" data-ss-title="<%= file.name %> Preview Screenshots" oncontextmenu="return false;" style="margin-top: 20px;">
+                        <% file.screenshotUrls.forEach((url, idx) => { %>
+                            <div class="gpl-ss-card" data-ss-src="<%= url %>" data-ss-index="<%= idx %>" role="button" tabindex="0" aria-label="Preview screenshot <%= idx + 1 %> fullscreen">
+                                <img src="<%= url %>" alt="Screenshot of <%= file.name %>" class="gpl-ss-protected-img" draggable="false" loading="lazy">
+                                <div class="gpl-ss-shield">
+                                    <span class="gpl-ss-zoom-badge"><i class="fas fa-expand-alt"></i></span>
+                                </div>
+                            </div>
                         <% }) %>
                     </div>
                 <% } else { %>

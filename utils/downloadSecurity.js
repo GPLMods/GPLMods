@@ -26,6 +26,9 @@ function detectCloudProviderName(url = '', explicitProvider = '') {
     const rawExplicit = String(explicitProvider || '').trim();
     const u = String(url || '').toLowerCase();
 
+    if (/gplcloud/i.test(rawExplicit) || u.includes('backblazeb2.com')) return 'GPLCloud';
+    if (/external\s*distributor\s*site/i.test(rawExplicit)) return 'External Distributor Site';
+
     if (u.includes('drive.google.com') || u.includes('docs.google.com') || /google\s*drive/i.test(rawExplicit)) return 'Google Drive';
     if (u.includes('mega.nz') || u.includes('mega.co.nz') || /\bmega\b/i.test(rawExplicit)) return 'Mega';
     if (u.includes('mediafire.com') || /mediafire/i.test(rawExplicit)) return 'MediaFire';

@@ -2,10 +2,20 @@ const mongoose = require('mongoose');
 const Schema = mongoose.Schema;
 
 const SiteStateSchema = new Schema({
+    profileName: {
+        type: String,
+        default: 'Primary Production Profile',
+        trim: true
+    },
+    isEnabled: {
+        type: Boolean,
+        default: false,
+        index: true
+    },
     singletonId: {
         type: String,
-        default: 'master-state',
-        unique: true
+        default: () => 'profile-' + new mongoose.Types.ObjectId().toString(),
+        index: true
     },
     status: {
         type: String,
@@ -89,11 +99,19 @@ const SiteStateSchema = new Schema({
     },
     popunderScriptUrl: {
         type: String,
-        default: 'https://fluffy-management.com/c.D/9F6ubS2y5ilGS_WzQn9ANojnkY2FObD-kUycM/Ss0m2GO-TjYh4kOTT/Ik1G'
+        default: 'https://expensive-pollution.com/cmDA9.6-bm2N5/lkSoWJQB9YNVjDkO2/O-Dpk_yLMcSH0i2IOXTeYA4nOCTsIu1i'
+    },
+    popunderDirectUrl: {
+        type: String,
+        default: 'https://motionless-bus.com/b/3BVS0RP.3ipOv/bMm_V/JLZlDK0b3WNDjAg/wqOJDvQx1/LzTacG2hO-DRAq4kNCDTkg'
     },
     vastAdTagUrl: {
         type: String,
-        default: 'https://fluffy-management.com/dmmOF.zmdUG/N/vCZFGAUZ/NeWmc9Au/Z/UclMkGPATyYa5_N/jOgK5/M/jTkdtHN/jok/2/OGDzkhzrMbwZ'
+        default: 'https://expensive-pollution.com/d/m/F/z.dCGoNrvoZ/GiUP/VePmo9GuEZ/U-lpkUP_TxY/5SN/jvgC5aMjj/kKtfNkjQkv2wOhDUkezHMzwz'
+    },
+    vastImaTagUrl: {
+        type: String,
+        default: 'https://expensive-pollution.com/dRm.FMzhd/GqNAvwZYGjUg/ce/mK9/uHZRUQlqkmPgTWYL5zNSjEgA5qMrjhk/tNN/jCkS2gO/DBk/zxM/yCZ/szacW/1Cp_dkDT0uxX'
     },
     adsTxtContent: {
         type: String,
@@ -209,5 +227,45 @@ const SiteStateSchema = new Schema({
         }]
     },
 }, { timestamps: true });
+
+// Ensure ONLY ONE SiteState profile can have isEnabled = true at any time.
+SiteStateSchema.pre('save', async function (next) {
+    try {
+        if (!this.profileName || !this.profileName.trim()) {
+            this.profileName = this.singletonId === 'master-state' ? 'Primary Production Profile' : 'Named Site State';
+        }
+        if (this.isEnabled === true) {
+            await this.constructor.updateMany(
+                { _id: { $ne: this._id }, isEnabled: true },
+                { $set: { isEnabled: false } }
+            );
+        }
+        next();
+    } catch (err) {
+        next(err);
+    }
+});
+
+SiteStateSchema.statics.getActiveState = async function () {
+    let active = await this.findOne({ isEnabled: true });
+    if (active) return active;
+    active = await this.findOne({ singletonId: 'master-state' });
+    if (active) {
+        active.isEnabled = true;
+        await active.save();
+        return active;
+    }
+    active = await this.findOne().sort({ updatedAt: -1 });
+    if (active) {
+        active.isEnabled = true;
+        await active.save();
+        return active;
+    }
+    return await new this({
+        profileName: 'Primary Production Profile',
+        singletonId: 'master-state',
+        isEnabled: true
+    }).save();
+};
 
 module.exports = mongoose.model('SiteState', SiteStateSchema);

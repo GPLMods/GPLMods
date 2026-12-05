@@ -1,8 +1,9 @@
 <!-- Only render this HTML/JS if the user is supposed to see ads -->
 <% if (typeof showAds !== 'undefined' && showAds) { %>
 
-    <!-- 1. Include Fluid Player CDN -->
-    <script src="https://cdn.fluidplayer.com/v3/current/fluidplayer.min.js"></script>
+    <!-- 1. Include Local Project-Integrated Fluid Player (v3.61.0) -->
+    <link rel="stylesheet" href="/vendor/fluidplayer/fluidplayer.min.css">
+    <script src="/vendor/fluidplayer/fluidplayer.min.js"></script>
 
     <!-- ======== VIDEO AD MODAL ======== -->
     <div id="video-ad-modal" class="policy-modal" style="display: none; align-items: center; justify-content: center; background-color: rgba(0,0,0,0.95); z-index: 10000; pointer-events: auto;">
@@ -263,26 +264,35 @@
                     }
                 }
 
-                if (typeof fluidPlayer === 'function') {
+                const primaryVastUrl = <%- JSON.stringify((typeof vastAdTagUrl !== 'undefined' && vastAdTagUrl) ? vastAdTagUrl : 'https://expensive-pollution.com/d/m/F/z.dCGoNrvoZ/GiUP/VePmo9GuEZ/U-lpkUP_TxY/5SN/jvgC5aMjj/kKtfNkjQkv2wOhDUkezHMzwz') %>;
+                const imaFallbackVastUrl = <%- JSON.stringify((typeof vastImaTagUrl !== 'undefined' && vastImaTagUrl) ? vastImaTagUrl : 'https://expensive-pollution.com/dRm.FMzhd/GqNAvwZYGjUg/ce/mK9/uHZRUQlqkmPgTWYL5zNSjEgA5qMrjhk/tNN/jCkS2gO/DBk/zxM/yCZ/szacW/1Cp_dkDT0uxX') %>;
+                let triedImaFallback = false;
+
+                function startFluidWithTag(vastUrl) {
+                    if (typeof fluidPlayer !== 'function') {
+                        playNativeVideoFallback();
+                        return;
+                    }
                     try {
+                        if (myFP) { try { myFP.destroy(); } catch (e) {} }
                         myFP = fluidPlayer('fluid-video-id', {
                             "layoutControls": {
                                 "controlBar": { "autoHideTimeout": 3, "animated": true, "autoHide": true },
-                                "autoPlay": true, 
-                                "mute": true, // Muted autoplay ensures mobile & desktop browsers allow playback immediately
+                                "autoPlay": true,
+                                "mute": true,
                                 "allowTheatre": false,
                                 "playPauseAnimation": true,
                                 "playbackRateEnabled": false,
                                 "allowDownload": false,
                                 "playButtonShowing": true,
-                                "fillToContainer": true, 
-                                "primaryColor": "#FFD700" 
+                                "fillToContainer": true,
+                                "primaryColor": "#FFD700"
                             },
                             "vastOptions": {
-                                "adList":[
+                                "adList": [
                                     {
                                         "roll": "preRoll",
-                                        "vastTag": <%- JSON.stringify((typeof vastAdTagUrl !== 'undefined' && vastAdTagUrl) ? vastAdTagUrl : 'https://fluffy-management.com/dmmOF.zmdUG/N/vCZFGAUZ/NeWmc9Au/Z/UclMkGPATyYa5_N/jOgK5/M/jTkdtHN/jok/2/OGDzkhzrMbwZ') %>,
+                                        "vastTag": vastUrl,
                                         "adText": ""
                                     }
                                 ],
@@ -304,22 +314,30 @@
                                         enableCloseButton();
                                     },
                                     "noVastVideoCallback": function() {
-                                        console.warn("HilltopAds: No VAST ad returned or ad network error");
-                                        playNativeVideoFallback();
+                                        console.warn("VAST no-fill on primary tag; checking fallback.");
+                                        if (!triedImaFallback && imaFallbackVastUrl && vastUrl !== imaFallbackVastUrl) {
+                                            triedImaFallback = true;
+                                            startFluidWithTag(imaFallbackVastUrl);
+                                        } else {
+                                            playNativeVideoFallback();
+                                        }
                                     }
                                 }
                             }
                         });
 
-                        // Also bind to Fluid Player instance events if available
                         if (myFP && typeof myFP.on === 'function') {
                             try {
                                 myFP.on('adPlay', handleAdStarted);
                                 myFP.on('adEnded', enableCloseButton);
                                 myFP.on('adSkip', enableCloseButton);
                                 myFP.on('adError', () => {
-                                    console.warn("FluidPlayer adError: playing fallback");
-                                    playNativeVideoFallback();
+                                    if (!triedImaFallback && imaFallbackVastUrl && vastUrl !== imaFallbackVastUrl) {
+                                        triedImaFallback = true;
+                                        startFluidWithTag(imaFallbackVastUrl);
+                                    } else {
+                                        playNativeVideoFallback();
+                                    }
                                 });
                             } catch(e) {}
                         }
@@ -329,11 +347,16 @@
                         }
                     } catch(err) {
                         console.error("FluidPlayer init error:", err);
-                        playNativeVideoFallback();
+                        if (!triedImaFallback && imaFallbackVastUrl && vastUrl !== imaFallbackVastUrl) {
+                            triedImaFallback = true;
+                            startFluidWithTag(imaFallbackVastUrl);
+                        } else {
+                            playNativeVideoFallback();
+                        }
                     }
-                } else {
-                    playNativeVideoFallback();
                 }
+
+                startFluidWithTag(primaryVastUrl);
 
                 // If the player video element throws an error
                 if (videoEl) {

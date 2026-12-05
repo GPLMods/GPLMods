@@ -1614,20 +1614,94 @@ async function createAdminRouter() {
                 options: {
                     navigation: systemNav,
                     actions: {
-                        new: { isAccessible: async () => { const count = await SiteState.countDocuments(); return count === 0; } },
-                        delete: { isAccessible: false },
-                        edit: {
+                        new: {
+                            isAccessible: (context) => Boolean(context?.currentAdmin && ['owner', 'admin'].includes(String(context.currentAdmin.role || '').toLowerCase())),
+                            before: async (request, context) => {
+                                const isOwner = context?.currentAdmin && String(context.currentAdmin.role || '').toLowerCase() === 'owner';
+                                if (!isOwner && request.payload && (request.payload.isEnabled === true || request.payload.isEnabled === 'true')) {
+                                    throw new ValidationError({
+                                        isEnabled: { message: 'Only the Site Owner can enable a SiteState profile live. You can save it as inactive (draft) with a name.' }
+                                    });
+                                }
+                                if (request.payload && !request.payload.singletonId) {
+                                    request.payload.singletonId = 'profile-' + new mongoose.Types.ObjectId().toString();
+                                }
+                                return request;
+                            },
                             after: async (response) => {
+                                if (response?.record?.params?.isEnabled && response?.record?.id) {
+                                    await SiteState.updateMany(
+                                        { _id: { $ne: response.record.id }, isEnabled: true },
+                                        { $set: { isEnabled: false } }
+                                    );
+                                }
+                                if (typeof global.invalidateSiteStateCache === 'function') global.invalidateSiteStateCache();
+                                return response;
+                            }
+                        },
+                        delete: {
+                            isAccessible: ({ record, currentAdmin }) => {
+                                const isOwner = currentAdmin && String(currentAdmin.role || '').toLowerCase() === 'owner';
+                                return Boolean(isOwner && !(record && record.params && record.params.isEnabled));
+                            }
+                        },
+                        edit: {
+                            before: async (request, context) => {
+                                const isOwner = context?.currentAdmin && String(context.currentAdmin.role || '').toLowerCase() === 'owner';
+                                if (!isOwner && request.payload && (request.payload.isEnabled === true || request.payload.isEnabled === 'true')) {
+                                    throw new ValidationError({
+                                        isEnabled: { message: 'Only the Site Owner can enable a SiteState profile.' }
+                                    });
+                                }
+                                return request;
+                            },
+                            after: async (response) => {
+                                if (response?.record?.params?.isEnabled && response?.record?.id) {
+                                    await SiteState.updateMany(
+                                        { _id: { $ne: response.record.id }, isEnabled: true },
+                                        { $set: { isEnabled: false } }
+                                    );
+                                }
                                 if (typeof global.invalidateSiteStateCache === 'function') {
                                     global.invalidateSiteStateCache();
                                 }
                                 return response;
                             }
+                        },
+                        enableProfile: {
+                            actionType: 'record',
+                            icon: 'CheckCircle',
+                            label: 'Enable This SiteState (Disable Others)',
+                            guard: 'Enabling this profile will automatically disable all other saved SiteState profiles. Continue?',
+                            isVisible: ({ record, currentAdmin }) => {
+                                const isOwner = currentAdmin && String(currentAdmin.role || '').toLowerCase() === 'owner';
+                                return Boolean(isOwner && !(record && record.params && record.params.isEnabled));
+                            },
+                            isAccessible: ({ currentAdmin }) => Boolean(currentAdmin && String(currentAdmin.role || '').toLowerCase() === 'owner'),
+                            handler: async (request, response, context) => {
+                                const { record } = context;
+                                if (!record) return { record: null };
+                                const docId = record.id();
+                                await SiteState.updateMany({ _id: { $ne: docId } }, { $set: { isEnabled: false } });
+                                await SiteState.findByIdAndUpdate(docId, { $set: { isEnabled: true } });
+                                if (typeof global.invalidateSiteStateCache === 'function') {
+                                    global.invalidateSiteStateCache();
+                                }
+                                const updated = await record.resource.findOne(docId);
+                                return {
+                                    record: updated ? updated.toJSON(context.currentAdmin) : record.toJSON(context.currentAdmin),
+                                    notice: {
+                                        message: `Enabled "${record.params.profileName || 'SiteState'}" and disabled all other profiles.`,
+                                        type: 'success'
+                                    }
+                                };
+                            }
                         }
                     },
-                    listProperties: ['status', 'customStatusName', 'targetAudience', 'enableGeminiChatbot', 'enableLinkvertise', 'enableAutomationEngine', 'updatedAt'],
+                    listProperties: ['profileName', 'isEnabled', 'status', 'customStatusName', 'adsEnabled', 'enableLinkvertise', 'enableGeminiChatbot', 'updatedAt'],
+                    filterProperties: ['profileName', 'isEnabled', 'status', 'adsEnabled', 'enableLinkvertise'],
                     showProperties: [
-                        'status', 'customStatusName', 'currentStatusLabel', 'targetAudience', 'targetUsername', 'enableGeminiChatbot', 'geminiHiddenPages',
+                        'profileName', 'isEnabled', 'status', 'customStatusName', 'currentStatusLabel', 'targetAudience', 'targetUsername', 'enableGeminiChatbot', 'geminiHiddenPages',
                         'enableAutomationEngine', 'maintenanceTitle', 'maintenanceMessage', 'unavailableTitle',
                         'unavailableMessage',
                         'unavailableServices.downloads.enabled', 'unavailableServices.downloads.title', 'unavailableServices.downloads.message',
@@ -1640,7 +1714,7 @@ async function createAdminRouter() {
                         'comingSoonEnableTimer', 'comingSoonTimeType', 'comingSoonTimeframeText', 'comingSoonLaunchDate',
                         'comingSoonAllowedRoles', 'comingSoonAllowedUsers', 'comingSoonTargetRoles',
                         'comingSoonAutoPublishOnTimerEnd', 'comingSoonPaths',
-                        'enableLinkvertise', 'linkvertiseId', 'adNetworkBaseUrl',
+                        'enableLinkvertise', 'adsEnabled', 'linkvertiseId', 'adNetworkBaseUrl', 'popunderScriptUrl', 'popunderDirectUrl', 'vastAdTagUrl', 'vastImaTagUrl', 'customHeadAdCode', 'customBodyAdCode', 'adsTxtContent',
                         'socialLinks.youtube', 'socialLinks.discord', 'socialLinks.github', 'socialLinks.twitter',
                         'socialLinks.linkedin', 'socialLinks.reddit', 'socialLinks.instagram', 'socialLinks.facebook',
                         'socialLinks.threads', 'socialLinks.gravatar',
@@ -1648,7 +1722,7 @@ async function createAdminRouter() {
                         'updatedAt'
                     ],
                     editProperties: [
-                        'status', 'customStatusName', 'currentStatusLabel', 'targetAudience', 'targetUsername', 'enableGeminiChatbot', 'geminiHiddenPages',
+                        'profileName', 'isEnabled', 'status', 'customStatusName', 'currentStatusLabel', 'targetAudience', 'targetUsername', 'enableGeminiChatbot', 'geminiHiddenPages',
                         'enableAutomationEngine', 'maintenanceTitle', 'maintenanceMessage', 
                         'unavailableTitle', 'unavailableMessage',
                         'unavailableServices.downloads.enabled', 'unavailableServices.downloads.title', 'unavailableServices.downloads.message',
@@ -1661,13 +1735,26 @@ async function createAdminRouter() {
                         'comingSoonEnableTimer', 'comingSoonTimeType', 'comingSoonTimeframeText', 'comingSoonLaunchDate',
                         'comingSoonAllowedRoles', 'comingSoonAllowedUsers', 'comingSoonTargetRoles',
                         'comingSoonAutoPublishOnTimerEnd', 'comingSoonPaths',
-                        'enableLinkvertise', 'linkvertiseId', 'adNetworkBaseUrl',
+                        'enableLinkvertise', 'adsEnabled', 'linkvertiseId', 'adNetworkBaseUrl', 'popunderScriptUrl', 'popunderDirectUrl', 'vastAdTagUrl', 'vastImaTagUrl', 'customHeadAdCode', 'customBodyAdCode', 'adsTxtContent',
                         'socialLinks.youtube', 'socialLinks.discord', 'socialLinks.github', 'socialLinks.twitter',
                         'socialLinks.linkedin', 'socialLinks.reddit', 'socialLinks.instagram', 'socialLinks.facebook',
                         'socialLinks.threads', 'socialLinks.gravatar',
                         'downloadPagePlatformDocs.android', 'downloadPagePlatformDocs.ios', 'downloadPagePlatformDocs.windows', 'downloadPagePlatformDocs.wordpress'
                     ],
                     properties: {
+                        profileName: { description: 'Name for this saved SiteState profile (e.g., "Normal Production", "Maintenance Window", "Holiday Event").' },
+                        isEnabled: {
+                            type: 'boolean',
+                            isVisible: {
+                                list: true,
+                                show: true,
+                                filter: true,
+                                edit: (context) => Boolean(context?.currentAdmin && String(context.currentAdmin.role || '').toLowerCase() === 'owner'),
+                                new: (context) => Boolean(context?.currentAdmin && String(context.currentAdmin.role || '').toLowerCase() === 'owner')
+                            },
+                            description: 'OWNER ONLY: Only ONE SiteState profile can be enabled at once. Enabling one automatically disables all others.'
+                        },
+                        singletonId: { isVisible: false },
                         customStatusName: { description: 'Custom status title or name (e.g. "Major V3 Overhaul", "Server Migration", "Feature Preview", "V3 Beta Testing", "Under Routine Maintenance"). Overrides default status in badges.' },
                         currentStatusLabel: { description: 'Optional short status label/tag.' },
                         'unavailableServices.downloads.enabled': { description: 'OWNER OVERRIDE: Set mod downloads to temporarily unavailable for ALL users, admins, etc. Only Owner bypasses.' },

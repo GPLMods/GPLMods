@@ -3,45 +3,61 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer-when-downgrade">
     <title><%= targetDoc.name || masterDoc.name %> v<%= targetDoc.version || masterDoc.version %> — Get It on GPLMods</title>
-    <meta name="description" content="Official lightweight GPLMods download mirror for <%= targetDoc.name || masterDoc.name %>. 24-hour IP-protected download link with screenshots and full mod info.">
+    <meta name="description" content="Official GPLMods download mirror for <%= targetDoc.name || masterDoc.name %> with cached working status, rating, screenshots, and GPLMods Protection.">
     <meta name="robots" content="noindex, follow">
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <script>
+        (function () {
+            try {
+                var saved = localStorage.getItem('gpl_mirror_theme') || localStorage.getItem('gpl_color_mode') || 'dark';
+                var mode = saved === 'auto'
+                    ? ((window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark')
+                    : (saved === 'light' ? 'light' : 'dark');
+                document.documentElement.setAttribute('data-mirror-theme', mode);
+                document.documentElement.setAttribute('data-color-mode', mode);
+            } catch (e) {}
+        })();
+    </script>
     <style>
         :root {
-            --bg: #0f1117;
-            --surface: #171b24;
-            --surface-alt: #1f2533;
+            --bg: #0a0a0d;
+            --surface: #141720;
+            --surface-alt: #1b202d;
             --text: #f3f4f6;
-            --muted: #9ca3af;
-            --border: #2b3245;
-            --accent: #f5b800;
-            --accent-ink: #111827;
+            --muted: #a1a8b8;
+            --border: #2a3042;
+            --gold: #FFD700;
+            --gold-ink: #111111;
             --green: #22c55e;
+            --red: #ef4444;
         }
         html[data-mirror-theme="light"] {
             --bg: #F7F7F5;
             --surface: #FFFFFF;
             --surface-alt: #F0F0EE;
             --text: #171717;
-            --muted: #666666;
+            --muted: #555555;
             --border: #E2E2DF;
-            --accent: #B8860B;
-            --accent-ink: #FFFFFF;
+            --gold: #B8860B;
+            --gold-ink: #FFFFFF;
             --green: #2E7D32;
+            --red: #D32F2F;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; }
         body {
-            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            font-family: 'Poppins', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
             background: var(--bg);
             color: var(--text);
-            line-height: 1.55;
+            line-height: 1.65;
             min-height: 100vh;
-            padding: 20px 14px 48px;
+            padding: 18px 14px 56px;
         }
+        a { color: var(--gold); }
         .mirror-shell {
-            max-width: 880px;
+            max-width: 1180px;
             margin: 0 auto;
             display: flex;
             flex-direction: column;
@@ -57,6 +73,7 @@
             background: var(--surface);
             border: 1px solid var(--border);
             border-radius: 14px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
         }
         .brand-pill {
             display: inline-flex;
@@ -67,22 +84,22 @@
             font-weight: 800;
             font-size: 1.05rem;
         }
-        .brand-pill img { width: 28px; height: 28px; border-radius: 7px; }
+        .brand-pill img { width: 30px; height: 30px; border-radius: 8px; }
         .mirror-badge {
             font-size: 0.72rem;
             text-transform: uppercase;
             letter-spacing: 0.06em;
-            padding: 3px 9px;
+            padding: 3px 10px;
             border-radius: 999px;
-            background: rgba(245, 184, 0, 0.14);
-            color: var(--accent);
-            border: 1px solid var(--accent);
+            background: rgba(255, 215, 0, 0.14);
+            color: var(--gold);
+            border: 1px solid var(--gold);
             font-weight: 700;
         }
-        .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-        .btn-ghost {
+        .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; position: relative; }
+        .btn-ghost, .lang-select-pill {
             padding: 7px 12px;
-            border-radius: 8px;
+            border-radius: 9px;
             border: 1px solid var(--border);
             background: var(--surface-alt);
             color: var(--text);
@@ -90,33 +107,86 @@
             font-weight: 600;
             text-decoration: none;
             cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-family: inherit;
         }
-        .mirror-card {
+        .btn-ghost:hover { border-color: var(--gold); color: var(--gold); }
+        .protection-strip {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            padding: 10px 16px;
+            background: linear-gradient(90deg, rgba(34, 197, 94, 0.1), rgba(255, 215, 0, 0.08));
+            border: 1px solid rgba(34, 197, 94, 0.35);
+            border-radius: 12px;
+            font-size: 0.82rem;
+        }
+        .protection-tags { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .prot-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            font-size: 0.76rem;
+            font-weight: 600;
+        }
+        .download-layout {
+            display: grid;
+            grid-template-columns: 330px minmax(0, 1fr);
+            gap: 24px;
+            align-items: start;
+        }
+        .info-panel, .details-panel {
             background: var(--surface);
             border: 1px solid var(--border);
             border-radius: 16px;
-            padding: 22px;
+            padding: 24px;
         }
-        .mod-hero {
-            display: flex;
-            gap: 18px;
-            align-items: flex-start;
-            flex-wrap: wrap;
-        }
-        .mod-icon {
-            width: 88px;
-            height: 88px;
-            border-radius: 18px;
-            object-fit: cover;
-            border: 1px solid var(--border);
+        .app-icon {
+            width: 140px;
+            height: 140px;
+            object-fit: contain;
+            border-radius: 22px;
+            display: block;
+            margin: 0 auto 14px;
             background: var(--surface-alt);
-            flex-shrink: 0;
+            border: 1px solid var(--border);
+            padding: 6px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
         }
-        .mod-meta-col { flex: 1; min-width: 220px; }
-        .mod-title { font-size: 1.65rem; font-weight: 800; line-height: 1.2; margin-bottom: 8px; }
-        .chip-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .info-panel h1 {
+            font-size: 1.55rem;
+            line-height: 1.3;
+            text-align: center;
+            margin-bottom: 10px;
+            word-break: break-word;
+        }
+        .rating-box {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 14px;
+            font-size: 0.92rem;
+            font-weight: 700;
+        }
+        .stars-bar { color: var(--gold); letter-spacing: 2px; }
+        .chip-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 7px;
+            justify-content: center;
+            margin-bottom: 16px;
+        }
         .info-chip {
-            font-size: 0.78rem;
+            font-size: 0.76rem;
             padding: 4px 10px;
             border-radius: 999px;
             background: var(--surface-alt);
@@ -124,98 +194,177 @@
             color: var(--text);
             font-weight: 600;
         }
-        .info-chip.gold { border-color: var(--accent); color: var(--accent); }
+        .info-chip.gold { border-color: var(--gold); color: var(--gold); }
         .info-chip.green { border-color: var(--green); color: var(--green); }
+        .sidebar-summary {
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 0;
+            margin-bottom: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            font-size: 0.9rem;
+        }
+        .summary-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+        .summary-row span { color: var(--muted); }
+        .working-bar-track {
+            width: 100%;
+            height: 7px;
+            border-radius: 999px;
+            background: rgba(239, 68, 68, 0.25);
+            overflow: hidden;
+            margin-top: 5px;
+        }
+        .working-bar-fill {
+            height: 100%;
+            background: var(--green);
+            border-radius: 999px;
+        }
+        .btn-download-primary {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            width: 100%;
+            padding: 15px 20px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #ffe047 0%, #FFD700 55%, #d8a600 100%);
+            color: #111111;
+            font-weight: 800;
+            font-size: 1.05rem;
+            text-decoration: none;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(255, 215, 0, 0.3);
+            transition: transform 0.2s ease;
+        }
+        .btn-download-primary:hover { transform: translateY(-2px); color: #111111; }
         .variant-switcher {
-            margin-top: 16px;
-            padding-top: 14px;
+            margin-top: 14px;
+            padding-top: 12px;
             border-top: 1px solid var(--border);
             display: flex;
             flex-wrap: wrap;
-            gap: 8px;
+            gap: 7px;
             align-items: center;
         }
         .variant-pill {
-            padding: 6px 12px;
+            padding: 5px 11px;
             border-radius: 999px;
-            font-size: 0.8rem;
+            font-size: 0.78rem;
             font-weight: 600;
             text-decoration: none;
             background: var(--surface-alt);
             color: var(--text);
             border: 1px solid var(--border);
         }
-        .variant-pill.active {
-            background: var(--accent);
-            color: var(--accent-ink);
-            border-color: var(--accent);
+        .variant-pill.active { background: var(--gold); color: var(--gold-ink); border-color: var(--gold); }
+        .tabs-nav {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            border-bottom: 2px solid var(--border);
+            margin-bottom: 20px;
         }
-        .download-zone {
-            margin-top: 20px;
-            padding: 18px;
-            border-radius: 14px;
+        .tab-btn {
+            background: none;
+            border: none;
+            color: var(--muted);
+            font-size: 0.98rem;
+            font-weight: 600;
+            padding: 11px 16px;
+            cursor: pointer;
+            position: relative;
+            font-family: inherit;
+        }
+        .tab-btn.active { color: var(--gold); }
+        .tab-btn.active::after {
+            content: '';
+            position: absolute;
+            bottom: -2px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: var(--gold);
+        }
+        .tab-pane { display: none; }
+        .tab-pane.active { display: block; }
+        .info-box {
             background: var(--surface-alt);
             border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 20px 22px;
+            margin-bottom: 18px;
+        }
+        .info-box.gold { border-left: 4px solid var(--gold); }
+        .info-box.silver { border-left: 4px solid var(--muted); }
+        .info-box.red { border-left: 4px solid var(--red); }
+        .info-box h2 { font-size: 1.25rem; margin-bottom: 12px; color: var(--gold); }
+        .info-box.silver h2 { color: var(--text); }
+        .info-box.red h2 { color: var(--red); }
+        .rich-prose p { margin-bottom: 12px; color: var(--text); line-height: 1.7; }
+        .rich-prose ul, .rich-prose ol { padding-left: 22px; margin: 10px 0 14px; color: var(--text); }
+        .rich-prose li { margin-bottom: 7px; line-height: 1.6; }
+        .rich-prose img { max-width: 100%; height: auto; border-radius: 10px; margin: 10px 0; }
+        .screenshot-gallery {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+            gap: 14px;
+        }
+        .mirrors-grid {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .mirror-link-row {
             display: flex;
             justify-content: space-between;
             align-items: center;
+            padding: 12px 14px;
+            border-radius: 10px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+        .mirror-link-row:hover { border-color: var(--gold); color: var(--gold); }
+        .promo-banner {
+            background: linear-gradient(135deg, rgba(255, 215, 0, 0.14), rgba(59, 130, 246, 0.1));
+            border: 1px solid var(--gold);
+            border-radius: 16px;
+            padding: 18px 22px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
             flex-wrap: wrap;
             gap: 14px;
         }
-        .btn-download-primary {
-            display: inline-flex;
+        .shield-modal {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 100020;
+            background: rgba(0, 0, 0, 0.9);
+            backdrop-filter: blur(8px);
             align-items: center;
             justify-content: center;
-            gap: 9px;
-            padding: 13px 24px;
-            border-radius: 12px;
-            background: var(--accent);
-            color: var(--accent-ink);
-            font-weight: 800;
-            font-size: 1rem;
-            text-decoration: none;
-            border: none;
-            cursor: pointer;
+            padding: 16px;
         }
-        .btn-download-primary:hover { filter: brightness(1.06); }
-        .mirrors-row {
-            margin-top: 12px;
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-        }
-        .section-heading {
-            font-size: 1.08rem;
-            font-weight: 700;
-            margin-bottom: 10px;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .prose-block { color: var(--text); font-size: 0.94rem; white-space: pre-line; }
-        .screenshots-rail {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
-            gap: 12px;
-        }
-        .screenshot-thumb {
-            width: 100%;
-            aspect-ratio: 16 / 10;
-            object-fit: cover;
-            border-radius: 10px;
-            border: 1px solid var(--border);
-            background: var(--surface-alt);
-        }
-        .promo-banner {
-            background: linear-gradient(135deg, rgba(245, 184, 0, 0.14), rgba(59, 130, 246, 0.1));
-            border: 1px solid var(--accent);
+        .shield-modal.open { display: flex; }
+        .shield-modal-card {
+            background: var(--surface);
+            color: var(--text);
+            border: 1px solid var(--red);
+            border-top: 4px solid var(--red);
             border-radius: 16px;
-            padding: 20px 22px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 14px;
+            padding: 26px;
+            max-width: 460px;
+            width: 100%;
+            text-align: center;
         }
         .cache-bar {
             display: flex;
@@ -223,195 +372,450 @@
             align-items: center;
             flex-wrap: wrap;
             gap: 8px;
-            font-size: 0.76rem;
+            font-size: 0.78rem;
             color: var(--muted);
             padding: 0 4px;
         }
+        @media (max-width: 900px) {
+            .download-layout { grid-template-columns: 1fr; }
+        }
         @media (max-width: 600px) {
-            .mod-title { font-size: 1.35rem; }
-            .btn-download-primary { width: 100%; }
+            .info-panel, .details-panel { padding: 18px 14px; }
+            .info-panel h1 { font-size: 1.35rem; }
         }
     </style>
 </head>
 <body>
+    <%
+        const ratingVal = typeof metrics !== 'undefined' ? Number(metrics.averageRating || 0) : Number(targetDoc.averageRating || 0);
+        const ratingTotal = typeof metrics !== 'undefined' ? Number(metrics.ratingCount || 0) : Number(targetDoc.ratingCount || 0);
+        const workPct = (typeof metrics !== 'undefined' && metrics.workingPercent !== null) ? metrics.workingPercent : null;
+        const workYes = typeof metrics !== 'undefined' ? metrics.workingYes : Number(targetDoc.workingVoteCount || 0);
+        const workNo = typeof metrics !== 'undefined' ? metrics.workingNo : Number(targetDoc.notWorkingVoteCount || 0);
+    %>
     <div class="mirror-shell" data-mod-id="<%= String(targetDoc._id) %>">
         <header class="mirror-topbar">
             <a href="<%= baseUrl %>" class="brand-pill" target="_blank" rel="noopener">
                 <img src="/favicon.svg" alt="GPLMods" onerror="this.onerror=null;this.src='/images/icon-192x192.png';">
-                <span>Get It on <span style="color:var(--accent);">GPLMods</span></span>
+                <span>Get It on <span style="color:var(--gold);">GPLMods</span></span>
             </a>
             <div class="topbar-actions">
                 <span class="mirror-badge"><i class="fas fa-bolt"></i> Static Mirror</span>
-                <button type="button" id="mirrorThemeToggle" class="btn-ghost" title="Toggle Light / Dark Mirror"><i class="fas fa-adjust"></i> Theme</button>
-                <a href="<%= mainPageUrl %>" class="btn-ghost" target="_blank" rel="noopener"><i class="fas fa-external-link-alt"></i> Main Mod Page</a>
+                <select id="mirrorLangSelect" class="lang-select-pill notranslate" aria-label="Language Selector">
+                    <option value="en">English</option>
+                    <option value="es">Español</option>
+                    <option value="fr">Français</option>
+                    <option value="hi">हिन्दी</option>
+                    <option value="ar">العربية</option>
+                    <option value="zh-Hans">中文</option>
+                    <option value="pt">Português</option>
+                    <option value="ru">Русский</option>
+                    <option value="id">Indonesia</option>
+                </select>
+                <button type="button" id="mirrorThemeToggle" class="btn-ghost" title="Toggle Light / Dark"><i class="fas fa-adjust"></i> Theme</button>
+                <a href="<%= mainPageUrl %>" class="btn-ghost" target="_blank" rel="noopener"><i class="fas fa-external-link-alt"></i> Main Page</a>
             </div>
         </header>
 
-        <section class="mirror-card">
-            <div class="mod-hero">
-                <img src="<%= iconUrl %>" alt="<%= targetDoc.name || masterDoc.name %>" class="mod-icon" onerror="this.src='/images/default-app-icon.png'">
-                <div class="mod-meta-col">
-                    <h1 class="mod-title" id="mirrorModTitle"><%= targetDoc.name || masterDoc.name %></h1>
-                    <div class="chip-row">
-                        <span class="info-chip gold" id="mirrorVersionBadge">v<%= targetDoc.version || masterDoc.version || 'Latest' %></span>
-                        <span class="info-chip"><%= (targetDoc.category || masterDoc.category || 'mod').toUpperCase() %></span>
-                        <span class="info-chip"><%= fileSizeFormatted %></span>
-                        <% if (targetDoc.isVariant) { %>
-                            <span class="info-chip" style="border-color:#a855f7; color:#c084fc;"><i class="fas fa-code-branch"></i> Specific Variant</span>
-                        <% } else { %>
-                            <span class="info-chip"><i class="fas fa-cube"></i> Main Release</span>
-                        <% } %>
-                        <% if (targetDoc.certification === 'certified') { %>
-                            <span class="info-chip green"><i class="fas fa-check-circle"></i> Certified</span>
-                        <% } %>
-                    </div>
-                </div>
+        <!-- GPLMods Security & Protection Status Bar -->
+        <div class="protection-strip">
+            <div style="display:flex;align-items:center;gap:8px;font-weight:700;">
+                <i class="fas fa-shield-alt" style="color:var(--green);"></i>
+                <span>GPLMods Protection Active</span>
             </div>
+            <div class="protection-tags">
+                <span class="prot-chip" id="protVpnChip"><i class="fas fa-network-wired" style="color:var(--green);"></i> VPN Guard</span>
+                <span class="prot-chip" id="protAdblockChip"><i class="fas fa-ad" style="color:var(--green);"></i> AdBlock Check</span>
+                <span class="prot-chip"><i class="fas fa-user-secret" style="color:var(--gold);"></i> Debugger Guard</span>
+                <span class="prot-chip"><i class="fas fa-ban" style="color:var(--gold);"></i> Image Save Shield</span>
+            </div>
+        </div>
 
-            <% if (siblingVariants && siblingVariants.length > 0) { %>
-                <div class="variant-switcher">
-                    <span style="font-size:0.78rem; color:var(--muted); font-weight:700; text-transform:uppercase;">Select Build:</span>
-                    <a href="/embed/mod/<%= String(masterDoc._id) %>" class="variant-pill <%= String(targetDoc._id) === String(masterDoc._id) ? 'active' : '' %>">
-                        Main (<%= masterDoc.version || 'Latest' %>)
-                    </a>
-                    <% siblingVariants.forEach(v => { %>
-                        <a href="/embed/mod/<%= String(v._id) %>" class="variant-pill <%= String(targetDoc._id) === String(v._id) ? 'active' : '' %>">
-                            <%= v.name || 'Variant' %> (<%= v.version || 'Alt' %>)
-                        </a>
-                    <% }); %>
-                </div>
-            <% } %>
+        <div class="download-layout">
+            <!-- Left Sidebar (Matches Main Download Page Layout) -->
+            <aside class="info-panel">
+                <img src="<%= iconUrl %>" alt="<%= targetDoc.name || masterDoc.name %>" class="app-icon" draggable="false" oncontextmenu="return false;" onerror="this.src='/images/default-app-icon.png'">
 
-            <div class="download-zone">
-                <div>
-                    <div style="font-weight:700; font-size:0.98rem;">
-                        <i class="fas fa-shield-alt" style="color:var(--green);"></i>
-                        24-Hour IP-Protected Download (<%= links.providerName %>)
+                <div class="rating-box" id="mirrorRatingBox">
+                    <span class="stars-bar">
+                        <% for (let s = 1; s <= 5; s++) { %>
+                            <i class="<%= s <= Math.round(ratingVal) ? 'fas' : 'far' %> fa-star"></i>
+                        <% } %>
+                    </span>
+                    <span id="mirrorRatingText"><%= ratingVal.toFixed(1) %> (<%= ratingTotal %> reviews)</span>
+                </div>
+
+                <h1 id="mirrorModTitle"><%= targetDoc.name || masterDoc.name %></h1>
+
+                <div class="chip-row">
+                    <span class="info-chip gold" id="mirrorVersionBadge">v<%= targetDoc.version || masterDoc.version || 'Latest' %></span>
+                    <span class="info-chip"><%= (targetDoc.category || masterDoc.category || 'mod').toUpperCase() %></span>
+                    <% if (targetDoc.certification === 'certified') { %>
+                        <span class="info-chip green"><i class="fas fa-check-circle"></i> Certified</span>
+                    <% } %>
+                </div>
+
+                <div class="sidebar-summary">
+                    <div class="summary-row">
+                        <span>Developer</span>
+                        <strong><%= targetDoc.developer || masterDoc.developer || 'GPL Community' %></strong>
                     </div>
-                    <div style="font-size:0.82rem; color:var(--muted); margin-top:3px;">
-                        Bound to your IP for 24 hours &bull; External cloud URLs masked for security
+                    <div class="summary-row">
+                        <span>File Size</span>
+                        <strong><%= fileSizeFormatted %></strong>
+                    </div>
+                    <div class="summary-row">
+                        <span>Downloads</span>
+                        <strong id="mirrorDownloadsCount"><%= Number(targetDoc.downloads || 0).toLocaleString() %></strong>
+                    </div>
+                    <div>
+                        <div class="summary-row">
+                            <span>Working Status</span>
+                            <strong id="mirrorWorkingText" style="color:<%= workPct === null || workPct >= 50 ? 'var(--green)' : 'var(--red)' %>;">
+                                <%= workPct !== null ? `${workPct}% Working (${workYes}/${workYes + workNo})` : 'Not Rated Yet' %>
+                            </strong>
+                        </div>
+                        <% if (workPct !== null) { %>
+                            <div class="working-bar-track">
+                                <div class="working-bar-fill" id="mirrorWorkingBar" style="width:<%= workPct %>%;"></div>
+                            </div>
+                        <% } %>
                     </div>
                 </div>
-                <a href="<%= links.primaryUrl %>" id="mirrorPrimaryDownloadBtn" class="btn-download-primary" rel="nofollow noopener">
-                    <i class="fas fa-download"></i> Download Now (<%= fileSizeFormatted %>)
+
+                <a href="<%= links.primaryUrl %>" id="mirrorPrimaryDownloadBtn" class="btn-download-primary" rel="nofollow noopener" style="flex-direction:column;gap:2px;">
+                    <span><i class="fas fa-download" style="margin-right:6px;"></i> Download (<%= fileSizeFormatted %>)</span>
+                    <span style="font-size:0.72rem;font-weight:600;opacity:0.88;">
+                        <%= links.providerName === 'GPLCloud' ? 'Downloaded from GPLCloud' : ('Via ' + links.providerName) %>
+                    </span>
                 </a>
-            </div>
 
-            <% if (links.mirrors && links.mirrors.length > 0) { %>
-                <div class="mirrors-row">
-                    <span style="font-size:0.8rem; color:var(--muted); align-self:center; font-weight:600;">Cloud Mirrors:</span>
-                    <% links.mirrors.forEach(m => { %>
-                        <a href="<%= m.url %>" target="_blank" rel="nofollow noopener noreferrer" class="btn-ghost">
-                            <i class="fas fa-cloud-download-alt"></i> <%= m.providerName %>
+                <% if (siblingVariants && siblingVariants.length > 0) { %>
+                    <div class="variant-switcher">
+                        <span style="font-size:0.74rem; color:var(--muted); font-weight:700; text-transform:uppercase; width:100%;">Build Variants:</span>
+                        <a href="/embed/mod/<%= String(masterDoc._id) %>" class="variant-pill <%= String(targetDoc._id) === String(masterDoc._id) ? 'active' : '' %>">
+                            Main (<%= masterDoc.version || 'Latest' %>)
                         </a>
-                    <% }); %>
-                </div>
-            <% } %>
-        </section>
+                        <% siblingVariants.forEach(v => { %>
+                            <a href="/embed/mod/<%= String(v._id) %>" class="variant-pill <%= String(targetDoc._id) === String(v._id) ? 'active' : '' %>">
+                                <%= v.name || 'Variant' %> (<%= v.version || 'Alt' %>)
+                            </a>
+                        <% }); %>
+                    </div>
+                <% } %>
+            </aside>
 
-        <section class="mirror-card">
-            <h2 class="section-heading"><i class="fas fa-sliders-h" style="color:var(--accent);"></i> Mod Features &amp; Description</h2>
-            <div class="prose-block" id="mirrorFeaturesBlock"><%= targetDoc.modFeatures || masterDoc.modFeatures || '' %></div>
-            <% if (targetDoc.modDescription || masterDoc.modDescription) { %>
-                <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
-                <div class="prose-block" id="mirrorDescriptionBlock"><%= targetDoc.modDescription || masterDoc.modDescription %></div>
-            <% } %>
-            <% if (targetDoc.whatsNew) { %>
-                <hr style="border:none; border-top:1px solid var(--border); margin:16px 0;">
-                <h3 style="font-size:0.95rem; margin-bottom:6px; color:var(--accent);">What's New</h3>
-                <div class="prose-block"><%= targetDoc.whatsNew %></div>
-            <% } %>
-            <% if (targetDoc.importantNote) { %>
-                <div style="margin-top:14px; padding:12px 14px; border-radius:10px; border:1px solid var(--accent); background:rgba(245,184,0,0.08); font-size:0.88rem;">
-                    <strong>Important Note:</strong> <%= targetDoc.importantNote %>
+            <!-- Right Details Panel (Matches Main Download Page Layout & Paragraphs) -->
+            <section class="details-panel">
+                <div class="tabs-nav">
+                    <button type="button" class="tab-btn active" data-tab-pane="pane-desc">Description</button>
+                    <button type="button" class="tab-btn" data-tab-pane="pane-screenshots">Screenshots (<%= screenshotUrls ? screenshotUrls.length : 0 %>)</button>
+                    <% if (links.mirrors && links.mirrors.length > 0) { %>
+                        <button type="button" class="tab-btn" data-tab-pane="pane-mirrors">Cloud Mirrors (<%= links.mirrors.length %>)</button>
+                    <% } %>
                 </div>
-            <% } %>
-        </section>
 
-        <% if (screenshotUrls && screenshotUrls.length > 0) { %>
-            <section class="mirror-card">
-                <h2 class="section-heading"><i class="fas fa-images" style="color:var(--accent);"></i> Screenshots (<%= screenshotUrls.length %>)</h2>
-                <div class="screenshots-rail">
-                    <% screenshotUrls.forEach((src, i) => { %>
-                        <a href="<%= src %>" target="_blank" rel="noopener">
-                            <img src="<%= src %>" alt="Screenshot <%= i + 1 %>" class="screenshot-thumb" loading="lazy">
-                        </a>
-                    <% }); %>
+                <div id="pane-desc" class="tab-pane active">
+                    <div class="info-box gold">
+                        <h2><i class="fas fa-magic" style="margin-right:6px;"></i> Mod Features</h2>
+                        <div class="rich-prose" id="mirrorDescriptionBlock"><%- targetDoc.modDescription || masterDoc.modDescription || '' %></div>
+                        <% if (targetDoc.modFeatures || masterDoc.modFeatures) { %>
+                            <div class="rich-prose" id="mirrorFeaturesBlock" style="margin-top:10px;"><%- targetDoc.modFeatures || masterDoc.modFeatures %></div>
+                        <% } %>
+                    </div>
+
+                    <% if (targetDoc.importantNote) { %>
+                        <div class="info-box red">
+                            <h2><i class="fas fa-exclamation-triangle" style="margin-right:6px;"></i> Important Note</h2>
+                            <div class="rich-prose"><%- targetDoc.importantNote %></div>
+                        </div>
+                    <% } %>
+
+                    <% if (targetDoc.whatsNew) { %>
+                        <div class="info-box silver">
+                            <h2>What's New</h2>
+                            <div class="rich-prose"><%- targetDoc.whatsNew %></div>
+                        </div>
+                    <% } %>
+
+                    <% if (targetDoc.officialDescription || masterDoc.officialDescription) { %>
+                        <div class="info-box" style="background:var(--surface);">
+                            <h2 style="color:var(--text);">About This App / Game</h2>
+                            <div class="rich-prose"><%- String(targetDoc.officialDescription || masterDoc.officialDescription).replace(/\r?\n/g, '<br>') %></div>
+                        </div>
+                    <% } %>
                 </div>
+
+                <div id="pane-screenshots" class="tab-pane">
+                    <h2 style="margin-bottom:14px;">Screenshots</h2>
+                    <% if (screenshotUrls && screenshotUrls.length > 0) { %>
+                        <div class="screenshot-gallery gpl-ss-gallery" data-ss-title="<%= targetDoc.name || masterDoc.name %> Screenshots" oncontextmenu="return false;">
+                            <% screenshotUrls.forEach((src, i) => { %>
+                                <div class="gpl-ss-card" data-ss-src="<%= src %>" data-ss-index="<%= i %>" role="button" tabindex="0">
+                                    <img src="<%= src %>" alt="Screenshot <%= i + 1 %>" class="gpl-ss-protected-img" draggable="false" loading="lazy">
+                                    <div class="gpl-ss-shield">
+                                        <span class="gpl-ss-zoom-badge"><i class="fas fa-expand-alt"></i></span>
+                                    </div>
+                                </div>
+                            <% }); %>
+                        </div>
+                    <% } else { %>
+                        <p style="color:var(--muted);">No screenshots available for this release.</p>
+                    <% } %>
+                </div>
+
+                <% if (links.mirrors && links.mirrors.length > 0) { %>
+                    <div id="pane-mirrors" class="tab-pane">
+                        <h2 style="margin-bottom:6px;">24-Hour IP-Protected Cloud Mirrors</h2>
+                        <p style="color:var(--muted);font-size:0.86rem;margin-bottom:12px;">All cloud links are valid for 24 hours on your current IP address and open via the GPLMods 10-second manual/auto gateway.</p>
+                        <div class="mirrors-grid">
+                            <% links.mirrors.forEach(m => { %>
+                                <a href="<%= m.url %>" target="_blank" rel="nofollow noopener noreferrer" class="mirror-link-row">
+                                    <span><i class="fas fa-cloud-download-alt" style="color:var(--gold);margin-right:8px;"></i> <%= m.providerName %></span>
+                                    <span style="font-size:0.8rem;color:var(--muted);">24h IP-Locked <i class="fas fa-external-link-alt" style="margin-left:5px;"></i></span>
+                                </a>
+                            <% }); %>
+                        </div>
+                    </div>
+                <% } %>
             </section>
-        <% } %>
+        </div>
 
-        <!-- Promotional Banner Required Under Download Mirror -->
         <section class="promo-banner">
             <div style="flex:1; min-width:220px;">
                 <div style="font-weight:800; font-size:1.05rem; margin-bottom:4px;">
-                    <i class="fas fa-star" style="color:var(--accent);"></i>
-                    This download is powered by GPLMods
+                    <i class="fas fa-star" style="color:var(--gold);"></i> This download is powered by GPLMods
                 </div>
                 <p style="font-size:0.88rem; color:var(--muted);">
                     Visit our main site to download more amazing verified mods, apps, games, and developer releases.
                 </p>
             </div>
-            <a href="<%= baseUrl %>" target="_blank" rel="noopener" class="btn-download-primary" style="padding:10px 18px; font-size:0.9rem;">
+            <a href="<%= baseUrl %>" target="_blank" rel="noopener" class="btn-download-primary" style="width:auto;padding:10px 18px; font-size:0.9rem;">
                 <i class="fas fa-compass"></i> Visit GPLMods Main Site
             </a>
         </section>
 
         <div class="cache-bar">
-            <span id="mirrorSyncStatus">Local mirror cache ready • Auto-updates enabled</span>
-            <span>Synced with GPLMods Live Registry</span>
+            <span id="mirrorSyncStatus">Local mirror snapshot cached &bull; Auto-updates enabled</span>
+            <span>GPLMods Protected Static Mirror</span>
         </div>
     </div>
+
+    <!-- VPN & AdBlock Modals for Static Mirror -->
+    <div id="mirrorVpnModal" class="shield-modal">
+        <div class="shield-modal-card">
+            <i class="fas fa-shield-alt" style="font-size:2.4rem;color:var(--red);margin-bottom:12px;"></i>
+            <h2 style="margin-bottom:10px;">VPN / Proxy Detected</h2>
+            <p style="font-size:0.9rem;color:var(--muted);margin-bottom:18px;">Please disable your VPN or proxy connection to access GPLMods protected download links cleanly.</p>
+            <button type="button" class="btn-download-primary" style="padding:10px 18px;font-size:0.9rem;" onclick="document.getElementById('mirrorVpnModal').classList.remove('open')">Dismiss</button>
+        </div>
+    </div>
+    <div id="mirrorAdblockModal" class="shield-modal">
+        <div class="shield-modal-card">
+            <i class="fas fa-ban" style="font-size:2.4rem;color:var(--red);margin-bottom:12px;"></i>
+            <h2 style="margin-bottom:10px;">Ad Blocker Detected</h2>
+            <p style="font-size:0.9rem;color:var(--muted);margin-bottom:18px;">An ad blocker or privacy filter is active. Please allow ads to support GPLMods or upgrade to Premium for ad-free access.</p>
+            <button type="button" class="btn-download-primary" style="padding:10px 18px;font-size:0.9rem;" onclick="document.getElementById('mirrorAdblockModal').classList.remove('open')">I Have Disabled AdBlock</button>
+        </div>
+    </div>
+
+    <!-- Protected Screenshot Viewer -->
+    <script src="/js/gpl-screenshot-viewer.js" defer></script>
+    <script src="/js/adblock-checker.min.js" defer></script>
+
+    <!-- Static Page Debugger Guard -->
+    <% if (typeof isCrawler === 'undefined' || !isCrawler) { %>
+        <% if (typeof isDebuggerExempt === 'undefined' || !isDebuggerExempt) { %>
+            <script src="https://cdn.jsdelivr.net/npm/disable-devtool" defer></script>
+        <% } %>
+    <% } %>
+
+    <!-- HilltopAds Video Slider / Sidebar Script (Static Embed Mirror ONLY, NOT Popunder) -->
+    <% if ((typeof isCrawler === 'undefined' || !isCrawler) && (typeof showAds === 'undefined' || showAds)) { %>
+        <script>
+        (function(dmnczx){
+        var d = document,
+        s = d.createElement('script'),
+        l = d.currentScript || d.scripts[d.scripts.length - 1];
+        s.settings = dmnczx || {};
+        s.src = "\/\/shameful-farm.com\/b.XfV_sKd\/GKlG0rY\/WdcV\/_etmB9MuaZFUmlHkOPwT\/cM2zORTyMA5xNUjnEetXN\/zfYn5lMSz\/k\/2QN\/Qp";
+        s.async = true;
+        s.referrerPolicy = 'no-referrer-when-downgrade';
+        if (l && l.parentNode) l.parentNode.insertBefore(s, l);
+        })({});
+        </script>
+    <% } %>
 
     <script>
         (function () {
             var root = document.documentElement;
-            var savedTheme = localStorage.getItem('gpl_mirror_theme') || (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
-            root.setAttribute('data-mirror-theme', savedTheme);
             var themeBtn = document.getElementById('mirrorThemeToggle');
             if (themeBtn) {
                 themeBtn.addEventListener('click', function () {
                     var next = root.getAttribute('data-mirror-theme') === 'light' ? 'dark' : 'light';
                     root.setAttribute('data-mirror-theme', next);
-                    localStorage.setItem('gpl_mirror_theme', next);
+                    root.setAttribute('data-color-mode', next);
+                    try { localStorage.setItem('gpl_mirror_theme', next); } catch (e) {}
                 });
             }
 
-            // Local snapshot caching + automatic background refresh
+            // Tab switching
+            document.querySelectorAll('.tab-btn').forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    var paneId = btn.getAttribute('data-tab-pane');
+                    document.querySelectorAll('.tab-btn').forEach(function (b) { b.classList.remove('active'); });
+                    document.querySelectorAll('.tab-pane').forEach(function (p) { p.classList.remove('active'); });
+                    btn.classList.add('active');
+                    var targetPane = document.getElementById(paneId);
+                    if (targetPane) targetPane.classList.add('active');
+                });
+            });
+
+            // Local snapshot caching & live background sync (with working status & rating)
             var modId = <%- JSON.stringify(String(targetDoc._id)).replace(/</g, '\\u003c') %>;
             var cacheKey = 'gpl_mirror_snapshot_' + modId;
             var statusEl = document.getElementById('mirrorSyncStatus');
 
-            function saveLocalSnapshot(payload) {
-                try {
-                    localStorage.setItem(cacheKey, JSON.stringify(payload));
-                } catch (e) {}
+            function applyMetricsToDOM(mod) {
+                if (!mod) return;
+                if (typeof mod.averageRating === 'number') {
+                    var rText = document.getElementById('mirrorRatingText');
+                    if (rText) rText.textContent = mod.averageRating.toFixed(1) + ' (' + (mod.ratingCount || 0) + ' reviews)';
+                }
+                if (mod.workingPercent !== null && mod.workingPercent !== undefined) {
+                    var wText = document.getElementById('mirrorWorkingText');
+                    var wBar = document.getElementById('mirrorWorkingBar');
+                    var totalW = Number(mod.workingYes || 0) + Number(mod.workingNo || 0);
+                    if (wText) wText.textContent = mod.workingPercent + '% Working (' + Number(mod.workingYes || 0) + '/' + totalW + ')';
+                    if (wBar) wBar.style.width = mod.workingPercent + '%';
+                }
+                var dlBtn = document.getElementById('mirrorPrimaryDownloadBtn');
+                if (dlBtn && mod.download && mod.download.primaryUrl) dlBtn.href = mod.download.primaryUrl;
+                var verBadge = document.getElementById('mirrorVersionBadge');
+                if (verBadge && mod.version) verBadge.textContent = 'v' + mod.version;
             }
 
-            saveLocalSnapshot({
-                id: modId,
-                version: <%- JSON.stringify(targetDoc.version || masterDoc.version || '').replace(/</g, '\\u003c') %>,
-                cachedAt: Date.now()
-            });
+            try {
+                var existingSnap = JSON.parse(localStorage.getItem(cacheKey) || 'null');
+                if (existingSnap && existingSnap.mod) applyMetricsToDOM(existingSnap.mod);
+            } catch (e) {}
 
             fetch('/api/embed/mod/' + encodeURIComponent(modId) + '.json')
                 .then(function (r) { return r.json(); })
                 .then(function (data) {
                     if (!data || !data.success || !data.mod) return;
-                    saveLocalSnapshot({ id: modId, etag: data.etag, mod: data.mod, cachedAt: Date.now() });
-                    var dlBtn = document.getElementById('mirrorPrimaryDownloadBtn');
-                    if (dlBtn && data.mod.download && data.mod.download.primaryUrl) {
-                        dlBtn.href = data.mod.download.primaryUrl;
-                    }
-                    var verBadge = document.getElementById('mirrorVersionBadge');
-                    if (verBadge && data.mod.version) {
-                        verBadge.textContent = 'v' + data.mod.version;
-                    }
-                    if (statusEl) {
-                        statusEl.textContent = 'Local snapshot synced (' + new Date().toLocaleTimeString() + ') • Auto-refresh active';
-                    }
+                    try { localStorage.setItem(cacheKey, JSON.stringify({ id: modId, etag: data.etag, mod: data.mod, cachedAt: Date.now() })); } catch (e) {}
+                    applyMetricsToDOM(data.mod);
+                    if (statusEl) statusEl.textContent = 'Local mirror synced (' + new Date().toLocaleTimeString() + ') • Working status & ratings cached';
                 })
                 .catch(function () {});
+
+            // Cached VPN Guard check
+            var vpnChip = document.getElementById('protVpnChip');
+            try {
+                var vpnCache = JSON.parse(localStorage.getItem('gpl_mirror_vpn_cache') || 'null');
+                if (vpnCache && (Date.now() - vpnCache.ts < 600000)) {
+                    if (vpnCache.isVpn) {
+                        if (vpnChip) vpnChip.innerHTML = '<i class="fas fa-exclamation-triangle" style="color:var(--red);"></i> VPN Detected';
+                        document.getElementById('mirrorVpnModal').classList.add('open');
+                    }
+                } else {
+                    fetch('/api/check-vpn').then(function (r) { return r.json(); }).then(function (d) {
+                        var isVpn = Boolean(d && d.isVpn);
+                        try { localStorage.setItem('gpl_mirror_vpn_cache', JSON.stringify({ isVpn: isVpn, ts: Date.now() })); } catch (e) {}
+                        if (isVpn) {
+                            if (vpnChip) vpnChip.innerHTML = '<i class="fas fa-exclamation-triangle" style="color:var(--red);"></i> VPN Detected';
+                            document.getElementById('mirrorVpnModal').classList.add('open');
+                        }
+                    }).catch(function () {});
+                }
+            } catch (e) {}
+
+            // Cached AdBlock Detection
+            window.addEventListener('load', function () {
+                if (window.AdBlockChecker && typeof window.AdBlockChecker.checkAdBlock === 'function') {
+                    window.AdBlockChecker.checkAdBlock().then(function (blocked) {
+                        var abChip = document.getElementById('protAdblockChip');
+                        try { localStorage.setItem('gpl_mirror_adblock_cache', JSON.stringify({ blocked: Boolean(blocked), ts: Date.now() })); } catch (e) {}
+                        if (blocked) {
+                            if (abChip) abChip.innerHTML = '<i class="fas fa-exclamation-circle" style="color:var(--red);"></i> AdBlock Active';
+                            document.getElementById('mirrorAdblockModal').classList.add('open');
+                        }
+                    }).catch(function () {});
+                }
+
+                // DevTools / Debugger Guard redirect to static lock page
+                if (sessionStorage.getItem('gpl_devtool_authorized') !== 'true' && window.DisableDevtool) {
+                    try {
+                        window.DisableDevtool({
+                            ondevtoolopen: function () {
+                                try {
+                                    sessionStorage.setItem('gpl_devtool_origin_url', window.location.href);
+                                    sessionStorage.setItem('gpl_devtool_locked', 'true');
+                                } catch (e) {}
+                                window.location.replace('/debugger-locked?from=' + encodeURIComponent(window.location.href));
+                            },
+                            ignore: ['resize', 'zoom'],
+                            disableMenu: false,
+                            interval: 600
+                        });
+                    } catch (e) {}
+                }
+            });
+
+            // Cached Multi-Language Translation
+            var langSel = document.getElementById('mirrorLangSelect');
+            if (langSel) {
+                var savedLang = localStorage.getItem('gpl_mirror_lang') || 'en';
+                langSel.value = savedLang;
+
+                function translateMirrorPage(targetLang) {
+                    if (!targetLang || targetLang === 'en') return;
+                    var dictKey = 'gpl_mirror_tr_' + targetLang;
+                    var cachedDict = {};
+                    try { cachedDict = JSON.parse(localStorage.getItem(dictKey) || '{}'); } catch (e) { cachedDict = {}; }
+
+                    var nodes = [];
+                    var texts = [];
+                    var walker = document.createTreeWalker(document.querySelector('.mirror-shell'), NodeFilter.SHOW_TEXT, null, false);
+                    var n;
+                    while ((n = walker.nextNode())) {
+                        if (!n.parentElement || n.parentElement.closest('.notranslate, script, style')) continue;
+                        var t = n.nodeValue.trim();
+                        if (t.length > 1) {
+                            if (cachedDict[t]) {
+                                n.nodeValue = n.nodeValue.replace(t, cachedDict[t]);
+                            } else {
+                                nodes.push({ node: n, orig: t });
+                                texts.push(t);
+                            }
+                        }
+                    }
+                    if (!texts.length) return;
+                    fetch('/api/translate', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ texts: texts.slice(0, 60), targetLanguage: targetLang })
+                    }).then(function (r) { return r.json(); }).then(function (d) {
+                        if (!d || !Array.isArray(d.translations)) return;
+                        d.translations.forEach(function (tr, i) {
+                            if (nodes[i] && tr) {
+                                cachedDict[nodes[i].orig] = tr;
+                                nodes[i].node.nodeValue = nodes[i].node.nodeValue.replace(nodes[i].orig, tr);
+                            }
+                        });
+                        try { localStorage.setItem(dictKey, JSON.stringify(cachedDict)); } catch (e) {}
+                    }).catch(function () {});
+                }
+
+                if (savedLang !== 'en') translateMirrorPage(savedLang);
+                langSel.addEventListener('change', function () {
+                    var val = langSel.value || 'en';
+                    localStorage.setItem('gpl_mirror_lang', val);
+                    if (val === 'en') window.location.reload();
+                    else translateMirrorPage(val);
+                });
+            }
         })();
     </script>
 </body>
