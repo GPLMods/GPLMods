@@ -371,24 +371,24 @@
             <!-- Masked Security Notice (Raw Cloud URL intentionally omitted to prevent direct copying) -->
             <div class="url-display-box">
                 <i class="fas fa-user-shield"></i>
-                <span>Protected 24-hour IP-bound gateway &bull; Bitly-masked redirection for <strong><%= typeof providerName !== 'undefined' && providerName ? providerName : destination %></strong></span>
+                <span><strong>This download link is valid for 24 hours</strong> for your current IP address &bull; Cloud Gateway for <strong><%= typeof providerName !== 'undefined' && providerName ? providerName : destination %></strong></span>
             </div>
         </div>
 
         <!-- Security Advisory -->
         <div class="security-checklist">
             <div class="security-title">
-                <i class="fas fa-exclamation-triangle"></i> Safe Browsing Advisory
+                <i class="fas fa-exclamation-triangle"></i> Safe Browsing &amp; 24-Hour Link Policy
             </div>
             <ul class="security-list">
-                <li>This external mirror is not hosted directly by GPL Mods.</li>
-                <li>Do not enter personal passwords or financial details on external landing pages.</li>
+                <li>This protected cloud download link is valid for <strong>24 hours</strong> on your IP address only.</li>
+                <li>Download starts automatically in <strong>10 seconds</strong>, or click <strong>Manual Download</strong> below (which cancels the auto-timer so your file only downloads once).</li>
                 <li>Ensure the downloaded file name matches <strong class="leave-filename-pill" style="max-width: 280px; vertical-align: middle;" title="<%= filename %>"><%= filename %></strong> before running or installing.</li>
             </ul>
         </div>
 
         <div class="countdown-indicator" id="autoRedirectBox">
-            Redirecting automatically in <span class="countdown-timer-num" id="countdownSecs">5</span> seconds...
+            Download starting automatically in <span class="countdown-timer-num" id="countdownSecs">10</span> seconds...
             <a href="javascript:void(0)" onclick="cancelAutoRedirect()" style="color: var(--gold, #FFD700); text-decoration: underline; margin-left: 8px;">Cancel Timer</a>
         </div>
 
@@ -397,26 +397,39 @@
             <a href="javascript:void(0)" onclick="window.smartGoBack('/')" data-fallback="/" class="btn-leave-back">
                 <i class="fas fa-arrow-left"></i> Stay on GPL Mods
             </a>
-            <a href="<%= typeof proceedUrl !== 'undefined' ? proceedUrl : targetUrl %>" id="proceedBtn" class="btn-leave-proceed" rel="noopener noreferrer">
-                Continue to <%= typeof providerName !== 'undefined' && providerName ? providerName : destination %> <i class="fas fa-external-link-alt"></i>
+            <a href="<%= typeof proceedUrl !== 'undefined' ? proceedUrl : targetUrl %>" id="proceedBtn" class="btn-leave-proceed" rel="noopener noreferrer" onclick="return handleManualDownloadClick(event)">
+                <i class="fas fa-download"></i> Manual Download (<%= typeof providerName !== 'undefined' && providerName ? providerName : destination %>)
             </a>
         </div>
     </div>
 </main>
 
 <script>
-    // Global immediately declared handler so inline onclick="cancelAutoRedirect()" never throws ReferenceError
+    // Global immediately declared handler so inline onclick hooks never throw ReferenceError
     window._leaveRedirectTimer = null;
-    window.cancelAutoRedirect = function() {
+    window._manualDownloadStarted = false;
+
+    window.cancelAutoRedirect = function(customMessage) {
         if (window._leaveRedirectTimer) {
             clearInterval(window._leaveRedirectTimer);
             window._leaveRedirectTimer = null;
         }
         var boxEl = document.getElementById('autoRedirectBox');
         if (boxEl) {
-            boxEl.innerHTML = '<span style="color: #888;"><i class="fas fa-pause-circle"></i> Automatic redirection paused. Click below to continue.</span>';
+            boxEl.innerHTML = customMessage || '<span style="color: #888;"><i class="fas fa-pause-circle"></i> Automatic download timer paused. Click Manual Download below when ready.</span>';
         }
     };
+
+    window.handleManualDownloadClick = function() {
+        window._manualDownloadStarted = true;
+        window.cancelAutoRedirect('<span style="color: #22c55e; font-weight: 700;"><i class="fas fa-check-circle"></i> Manually downloaded &bull; Automatic countdown timer stopped (will not auto-download again).</span>');
+        var btn = document.getElementById('proceedBtn');
+        if (btn) {
+            btn.innerHTML = '<i class="fas fa-check-circle"></i> Manually Downloaded';
+        }
+        return true;
+    };
+
     // Compatibility alias in case "auto detect" was referenced
     window.autoDetect = window.cancelAutoRedirect;
     window.cancelRedirect = window.cancelAutoRedirect;
@@ -424,8 +437,9 @@
 
 <script>
     (function() {
-        var secondsLeft = 5;
+        var secondsLeft = 10;
         var timerEl = document.getElementById('countdownSecs');
+        var boxEl = document.getElementById('autoRedirectBox');
         var targetUrl = <%- JSON.stringify((typeof proceedUrl !== 'undefined' ? proceedUrl : targetUrl) || '') %>;
         if (!targetUrl) {
             var proceedBtn = document.getElementById('proceedBtn');
@@ -433,6 +447,11 @@
         }
 
         window._leaveRedirectTimer = setInterval(function() {
+            if (window._manualDownloadStarted) {
+                clearInterval(window._leaveRedirectTimer);
+                window._leaveRedirectTimer = null;
+                return;
+            }
             secondsLeft--;
             if (timerEl) {
                 timerEl.textContent = secondsLeft;
@@ -440,7 +459,12 @@
             if (secondsLeft <= 0) {
                 clearInterval(window._leaveRedirectTimer);
                 window._leaveRedirectTimer = null;
-                window.location.href = targetUrl;
+                if (!window._manualDownloadStarted) {
+                    if (boxEl) {
+                        boxEl.innerHTML = '<span style="color: var(--gold, #FFD700); font-weight: 700;"><i class="fas fa-bolt"></i> Auto-starting download now...</span>';
+                    }
+                    window.location.href = targetUrl;
+                }
             }
         }, 1000);
     })();

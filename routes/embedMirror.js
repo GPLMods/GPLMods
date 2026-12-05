@@ -85,32 +85,32 @@ async function resolveModAndVariants(identifier, categoryParam = null, variantPa
 function buildMirrorLinks(targetDoc, clientIp, baseUrl) {
     const fileId = String(targetDoc._id);
     const displayName = targetDoc.name || 'Mod Release';
+    const hasB2File = Boolean(targetDoc.fileKey && targetDoc.fileKey !== 'external-link');
+    const hasExplicitExternal = Boolean(targetDoc.externalDownloadUrl && String(targetDoc.externalDownloadUrl).trim() !== '');
 
     let primaryUrl = '';
-    let primaryKind = 'direct';
-    let providerName = 'GPLMods Fast CDN';
+    let primaryKind = 'direct-b2';
+    let providerName = 'GPLCloud';
 
     if (targetDoc.isMultiPart) {
         primaryUrl = `${baseUrl}/mods/${encodeURIComponent(fileId)}/parts`;
         primaryKind = 'parts';
         providerName = 'Multi-Part Mirror';
-    } else if (targetDoc.externalDownloadUrl && !targetDoc.fileKey) {
-        providerName = detectCloudProviderName(targetDoc.externalDownloadUrl, 'Cloud Mirror');
+    } else if (hasExplicitExternal || (!hasB2File && targetDoc.directDownloadUrl)) {
+        const rawCloud = targetDoc.externalDownloadUrl || targetDoc.directDownloadUrl;
+        providerName = detectCloudProviderName(rawCloud, hasExplicitExternal ? 'External Distributor Site' : 'Cloud Mirror');
         const t = createIpBoundToken({
             kind: 'leave',
-            u: targetDoc.externalDownloadUrl,
+            u: rawCloud,
             n: displayName,
             p: providerName
         }, clientIp);
         primaryUrl = `${baseUrl}/leave?t=${encodeURIComponent(t)}`;
         primaryKind = 'masked-cloud';
     } else {
-        const dlt = createIpBoundToken({
-            kind: 'download',
-            fileId
-        }, clientIp);
-        primaryUrl = `${baseUrl}/download-file/${encodeURIComponent(fileId)}?dlt=${encodeURIComponent(dlt)}`;
-        primaryKind = 'ip-bound-direct';
+        primaryUrl = `${baseUrl}/download-file/${encodeURIComponent(fileId)}`;
+        primaryKind = 'direct-b2';
+        providerName = 'GPLCloud';
     }
 
     const mirrors = (Array.isArray(targetDoc.alternativeLinks) ? targetDoc.alternativeLinks : [])
@@ -130,6 +130,23 @@ function buildMirrorLinks(targetDoc, clientIp, baseUrl) {
         });
 
     return { primaryUrl, primaryKind, providerName, mirrors };
+}
+
+function buildRatingAndWorkingMetrics(targetDoc, masterDoc) {
+    const yes = Number(targetDoc.workingVoteCount ?? masterDoc.workingVoteCount ?? targetDoc.workingYes ?? 0);
+    const no = Number(targetDoc.notWorkingVoteCount ?? masterDoc.notWorkingVoteCount ?? targetDoc.workingNo ?? 0);
+    const totalVotes = yes + no;
+    const workingPercent = totalVotes > 0 ? Math.round((yes / totalVotes) * 100) : null;
+    const averageRating = Number(targetDoc.averageRating ?? masterDoc.averageRating ?? 0);
+    const ratingCount = Number(targetDoc.ratingCount ?? masterDoc.ratingCount ?? 0);
+    return {
+        workingYes: yes,
+        workingNo: no,
+        totalVotes,
+        workingPercent,
+        averageRating: Number.isFinite(averageRating) ? averageRating : 0,
+        ratingCount: Number.isFinite(ratingCount) ? ratingCount : 0
+    };
 }
 
 /**
@@ -167,6 +184,7 @@ router.get('/api/embed/mod/:id.json', async (req, res) => {
         ]);
 
         const links = buildMirrorLinks(targetDoc, clientIp, baseUrl);
+        const metrics = buildRatingAndWorkingMetrics(targetDoc, masterDoc);
         const mainPageUrl = `${baseUrl}/mods/${encodeURIComponent(masterDoc.category || 'android')}/${encodeURIComponent(masterDoc.slug || String(masterDoc._id))}${targetDoc.isVariant ? '/' + encodeURIComponent(String(targetDoc._id)) : ''}`;
         const mirrorUrl = `${baseUrl}/embed/mod/${encodeURIComponent(String(targetDoc._id))}`;
 
@@ -182,6 +200,11 @@ router.get('/api/embed/mod/:id.json', async (req, res) => {
             certification: targetDoc.certification || 'none',
             fileSizeFormatted: formatBytesReadable(targetDoc.fileSize),
             downloads: Number(targetDoc.downloads || 0),
+            averageRating: metrics.averageRating,
+            ratingCount: metrics.ratingCount,
+            workingPercent: metrics.workingPercent,
+            workingYes: metrics.workingYes,
+            workingNo: metrics.workingNo,
             modDescription: targetDoc.modDescription || masterDoc.modDescription || '',
             modFeatures: targetDoc.modFeatures || masterDoc.modFeatures || '',
             officialDescription: targetDoc.officialDescription || masterDoc.officialDescription || '',
@@ -260,9 +283,11 @@ async function renderEmbedMirrorHandler(req, res) {
         ]);
 
         const links = buildMirrorLinks(targetDoc, clientIp, baseUrl);
+        const metrics = buildRatingAndWorkingMetrics(targetDoc, masterDoc);
         const mainPageUrl = `${baseUrl}/mods/${encodeURIComponent(masterDoc.category || 'android')}/${encodeURIComponent(masterDoc.slug || String(masterDoc._id))}${targetDoc.isVariant ? '/' + encodeURIComponent(String(targetDoc._id)) : ''}`;
 
-        res.set('Cache-Control', 'private, no-store');
+        res.set('Cache-Control', 'public, max-age=120, stale-while-revalidate=600');
+        res.set('Referrer-Policy', 'no-referrer-when-downgrade');
         return res.render('pages/embed-mirror', {
             baseUrl,
             mainPageUrl,
@@ -272,6 +297,7 @@ async function renderEmbedMirrorHandler(req, res) {
             iconUrl,
             screenshotUrls,
             links,
+            metrics,
             fileSizeFormatted: formatBytesReadable(targetDoc.fileSize)
         });
     } catch (err) {

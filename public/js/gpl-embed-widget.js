@@ -56,6 +56,13 @@
         var accent = isLight ? '#B8860B' : '#FFD700';
         var btnInk = isLight ? '#FFFFFF' : '#111111';
 
+        var ratingPill = (typeof mod.averageRating === 'number' && mod.averageRating > 0)
+            ? '<span style="padding:2px 8px;border-radius:999px;background:' + subBg + ';color:' + accent + ';font-weight:700;">&#9733; ' + mod.averageRating.toFixed(1) + ' (' + (mod.ratingCount || 0) + ')</span>'
+            : '';
+        var workingPill = (typeof mod.workingPercent === 'number')
+            ? '<span style="padding:2px 8px;border-radius:999px;background:' + subBg + ';color:#22c55e;font-weight:700;">' + mod.workingPercent + '% Working</span>'
+            : '';
+
         container.innerHTML =
             '<div style="box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif;background:' + bg + ';color:' + ink + ';border:1px solid ' + border + ';border-radius:14px;padding:14px 16px;max-width:440px;width:100%;box-shadow:0 8px 24px rgba(0,0,0,0.18);">' +
                 '<div style="display:flex;gap:12px;align-items:center;">' +
@@ -66,6 +73,8 @@
                             '<span style="padding:2px 8px;border-radius:999px;background:' + subBg + ';border:1px solid ' + accent + ';color:' + accent + ';font-weight:700;">v' + escapeHtml(mod.version || 'Latest') + '</span>' +
                             '<span style="padding:2px 8px;border-radius:999px;background:' + subBg + ';color:' + muted + ';">' + escapeHtml((mod.category || 'mod').toUpperCase()) + '</span>' +
                             '<span style="padding:2px 8px;border-radius:999px;background:' + subBg + ';color:' + muted + ';">' + escapeHtml(mod.fileSizeFormatted || '') + '</span>' +
+                            ratingPill +
+                            workingPill +
                         '</div>' +
                     '</div>' +
                 '</div>' +

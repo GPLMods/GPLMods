@@ -167,21 +167,39 @@
                                                 Date(user.dateOfBirth).getTime(); const age_dt=new Date(diff_ms);
                                                 userAge=Math.abs(age_dt.getUTCFullYear() - 1970); } %>
 
-                                                <% const securedMainDl=(typeof createSecuredDownloadLink==='function' )
-                                                    ? createSecuredDownloadLink(file._id) :
-                                                    `/download-file/${file._id}`; let mainDownloadUrl=securedMainDl; let
-                                                    isMainAdSupported=false; if (showAds) { if (file.customAdLink) {
-                                                    mainDownloadUrl=(typeof createSecuredLeaveLink==='function' ) ?
-                                                    createSecuredLeaveLink(file.customAdLink, file.name, 'Ad Mirror' ) :
-                                                    `/leave?url=${encodeURIComponent(file.customAdLink)}&name=${encodeURIComponent(file.name)}`;
-                                                    isMainAdSupported=true; } else if (linkvertiseEnabled &&
-                                                    !isUploaderDistributor && !file.isMultiPart) { const
-                                                    fullDownloadRoute=`${baseUrl}${securedMainDl}`; const
-                                                    adLink=generateAdLink(fullDownloadRoute); mainDownloadUrl=(typeof
-                                                    createSecuredLeaveLink==='function' ) ?
-                                                    createSecuredLeaveLink(adLink, file.name, 'Download Mirror' ) :
-                                                    `/leave?url=${encodeURIComponent(adLink)}&name=${encodeURIComponent(file.name)}`;
-                                                    isMainAdSupported=true; } } %>
+                                                <%
+                                                    const hasB2MainFile = Boolean(file.fileKey && file.fileKey !== 'external-link');
+                                                    const hasExplicitExternalMain = Boolean(file.externalDownloadUrl && String(file.externalDownloadUrl).trim() !== '');
+                                                    const hasCloudOnlyFallback = Boolean(!hasB2MainFile && ((file.directDownloadUrl && String(file.directDownloadUrl).trim() !== '') || file.fileKey === 'external-link'));
+                                                    const hasMainCloudLink = hasExplicitExternalMain || hasCloudOnlyFallback;
+
+                                                    const directB2Url = `/download-file/${encodeURIComponent(String(file._id))}`;
+                                                    const securedMainDl = hasMainCloudLink
+                                                        ? ((typeof createSecuredDownloadLink === 'function')
+                                                            ? createSecuredDownloadLink(file._id)
+                                                            : directB2Url)
+                                                        : directB2Url;
+                                                    let mainDownloadUrl = securedMainDl;
+                                                    let isMainAdSupported = false;
+                                                    const distributorProviderLabel = isUploaderDistributor ? 'External Distributor Site' : 'External Download Site';
+
+                                                    if (file.customAdLink && showAds) {
+                                                        mainDownloadUrl = (typeof createSecuredLeaveLink === 'function')
+                                                            ? createSecuredLeaveLink(file.customAdLink, file.name, distributorProviderLabel)
+                                                            : `/leave?url=${encodeURIComponent(file.customAdLink)}&name=${encodeURIComponent(file.name)}`;
+                                                        isMainAdSupported = true;
+                                                    } else if (hasMainCloudLink) {
+                                                        const rawCloudUrl = file.externalDownloadUrl || (!hasB2MainFile ? file.directDownloadUrl : '') || `${baseUrl}${securedMainDl}`;
+                                                        let finalCloudUrl = rawCloudUrl;
+                                                        if (showAds && linkvertiseEnabled && !isUploaderDistributor) {
+                                                            finalCloudUrl = generateAdLink(rawCloudUrl);
+                                                            isMainAdSupported = true;
+                                                        }
+                                                        mainDownloadUrl = (typeof createSecuredLeaveLink === 'function')
+                                                            ? createSecuredLeaveLink(finalCloudUrl, file.name, isUploaderDistributor ? 'External Distributor Site' : '')
+                                                            : `/leave?url=${encodeURIComponent(finalCloudUrl)}&name=${encodeURIComponent(file.name)}`;
+                                                    }
+                                                %>
 
                                                     <% if (typeof isCrawler !=='undefined' && isCrawler) { %>
                                                         <div class="crawler-download-hidden"
@@ -216,20 +234,22 @@
                                                                                             file.downloadParts.length %>
                                                                                             parts)</span>
                                                                                 </a>
-                                                                                <% } else if (file.externalDownloadUrl)
+                                                                                <% } else if (hasExplicitExternalMain || (hasCloudOnlyFallback && isUploaderDistributor))
                                                                                     { %>
                                                                                     <!-- Secured 24h IP-bound external download link -->
-                                                                                    <a href="<%= securedMainDl %>"
+                                                                                    <a href="<%= mainDownloadUrl %>"
                                                                                         rel="nofollow"
                                                                                         class="download-button"
                                                                                         style="text-align: center;">
                                                                                         <i class="fas fa-external-link-alt"
                                                                                             style="margin-right: 10px;"></i>
-                                                                                        External
-                                                                                        Download
+                                                                                        External Download
+                                                                                        <span style="display: block; font-size: 0.58em; font-weight: 600; opacity: 0.9; margin-top: 3px;">
+                                                                                            <%= isUploaderDistributor ? 'External Distributor Site' : 'External Download Link' %>
+                                                                                        </span>
                                                                                     </a>
                                                                                     <% } else { %>
-                                                                                        <!-- Standard Single-File Download from B2 -->
+                                                                                        <!-- Standard Single-File Download from B2 (GPLCloud) -->
                                                                                         <a href="<%= mainDownloadUrl %>"
                                                                                             rel="nofollow"
                                                                                             class="download-button"
@@ -239,6 +259,9 @@
                                                                                             Download (<%=
                                                                                                 formatBytes(file.fileSize)
                                                                                                 %>)
+                                                                                            <span style="display: block; font-size: 0.58em; font-weight: 600; opacity: 0.9; margin-top: 3px;">
+                                                                                                <i class="fas fa-cloud" style="margin-right: 4px;"></i><%= hasB2MainFile ? 'Downloaded from GPLCloud' : 'Cloud Mirror' %>
+                                                                                            </span>
                                                                                         </a>
                                                                                         <% } %>
                                                                                             <% } else { %>
@@ -323,18 +346,18 @@
                                                                                                                             parts)
                                                                                                                     </span>
                                                                                                                 </a>
-                                                                                                                <% } else
-                                                                                                                    if
-                                                                                                                    (file.externalDownloadUrl)
+                                                                                                                <% } else if (hasExplicitExternalMain || (hasCloudOnlyFallback && isUploaderDistributor))
                                                                                                                     { %>
-                                                                                                                    <a href="<%= securedMainDl %>"
+                                                                                                                    <a href="<%= mainDownloadUrl %>"
                                                                                                                         rel="nofollow"
                                                                                                                         class="download-button"
                                                                                                                         style="text-align: center;">
                                                                                                                         <i class="fas fa-external-link-alt"
                                                                                                                             style="margin-right: 10px;"></i>
-                                                                                                                        External
-                                                                                                                        Download
+                                                                                                                        External Download
+                                                                                                                        <span style="display: block; font-size: 0.58em; font-weight: 600; opacity: 0.9; margin-top: 3px;">
+                                                                                                                            <%= isUploaderDistributor ? 'External Distributor Site' : 'External Download Link' %>
+                                                                                                                        </span>
                                                                                                                     </a>
                                                                                                                     <% } else
                                                                                                                         {
@@ -350,6 +373,9 @@
                                                                                                                             <%= formatBytes(file.fileSize)
                                                                                                                                 %>
                                                                                                                                 )
+                                                                                                                            <span style="display: block; font-size: 0.58em; font-weight: 600; opacity: 0.9; margin-top: 3px;">
+                                                                                                                                <i class="fas fa-cloud" style="margin-right: 4px;"></i><%= hasB2MainFile ? 'Downloaded from GPLCloud' : 'Cloud Mirror' %>
+                                                                                                                            </span>
                                                                                                                         </a>
                                                                                                                         <% }
                                                                                                                             %>
@@ -359,60 +385,30 @@
                                                                                                             <% } else {
                                                                                                                 %>
                                                                                                                 <!-- === NOT AN 18+ FILE: Just show normal buttons === -->
-                                                                                                                <% if
-                                                                                                                    (file.isMultiPart)
-                                                                                                                    { %>
-                                                                                                                    <a href="/mods/<%= file._id %>/parts"
-                                                                                                                        class="download-button"
-                                                                                                                        style="text-align: center;">
-                                                                                                                        <i class="fas fa-external-link-alt"
-                                                                                                                            style="margin-right: 10px;"></i>
-                                                                                                                        View
-                                                                                                                        Download
-                                                                                                                        Links
-                                                                                                                        <span
-                                                                                                                            style="display: block; font-size: 0.6em; font-weight: normal; margin-top: 5px;">(File
-                                                                                                                            is
-                                                                                                                            split
-                                                                                                                            into
-                                                                                                                            <%= file.downloadParts.length
-                                                                                                                                %>
-                                                                                                                                parts)
+                                                                                                                <% if (file.isMultiPart) { %>
+                                                                                                                    <a href="/mods/<%= file._id %>/parts" class="download-button" style="text-align: center;">
+                                                                                                                        <i class="fas fa-external-link-alt" style="margin-right: 10px;"></i>
+                                                                                                                        View Download Links
+                                                                                                                        <span style="display: block; font-size: 0.6em; font-weight: normal; margin-top: 5px;">(File is split into <%= file.downloadParts.length %> parts)</span>
+                                                                                                                    </a>
+                                                                                                                <% } else if (hasExplicitExternalMain || (hasCloudOnlyFallback && isUploaderDistributor)) { %>
+                                                                                                                    <a href="<%= mainDownloadUrl %>" rel="nofollow" class="download-button" style="text-align: center;">
+                                                                                                                        <i class="fas fa-external-link-alt" style="margin-right: 10px;"></i>
+                                                                                                                        External Download
+                                                                                                                        <span style="display: block; font-size: 0.58em; font-weight: 600; opacity: 0.9; margin-top: 3px;">
+                                                                                                                            <%= isUploaderDistributor ? 'External Distributor Site' : 'External Download Link' %>
                                                                                                                         </span>
                                                                                                                     </a>
-                                                                                                                    <% } else
-                                                                                                                        if
-                                                                                                                        (file.externalDownloadUrl)
-                                                                                                                        {
-                                                                                                                        %>
-                                                                                                                        <a href="<%= securedMainDl %>"
-                                                                                                                            rel="nofollow"
-                                                                                                                            class="download-button"
-                                                                                                                            style="text-align: center;">
-                                                                                                                            <i class="fas fa-external-link-alt"
-                                                                                                                                style="margin-right: 10px;"></i>
-                                                                                                                            External
-                                                                                                                            Download
-                                                                                                                        </a>
-                                                                                                                        <% } else
-                                                                                                                            {
-                                                                                                                            %>
-                                                                                                                            <a href="<%= mainDownloadUrl %>"
-                                                                                                                                rel="nofollow"
-                                                                                                                                class="download-button"
-                                                                                                                                style="text-align: center;">
-                                                                                                                                <i class="fas fa-download"
-                                                                                                                                    style="margin-right: 10px;"></i>
-                                                                                                                                Download
-                                                                                                                                (
-                                                                                                                                <%= formatBytes(file.fileSize)
-                                                                                                                                    %>
-                                                                                                                                    )
-                                                                                                                            </a>
-                                                                                                                            <% }
-                                                                                                                                %>
-                                                                                                                                <% }
-                                                                                                                                    %>
+                                                                                                                <% } else { %>
+                                                                                                                    <a href="<%= mainDownloadUrl %>" rel="nofollow" class="download-button" style="text-align: center;">
+                                                                                                                        <i class="fas fa-download" style="margin-right: 10px;"></i>
+                                                                                                                        Download (<%= formatBytes(file.fileSize) %>)
+                                                                                                                        <span style="display: block; font-size: 0.58em; font-weight: 600; opacity: 0.9; margin-top: 3px;">
+                                                                                                                            <i class="fas fa-cloud" style="margin-right: 4px;"></i><%= hasB2MainFile ? 'Downloaded from GPLCloud' : 'Cloud Mirror' %>
+                                                                                                                        </span>
+                                                                                                                    </a>
+                                                                                                                <% } %>
+                                                                                                            <% } %>
                                                                                                                                     <!-- ========================================================= -->
                                                             </div>
 
@@ -506,31 +502,7 @@
                                                                                 <% }) %>
                                                                     </div>
 
-                                                                    <% if (typeof showAds !=='undefined' && showAds &&
-                                                                        !isUploaderDistributor) { %>
-                                                                        <!-- Linkvertise API for Alternative Mirrors (Free Users Only) -->
-                                                                        <script
-                                                                            src="https://publisher.linkvertise.com/cdn/linkvertise.js"></script>
-                                                                        <script>
-                                                                            (function () {
-                                                                                var pubId = <%= (typeof linkvertiseId !== 'undefined' && linkvertiseId) ? linkvertiseId : 5373913 %>;
-                                                                                function initLinkvertise() {
-                                                                                    if (typeof linkvertise === 'function') {
-                                                                                        try {
-                                                                                            linkvertise(pubId, { whitelist: [], blacklist: ["https://gplmods.webredirect.org/"] });
-                                                                                        } catch (e) {
-                                                                                            console.warn("[Linkvertise API] Notice:", e);
-                                                                                        }
-                                                                                    }
-                                                                                }
-                                                                                if (typeof linkvertise === 'function') {
-                                                                                    initLinkvertise();
-                                                                                } else {
-                                                                                    window.addEventListener('load', initLinkvertise);
-                                                                                }
-                                                                            })();
-                                                                        </script>
-                                                                        <% } %>
+                                                                    <!-- Cloud mirrors already use explicit generateAdLink() + /leave gateway for free users; global linkvertise.js page-interceptor removed so screenshot gallery & non-cloud buttons never trigger Linkvertise -->
                                                                 </div>
                                                                 <% } %>
                                                                     <!-- =================================================== -->
@@ -725,9 +697,10 @@
                                                                                                     TrollStore, and
                                                                                                     more!</p>
                                                                                                 <a href="/membership"
-                                                                                                    class="btn btn-primary"
-                                                                                                    style="padding: 8px 15px; font-size: 0.85em; width: 100%;">Upgrade
-                                                                                                    to Premium</a>
+                                                                                                    class="btn btn-primary ios-upgrade-cta"
+                                                                                                    style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 18px; font-size: 0.9em; width: 100%; border-radius: 10px; background: linear-gradient(135deg, var(--gold, #FFD700), #e5a900); color: #111111 !important; font-weight: 800; text-decoration: none; box-sizing: border-box; box-shadow: 0 4px 16px rgba(255, 215, 0, 0.3);">
+                                                                                                    <i class="fas fa-crown"></i> Upgrade to Premium
+                                                                                                </a>
                                                                                             </div>
                                                                                             <% } %>
                                                                             </div>
@@ -757,14 +730,24 @@
                                                                                                     class="fas fa-share-alt"></i>
                                                                                                 Share Mod
                                                                                             </button>
+                                                                                            <%
+                                                                                                const embedRole = user ? String(user.role || '').toLowerCase() : '';
+                                                                                                const embedMembership = user ? String(user.membership || '').toLowerCase() : '';
+                                                                                                const canUseEmbedMirror = Boolean(user && (
+                                                                                                    ['developer', 'gpldeveloper'].includes(embedMembership) ||
+                                                                                                    ['distributor', 'admin', 'owner', 'support'].includes(embedRole)
+                                                                                                ));
+                                                                                            %>
+                                                                                            <% if (canUseEmbedMirror) { %>
                                                                                             <button type="button"
-                                                                                                class="action-btn"
+                                                                                                class="action-btn gpl-embed-trigger-btn"
                                                                                                 onclick="openEmbedMirrorModal()"
-                                                                                                style="border-color: rgba(255, 215, 0, 0.4); color: var(--gold);">
+                                                                                                style="border-color: rgba(255, 215, 0, 0.45); color: var(--gold); width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;">
                                                                                                 <i
                                                                                                     class="fas fa-code"></i>
                                                                                                 Get It on GPLMods
                                                                                             </button>
+                                                                                            <% } %>
                                                                                             <% if (user) { %>
                                                                                                 <form
                                                                                                     class="wishlist-action"
@@ -1760,11 +1743,15 @@
                                             <!-- Screenshots Tab -->
                                             <div id="screenshots" class="tab-content">
                                                 <h2>Screenshots</h2>
-                                                <div class="screenshot-gallery">
-                                                    <% file.screenshotUrls.forEach(url=> { %>
-                                                        <a href="<%= url %>" target="_blank"><img src="<%= url %>"
-                                                                alt="Screenshot of <%= file.name %>"></a>
-                                                        <% }) %>
+                                                <div class="screenshot-gallery gpl-ss-gallery" data-ss-title="<%= file.name %> Screenshots" oncontextmenu="return false;">
+                                                    <% file.screenshotUrls.forEach((url, idx) => { %>
+                                                        <div class="gpl-ss-card" data-ss-src="<%= url %>" data-ss-index="<%= idx %>" role="button" tabindex="0" aria-label="View screenshot <%= idx + 1 %> fullscreen">
+                                                            <img src="<%= url %>" alt="Screenshot of <%= file.name %>" class="gpl-ss-protected-img" draggable="false" loading="lazy">
+                                                            <div class="gpl-ss-shield">
+                                                                <span class="gpl-ss-zoom-badge"><i class="fas fa-expand-alt"></i></span>
+                                                            </div>
+                                                        </div>
+                                                    <% }) %>
                                                 </div>
                                             </div>
 
@@ -3090,23 +3077,23 @@
 
                     const modal = document.createElement('div');
                     modal.id = 'gplEmbedMirrorModal';
-                    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;';
+                    modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.78);backdrop-filter:blur(6px);z-index:99999;display:flex;align-items:center;justify-content:center;padding:12px;overflow-y:auto;box-sizing:border-box;';
                     modal.innerHTML =
-                        '<div style="background:var(--surface, #141414);color:var(--text-primary, #fff);border:1px solid var(--gold, #FFD700);border-radius:16px;padding:22px;max-width:540px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,0.6);">' +
-                        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
-                        '<h3 style="margin:0;font-size:1.15rem;"><i class="fas fa-code" style="color:var(--gold);"></i> Embed Static Download Mirror</h3>' +
-                        '<button type="button" id="closeEmbedMirrorModal" style="background:transparent;border:none;color:var(--text-secondary);font-size:1.3rem;cursor:pointer;">&times;</button>' +
+                        '<div style="background:var(--surface, #141414);color:var(--text-primary, #fff);border:1.5px solid var(--gold, #FFD700);border-radius:16px;padding:18px;max-width:520px;width:100%;max-height:92dvh;overflow-y:auto;box-sizing:border-box;box-shadow:0 20px 50px rgba(0,0,0,0.65);">' +
+                        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:10px;">' +
+                        '<h3 style="margin:0;font-size:1.08rem;line-height:1.35;display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><i class="fas fa-code" style="color:var(--gold);"></i> <span>Embed Static Download Mirror</span></h3>' +
+                        '<button type="button" id="closeEmbedMirrorModal" aria-label="Close modal" style="background:rgba(255,255,255,0.08);border:1px solid rgba(255,255,255,0.16);border-radius:8px;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;color:var(--text-secondary, #aaa);font-size:1.15rem;cursor:pointer;flex-shrink:0;">&times;</button>' +
                         '</div>' +
-                        '<p style="font-size:0.86rem;color:var(--text-secondary);margin-bottom:12px;">Add a lightweight <strong>Get It on GPLMods</strong> download mirror card to your website. It caches release metadata locally and auto-updates cleanly.</p>' +
-                        '<label style="font-size:0.78rem;font-weight:700;display:block;margin-bottom:4px;">Direct Static Mirror Page</label>' +
-                        '<div style="display:flex;gap:8px;margin-bottom:12px;">' +
-                        '<input type="text" readonly value="' + mirrorUrl + '" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--border-color, #333);background:var(--surface-secondary, #0a0a0a);color:var(--text-primary, #fff);font-size:0.82rem;">' +
-                        '<a href="' + mirrorUrl + '" target="_blank" class="btn btn-secondary" style="padding:8px 12px;border-radius:8px;text-decoration:none;font-size:0.82rem;">Preview</a>' +
+                        '<p style="font-size:0.85rem;color:var(--text-secondary, #b8bcc8);margin-bottom:14px;line-height:1.5;">Add a lightweight <strong>Get It on GPLMods</strong> download mirror card to your website. It caches release metadata locally and auto-updates cleanly.</p>' +
+                        '<label style="font-size:0.78rem;font-weight:700;display:block;margin-bottom:6px;">Direct Static Mirror Page</label>' +
+                        '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;width:100%;box-sizing:border-box;">' +
+                        '<input type="text" readonly value="' + mirrorUrl + '" style="flex:1 1 210px;min-width:0;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--border-color, #333);background:var(--surface-secondary, #0a0a0a);color:var(--text-primary, #fff);font-size:0.82rem;">' +
+                        '<a href="' + mirrorUrl + '" target="_blank" rel="noopener" class="btn btn-secondary" style="flex:0 0 auto;padding:10px 16px;border-radius:10px;text-decoration:none;font-size:0.84rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;"><i class="fas fa-external-link-alt"></i> Preview</a>' +
                         '</div>' +
-                        '<label style="font-size:0.78rem;font-weight:700;display:block;margin-bottom:4px;">Website Auto-Refresh Embed Code</label>' +
-                        '<textarea id="gplEmbedSnippetArea" readonly rows="3" style="width:100%;padding:10px;border-radius:8px;border:1px solid var(--border-color, #333);background:var(--surface-secondary, #0a0a0a);color:var(--text-primary, #fff);font-size:0.8rem;font-family:monospace;"></textarea>' +
-                        '<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;">' +
-                        '<button type="button" id="copyEmbedSnippetBtn" class="btn btn-primary" style="padding:9px 18px;border-radius:8px;font-weight:700;">Copy Embed Code</button>' +
+                        '<label style="font-size:0.78rem;font-weight:700;display:block;margin-bottom:6px;">Website Auto-Refresh Embed Code</label>' +
+                        '<textarea id="gplEmbedSnippetArea" readonly rows="4" style="width:100%;min-width:0;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--border-color, #333);background:var(--surface-secondary, #0a0a0a);color:var(--text-primary, #fff);font-size:0.78rem;line-height:1.45;font-family:monospace;resize:vertical;"></textarea>' +
+                        '<div style="display:flex;justify-content:flex-end;gap:10px;margin-top:14px;flex-wrap:wrap;">' +
+                        '<button type="button" id="copyEmbedSnippetBtn" class="btn btn-primary" style="width:100%;padding:11px 18px;border-radius:10px;font-weight:800;font-size:0.9rem;border:none;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;"><i class="fas fa-copy"></i> Copy Embed Code</button>' +
                         '</div>' +
                         '</div>';
                     document.body.appendChild(modal);
