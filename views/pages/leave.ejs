@@ -325,16 +325,23 @@
     }
 </style>
 
+<% const isGplCloudMode = typeof isGplCloud !== 'undefined' && Boolean(isGplCloud); %>
+<% const resolvedProvider = (typeof providerName !== 'undefined' && providerName) ? providerName : destination; %>
 <main class="leave-page-wrapper">
     <div class="leave-card">
         <div class="leave-badge">
-            <i class="fas fa-shield-alt"></i> External Redirection Gateway
+            <i class="fas <%= isGplCloudMode ? 'fa-cloud' : 'fa-shield-alt' %>"></i>
+            <%= isGplCloudMode ? 'GPLCloud Direct Storage Vault' : 'External Redirection Gateway' %>
         </div>
 
         <div class="leave-header">
-            <h1>Leaving GPL Mods</h1>
+            <h1><%= isGplCloudMode ? 'Downloaded from GPLCloud' : 'Leaving GPL Mods' %></h1>
             <p>
-                You are about to be redirected to an external host or distributor's link to complete your download.
+                <% if (isGplCloudMode) { %>
+                    Your direct Backblaze B2 / <strong>GPLCloud</strong> file transfer is verified and locked to your IP address below.
+                <% } else { %>
+                    You are about to be redirected to an external host or distributor's link to complete your download.
+                <% } %>
             </p>
         </div>
 
@@ -359,19 +366,19 @@
                         <i class="fas fa-cloud"></i>
                     </div>
                     <div class="info-meta">
-                        <div class="info-meta-label">Cloud Provider</div>
-                        <div class="info-meta-value"><%= typeof providerName !== 'undefined' && providerName ? providerName : destination %></div>
+                        <div class="info-meta-label"><%= isGplCloudMode ? 'Download Source' : 'Cloud Provider' %></div>
+                        <div class="info-meta-value"><%= resolvedProvider %></div>
                     </div>
                 </div>
                 <div class="destination-tag">
-                    <i class="fas fa-lock"></i> 24h IP-Locked &amp; Masked
+                    <i class="fas fa-lock"></i> <%= isGplCloudMode ? '24h IP-Locked • GPLCloud' : '24h IP-Locked & Masked' %>
                 </div>
             </div>
 
             <!-- Masked Security Notice (Raw Cloud URL intentionally omitted to prevent direct copying) -->
             <div class="url-display-box">
                 <i class="fas fa-user-shield"></i>
-                <span><strong>This download link is valid for 24 hours</strong> for your current IP address &bull; Cloud Gateway for <strong><%= typeof providerName !== 'undefined' && providerName ? providerName : destination %></strong></span>
+                <span><strong>This download link is valid for 24 hours</strong> for your current IP address &bull; <%= isGplCloudMode ? 'Direct GPLCloud Storage' : 'Cloud Gateway' %> for <strong><%= resolvedProvider %></strong></span>
             </div>
         </div>
 
@@ -381,7 +388,7 @@
                 <i class="fas fa-exclamation-triangle"></i> Safe Browsing &amp; 24-Hour Link Policy
             </div>
             <ul class="security-list">
-                <li>This protected cloud download link is valid for <strong>24 hours</strong> on your IP address only.</li>
+                <li>This protected <%= isGplCloudMode ? 'GPLCloud' : 'cloud' %> download link is available for <strong>your IP address only for 24 hours</strong>.</li>
                 <li>Download starts automatically in <strong>10 seconds</strong>, or click <strong>Manual Download</strong> below (which cancels the auto-timer so your file only downloads once).</li>
                 <li>Ensure the downloaded file name matches <strong class="leave-filename-pill" style="max-width: 280px; vertical-align: middle;" title="<%= filename %>"><%= filename %></strong> before running or installing.</li>
             </ul>
@@ -395,10 +402,10 @@
         <!-- Actions -->
         <div class="leave-actions">
             <a href="javascript:void(0)" onclick="window.smartGoBack('/')" data-fallback="/" class="btn-leave-back">
-                <i class="fas fa-arrow-left"></i> Stay on GPL Mods
+                <i class="fas fa-arrow-left"></i> <%= isGplCloudMode ? 'Go Back' : 'Stay on GPL Mods' %>
             </a>
             <a href="<%= typeof proceedUrl !== 'undefined' ? proceedUrl : targetUrl %>" id="proceedBtn" class="btn-leave-proceed" rel="noopener noreferrer" onclick="return handleManualDownloadClick(event)">
-                <i class="fas fa-download"></i> Manual Download (<%= typeof providerName !== 'undefined' && providerName ? providerName : destination %>)
+                <i class="fas fa-download"></i> Manual Download (<%= resolvedProvider %>)
             </a>
         </div>
     </div>

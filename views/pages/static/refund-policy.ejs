@@ -1,219 +1,387 @@
 <%- include('../../partials/header') %>
 
 <style>
-    /* Reusing the standard static page container styles */
-    .static-page-container { 
-        max-width: 900px; 
-        margin: 4rem auto; 
-        padding: 3rem; 
-        background-color: var(--dark-gray); 
-        border-radius: 15px; 
-        border: 1px solid #333; 
-        box-shadow: 0 10px 30px rgba(0,0,0,0.5); 
+    .refund-page-container {
+        max-width: 980px;
+        margin: 2.5rem auto 4.5rem;
+        padding: 2.6rem 2.4rem;
+        background: linear-gradient(145deg, rgba(22, 23, 30, 0.96), rgba(14, 15, 20, 0.98));
+        background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 6px, transparent 6px, transparent 12px);
+        border-radius: 18px;
+        border: 1px solid rgba(255, 215, 0, 0.22);
+        box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.06);
+        box-sizing: border-box;
     }
-    .static-page-container h1 { 
-        color: var(--white); 
-        font-size: 2.8em; 
-        margin-bottom: 10px; 
-        text-align: center;
-    }
-    .static-page-container h1 span { 
-        color: var(--gold); 
-        text-shadow: 0 0 4px var(--glow-gold); 
-    }
-    .static-page-container > p { 
-        text-align: center; 
-        color: var(--silver); 
-        font-size: 1.1em; 
-        margin-bottom: 3rem; 
+    html[data-color-mode="light"] .refund-page-container {
+        background: linear-gradient(145deg, #ffffff, #f3f3f0);
+        border-color: #dfddd6;
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.08);
     }
 
-    .policy-content h2 { 
-        color: var(--gold); 
-        font-size: 1.6em; 
-        margin-top: 2.5rem; 
-        margin-bottom: 1rem; 
-        border-bottom: 1px solid #333; 
-        padding-bottom: 10px; 
+    .refund-hero {
+        text-align: center;
+        padding-bottom: 1.8rem;
+        margin-bottom: 2rem;
+        border-bottom: 1px solid var(--border-color, #2b2b2b);
+    }
+    .refund-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 14px;
+        border-radius: 999px;
+        background: rgba(255, 215, 0, 0.12);
+        border: 1px solid rgba(255, 215, 0, 0.4);
+        color: var(--gold);
+        font-size: 0.78rem;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.8px;
+        margin-bottom: 12px;
+    }
+    .refund-hero h1 {
+        color: var(--white);
+        font-size: clamp(1.9rem, 4.5vw, 2.75rem);
+        margin: 0 0 8px;
+        line-height: 1.2;
+    }
+    .refund-hero h1 span {
+        color: var(--gold);
+        text-shadow: 0 0 8px var(--glow-gold);
+    }
+    .refund-updated {
+        color: var(--silver);
+        font-size: 0.95rem;
+        margin: 0;
+    }
+
+    .refund-tier-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+        gap: 14px;
+        margin: 1.5rem 0 2.2rem;
+    }
+    .refund-tier-card {
+        border-radius: 14px;
+        padding: 16px 18px;
+        background: rgba(255, 255, 255, 0.03);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.06);
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+    }
+    html[data-color-mode="light"] .refund-tier-card {
+        background: #ffffff;
+        border-color: #e2e2df;
+    }
+    .refund-tier-card.tier-lite { border-top: 3px solid #00bcd4; }
+    .refund-tier-card.tier-plus { border-top: 3px solid var(--gold); }
+    .refund-tier-card.tier-dev { border-top: 3px solid #a855f7; }
+    .refund-tier-card.tier-dist { border-top: 3px solid #38bdf8; }
+    .refund-tier-name {
+        font-weight: 800;
+        font-size: 1rem;
+        color: var(--white);
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .refund-tier-meta {
+        font-size: 0.84rem;
+        color: var(--silver);
+        line-height: 1.5;
+    }
+
+    .policy-content h2 {
+        color: var(--gold);
+        font-size: 1.42rem;
+        margin-top: 2.2rem;
+        margin-bottom: 0.9rem;
+        border-bottom: 1px solid var(--border-color, #2f2f2f);
+        padding-bottom: 8px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
     }
     .policy-content h3 {
         color: var(--white);
-        font-size: 1.2em;
-        margin-top: 1.5rem;
+        font-size: 1.12rem;
+        margin-top: 1.35rem;
         margin-bottom: 0.5rem;
     }
-    .policy-content p { 
-        color: var(--silver); 
-        line-height: 1.7; 
-        margin-bottom: 1rem; 
+    .policy-content p {
+        color: var(--silver);
+        line-height: 1.72;
+        margin-bottom: 1rem;
     }
-    .policy-content ul, .policy-content ol { 
-        color: var(--silver); 
-        line-height: 1.7; 
-        margin-bottom: 1.5rem; 
-        padding-left: 20px; 
+    .policy-content ul, .policy-content ol {
+        color: var(--silver);
+        line-height: 1.72;
+        margin-bottom: 1.4rem;
+        padding-left: 22px;
     }
-    .policy-content li { 
-        margin-bottom: 10px; 
-    }
-    .policy-content strong { 
-        color: var(--white); 
-    }
+    .policy-content li { margin-bottom: 9px; }
+    .policy-content strong { color: var(--white); }
 
-    /* Info Box */
+    .refund-matrix-wrap {
+        width: 100%;
+        overflow-x: auto;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 215, 0, 0.25);
+        margin: 1.2rem 0 1.8rem;
+        background: rgba(0, 0, 0, 0.25);
+    }
+    html[data-color-mode="light"] .refund-matrix-wrap {
+        background: #ffffff;
+        border-color: #dcd9d0;
+    }
+    .refund-matrix {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 560px;
+        font-size: 0.9rem;
+    }
+    .refund-matrix th {
+        text-align: left;
+        padding: 13px 16px;
+        background: rgba(255, 215, 0, 0.12);
+        color: var(--gold);
+        font-weight: 700;
+        border-bottom: 1px solid rgba(255, 215, 0, 0.25);
+    }
+    .refund-matrix td {
+        padding: 12px 16px;
+        color: var(--silver);
+        border-bottom: 1px solid var(--border-color, #262626);
+        vertical-align: top;
+    }
+    .refund-matrix tr:last-child td { border-bottom: none; }
+    .refund-badge-good {
+        display: inline-block;
+        padding: 2px 9px;
+        border-radius: 999px;
+        background: rgba(34, 197, 94, 0.16);
+        border: 1px solid rgba(34, 197, 94, 0.45);
+        color: #4ade80;
+        font-size: 0.78rem;
+        font-weight: 700;
+    }
+    html[data-color-mode="light"] .refund-badge-good { color: #166534; }
+    .refund-badge-warn {
+        display: inline-block;
+        padding: 2px 9px;
+        border-radius: 999px;
+        background: rgba(245, 158, 11, 0.16);
+        border: 1px solid rgba(245, 158, 11, 0.45);
+        color: #fbbf24;
+        font-size: 0.78rem;
+        font-weight: 700;
+    }
+    html[data-color-mode="light"] .refund-badge-warn { color: #92400e; }
+    .refund-badge-no {
+        display: inline-block;
+        padding: 2px 9px;
+        border-radius: 999px;
+        background: rgba(239, 68, 68, 0.16);
+        border: 1px solid rgba(239, 68, 68, 0.45);
+        color: #f87171;
+        font-size: 0.78rem;
+        font-weight: 700;
+    }
+    html[data-color-mode="light"] .refund-badge-no { color: #991b1b; }
+
     .info-box {
-        background-color: rgba(255, 215, 0, 0.05);
+        background-color: rgba(255, 215, 0, 0.06);
+        border: 1px solid rgba(255, 215, 0, 0.2);
         border-left: 4px solid var(--gold);
-        padding: 20px;
-        border-radius: 0 8px 8px 0;
-        margin: 1.5rem 0;
+        padding: 18px 20px;
+        border-radius: 10px;
+        margin: 1.4rem 0;
     }
     .info-box p { margin: 0; color: var(--silver); }
-    
+
     .safety-box {
-        background-color: rgba(33, 150, 243, 0.05);
+        background-color: rgba(33, 150, 243, 0.06);
+        border: 1px solid rgba(33, 150, 243, 0.22);
         border-left: 4px solid var(--blue);
-        padding: 20px;
-        border-radius: 0 8px 8px 0;
-        margin: 1.5rem 0;
+        padding: 18px 20px;
+        border-radius: 10px;
+        margin: 1.4rem 0;
     }
     .safety-box p { margin: 0; color: var(--silver); }
 
-    /* Contact Box Styles */
-    .contact-box { 
-        background: var(--black); border: 1px solid #333; padding: 20px; border-radius: 10px; margin-top: 30px; text-align: center; 
+    .dev-box {
+        background-color: rgba(168, 85, 247, 0.08);
+        border: 1px solid rgba(168, 85, 247, 0.3);
+        border-left: 4px solid #a855f7;
+        padding: 18px 20px;
+        border-radius: 10px;
+        margin: 1.4rem 0;
     }
-    .contact-box p { margin-bottom: 5px; font-size: 1em; color: var(--silver); }
-    .contact-box a {
-        color: var(--gold); text-decoration: none; font-weight: bold; word-wrap: break-word; overflow-wrap: break-word; word-break: break-all;
-        display: inline-block; max-width: 100%;
-    }
-    .contact-box a:hover { text-decoration: underline; }
+    .dev-box p { margin: 0; color: var(--silver); }
 
-    /* ✅ NEW: Animated Currency Styles */
     .currency-flip {
         display: inline-block;
         color: var(--gold);
         font-weight: bold;
         transition: opacity 0.3s ease, transform 0.3s ease;
-        min-width: 60px; /* Prevents text shifting */
+        min-width: 60px;
     }
-    .currency-flip.fade-out {
-        opacity: 0;
-        transform: translateY(-5px); /* Slides up slightly as it fades */
-    }
-    .currency-flip.fade-in {
-        opacity: 1;
-        transform: translateY(0);
-    }
+    .currency-flip.fade-out { opacity: 0; transform: translateY(-5px); }
+    .currency-flip.fade-in { opacity: 1; transform: translateY(0); }
 
     @media (max-width: 768px) {
-        .static-page-container { padding: 20px; }
-        .static-page-container h1 { font-size: 2.2em; }
+        .refund-page-container { padding: 1.35rem 1.05rem; margin: 1.2rem auto 2.5rem; border-radius: 14px; }
+        .policy-content h2 { font-size: 1.22rem; }
     }
 </style>
 
 <main class="container">
-    <!-- ======== DYNAMIC GO BACK BUTTON ======== -->
-            <%- include('../../partials/go-back-button', { fallback: '/' }) %>
-            <!-- ======================================== -->
-    <div class="static-page-container">
-        <h1>Refund <span>Policy</span></h1>
-        <p>Last Updated: May 4, 2026</p>
+    <%- include('../../partials/go-back-button', { fallback: '/' }) %>
+
+    <div class="refund-page-container">
+        <div class="refund-hero">
+            <div class="refund-pill"><i class="fas fa-receipt"></i> Billing &amp; Subscription Fairness</div>
+            <h1>Refund <span>Policy</span></h1>
+            <p class="refund-updated">Last Updated: December 6, 2026 &bull; Applies to GPL Lite, GPL Plus, GPL Developer API, Partnerships &amp; Donations</p>
+        </div>
+
+        <div class="refund-tier-grid">
+            <div class="refund-tier-card tier-lite">
+                <div class="refund-tier-name"><i class="fas fa-bolt" style="color:#00bcd4;"></i> GPL Lite</div>
+                <div class="refund-tier-meta">Ad-free browsing, faster queues, and Lite member badge across Monthly, 6-Month, Yearly &amp; Lifetime billing.</div>
+            </div>
+            <div class="refund-tier-card tier-plus">
+                <div class="refund-tier-name"><i class="fas fa-crown" style="color:var(--gold);"></i> GPL Plus</div>
+                <div class="refund-tier-meta">Full VIP suite: Direct Cloud speeds, 1-Click iOS Installs, Custom Themes Studio &amp; VIP perks across all cycles.</div>
+            </div>
+            <div class="refund-tier-card tier-dev">
+                <div class="refund-tier-name"><i class="fas fa-code" style="color:#c084fc;"></i> GPL Developer</div>
+                <div class="refund-tier-meta">Includes all GPL Plus benefits plus GPL2Go API, Account SSO/OAuth, Embed Mirror &amp; Search Engine API access.</div>
+            </div>
+            <div class="refund-tier-card tier-dist">
+                <div class="refund-tier-name"><i class="fas fa-handshake" style="color:#38bdf8;"></i> Distributor</div>
+                <div class="refund-tier-meta">One-time Partner access with publishing privileges, external monetization links, and Developer API included.</div>
+            </div>
+        </div>
 
         <div class="policy-content">
-            <p>At GPL Mods, we want you to be completely satisfied with your GPL Mods+ Premium Membership. We offer a transparent, tiered refund policy based on the length of time since your purchase and the type of membership you selected.</p>
+            <p>At GPL Mods, we maintain a transparent, uniform refund policy across our current membership lineup—<strong>GPL Lite</strong>, <strong>GPL Plus</strong>, and <strong>GPL Developer (API &amp; SDK Tier)</strong>—as well as contributor grants, distributor partnerships, and voluntary platform donations.</p>
 
-            <h2>1. Monthly Membership</h2>
-            <p>For our monthly subscription plan, the following refund schedule applies from the exact time and date of your initial transaction:</p>
+            <h2><i class="fas fa-table"></i> Refund Eligibility Matrix (Paid Subscriptions)</h2>
+            <div class="refund-matrix-wrap">
+                <table class="refund-matrix">
+                    <thead>
+                        <tr>
+                            <th>Plan Cycle / Tier</th>
+                            <th>Within 7 Days (168h)</th>
+                            <th>Days 8 – 14 (336h)</th>
+                            <th>After 14 Days / Permanent</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Monthly Subscriptions</strong><br><small>GPL Lite, GPL Plus, GPL Developer</small></td>
+                            <td><span class="refund-badge-good">100% Full Refund</span></td>
+                            <td><span class="refund-badge-no">No Refund</span></td>
+                            <td><span class="refund-badge-no">No Refund</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>6-Month &amp; Yearly Plans</strong><br><small>GPL Lite, GPL Plus, GPL Developer</small></td>
+                            <td><span class="refund-badge-good">100% Full Refund</span></td>
+                            <td><span class="refund-badge-warn">80% Partial Refund</span></td>
+                            <td><span class="refund-badge-no">No Refund</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Lifetime Memberships</strong><br><small>GPL Lite, GPL Plus, GPL Developer</small></td>
+                            <td><span class="refund-badge-good">100% Full Refund</span></td>
+                            <td><span class="refund-badge-warn">90% Refund*</span></td>
+                            <td><span class="refund-badge-warn">90% Refund*</span></td>
+                        </tr>
+                        <tr>
+                            <td><strong>Distributor Partnership</strong><br><small>One-Time Business License</small></td>
+                            <td><span class="refund-badge-no">Non-Refundable</span></td>
+                            <td><span class="refund-badge-no">Non-Refundable</span></td>
+                            <td><span class="refund-badge-no">Non-Refundable</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p style="font-size:0.86rem; margin-top:-0.8rem;"><em>*Lifetime refunds after Day 7 deduct a flat 10% to cover irreversible payment gateway and provisioning costs.</em></p>
+
+            <h2>1. Monthly Subscriptions (GPL Lite, GPL Plus &amp; GPL Developer)</h2>
+            <p>For any 1-month recurring or pass purchase (GPL Lite, GPL Plus, or GPL Developer), eligibility is calculated from the exact payment timestamp:</p>
             <ul>
-                <li><strong>Within 7 Days (100% Refund):</strong> If you request a refund within the first 7 days (168 hours) of your purchase, you are eligible for a full, 100% refund to your original payment method. No questions asked.</li>
-                <li><strong>After 7 Days (No Refund):</strong> Once 7 days (168 hours) have passed since your transaction, your purchase becomes strictly non-refundable for the remainder of the billing cycle as you have passed approximately 1/4 of the membership duration.</li>
+                <li><strong>Within 7 Days (100% Refund):</strong> Eligible for a full 100% refund to your original payment method.</li>
+                <li><strong>After 7 Days (No Refund):</strong> Strictly non-refundable once 168 hours have elapsed, as over 1/4 of the monthly billing window and full cloud/API provisioning have already been utilized.</li>
             </ul>
 
-            <h2>2. Subscription Memberships (6-Month, Yearly)</h2>
-            <p>For our long-term subscription plans, the following refund schedule applies from the exact time and date of your initial transaction:</p>
+            <h2>2. Long-Term Subscriptions (6-Month &amp; Yearly Plans)</h2>
+            <p>For 6-Month and Yearly billing cycles across GPL Lite, GPL Plus, and GPL Developer:</p>
             <ul>
-                <li><strong>Within 7 Days (100% Refund):</strong> If you request a refund within the first 7 days (168 hours) of your purchase, you are eligible for a full, 100% refund to your original payment method. No questions asked.</li>
-                <li><strong>Days 8 through 14 (80% Refund):</strong> If you request a refund between day 8 and day 14 of your subscription, you are eligible for an 80% refund of the purchase price.</li>
-                <li><strong>After 14 Days (No Refund):</strong> Once 14 days (336 hours) have passed since your transaction, your purchase becomes strictly non-refundable for the remainder of the billing cycle.</li>
+                <li><strong>Within 7 Days (100% Refund):</strong> Full 100% refund to the original payment method.</li>
+                <li><strong>Days 8 through 14 (80% Refund):</strong> Eligible for an 80% refund of the net purchase amount.</li>
+                <li><strong>After 14 Days (No Refund):</strong> Purchases are final once 336 hours have passed.</li>
             </ul>
 
-            <h2>3. Lifetime Membership</h2>
-            <p>Due to the nature of a permanent, lifetime unlock, our refund policy for the Lifetime Membership differs slightly:</p>
+            <h2>3. Lifetime Memberships</h2>
             <ul>
-                <li><strong>Within 7 Days (100% Refund):</strong> You are eligible for a full, 100% refund if requested within the first 7 days of purchase.</li>
-                <li><strong>After 7 Days (90% Refund):</strong> If you request a refund at any point after the initial 7-day period, you will receive a 90% refund of the purchase price. The remaining 10% covers non-recoverable payment processing and administrative fees.</li>
+                <li><strong>Within 7 Days (100% Refund):</strong> Full 100% refund if requested within 168 hours of purchase.</li>
+                <li><strong>After 7 Days (90% Refund):</strong> You may request a 90% refund at any time after the 7-day window; 10% covers payment gateway fees and infrastructure allocation. Upon refund, Lifetime tier perks and issued API credentials are immediately deactivated.</li>
             </ul>
 
-            <h2>4. Re-Subscription Cooldown</h2>
-            <p>To prevent abuse of our refund and premium systems, a "cooldown" period is enforced following any successful refund.</p>
+            <h2>4. GPL Developer API &amp; Free Contributor / Partner Grants</h2>
+            <div class="dev-box">
+                <p><strong><i class="fas fa-terminal" style="margin-right: 8px; color: #c084fc;"></i> API Credentials &amp; Complimentary Developer Access:</strong> Paid <strong>GPL Developer</strong> plans follow the Monthly, 6-Month/Yearly, or Lifetime schedules above. Upon refund approval, your GPL2Go, Account SSO, Embed Mirror, and Search Engine API keys are revoked immediately. <strong>6-Month Free Contributor GPL Developer API</strong> grants and <strong>Distributor-included Developer Access</strong> carry <strong>\$0 cash value</strong> and are not eligible for monetary payout. Accounts found scraping, redistributing paid keys, or bypassing API rate limits forfeit refund eligibility.</p>
+            </div>
+
+            <h2>5. Re-Subscription &amp; Upgrade Cooldown</h2>
+            <p>To prevent abuse of refund windows, automated downgrades, or API key cycling, a mandatory cooldown applies after every refunded transaction:</p>
             <div class="info-box">
-                <p><strong><i class="fas fa-info-circle" style="margin-right: 10px; color: var(--gold);"></i>Cooldown Rule:</strong> Once a refund has been processed and your account is downgraded, you will not be permitted to purchase a new GPL Mods+ Membership until exactly <strong>3 days (72 hours)</strong> have passed from the time the refund was issued.</p>
+                <p><strong><i class="fas fa-info-circle" style="margin-right: 10px; color: var(--gold);"></i>Cooldown Rule (72 Hours):</strong> Once a refund is processed and your account returns to Free Member status, you cannot purchase <strong>GPL Lite</strong>, <strong>GPL Plus</strong>, or <strong>GPL Developer</strong> until <strong>3 days (72 hours)</strong> have elapsed from refund completion.</p>
             </div>
 
-            <h2>5. Mods Distributor Partnership</h2>
-            <p>Payments associated with the <strong>Mods Distributor Partnership</strong> are <strong>strictly non-refundable under any circumstances.</strong></p>
-            <p>This is a one-time payment that provides lifetime access to a business collaboration with our platform. Because this tier grants immediate access to publish and manage your content on our website and allows you to monetize your traffic using external services (such as Linkvertise or other paid-to-download platforms), the transaction is final upon approval.</p>
+            <h2>6. Mods Distributor Partnership</h2>
+            <p>Payments for the <strong>Mods Distributor Partnership</strong> are <strong>strictly non-refundable once approved</strong>. This one-time business onboarding unlocks immediate content publishing, external link monetization, distributor badge status, and bundled GPL Developer API access.</p>
 
-            <h2>6. Donations & Daily Safety Limits</h2>
-            <p>Voluntary donations made through our <code>/donate</code> page are highly appreciated, as they keep our servers running. However, because they are voluntary contributions made directly by you to support the platform, <strong>all donations are strictly non-refundable.</strong></p>
-            
+            <h2>7. Voluntary Donations &amp; Daily Safety Limits</h2>
+            <p>Voluntary donations submitted through our <a href="/donate" style="color: var(--gold);">Donate</a> page directly fund infrastructure and bandwidth. Because they are voluntary gifts rather than service purchases, <strong>all donations are strictly non-refundable</strong>.</p>
             <div class="safety-box">
-                <!-- ✅ FIX: Animated Currency Span Added Here -->
-                <p><strong><i class="fas fa-shield-alt" style="margin-right: 10px; color: var(--blue);"></i> Community Protection Limit:</strong> To protect our users—especially minors, the elderly, and those with visual impairments—from accidental keystrokes or entering an excessively high amount, we enforce a strict donation cooldown and limit. <strong>Users are limited to a maximum donation of <span id="animated-limit" class="currency-flip">₹5,000</span> per day.</strong> This safety measure ensures no one accidentally makes a large, non-refundable transaction by mistake.</p>
+                <p><strong><i class="fas fa-shield-alt" style="margin-right: 10px; color: var(--blue);"></i> Community Protection Limit:</strong> To prevent accidental over-payments by minors, seniors, or users on mobile keyboards, daily donations are strictly capped at <strong><span id="animated-limit" class="currency-flip">₹5,000</span> per day</strong>.</p>
             </div>
 
-            <h2>7. How to Request a Refund</h2>
-            <p>To initiate a refund request, you must be logged into your account.</p>
+            <h2>8. How to Request a Refund</h2>
             <ol>
-                <li>Navigate to the <a href="/support">Support Tickets</a> page.</li>
-                <li>Select <strong>"Billing / Premium Membership"</strong> as the category.</li>
-                <li>Include the word <strong>"Refund"</strong> in your subject line.</li>
-                <li>Submit the ticket. Our team will review the timestamp of your request against your purchase date and process the applicable refund amount.</li>
+                <li>Log in to the GPL Mods account associated with the transaction.</li>
+                <li>Open <a href="/support" style="color: var(--gold);">Support Tickets</a> and select category <strong>"Billing / Premium Membership"</strong>.</li>
+                <li>Include <strong>"Refund"</strong> in the ticket subject along with your Subscription / Order ID and active tier (e.g., <em>GPL Lite</em>, <em>GPL Plus</em>, or <em>GPL Developer</em>).</li>
+                <li>Our billing team verifies your ticket submission timestamp against the purchase date and issues the applicable refund within <strong>5–10 business days</strong> back to the original payment method.</li>
             </ol>
-            <p><em>Please allow up to 5-10 business days for the funds to appear back on your original payment method after we have confirmed the refund.</em></p>
 
-            <h2>8. Contact Us & Support</h2>
-            <p>If you have any questions regarding your billing, refunds, or our financial policies, please reach out to us during our operating hours.</p>
-            
+            <h2>9. Billing Support Hours</h2>
+            <p>Questions about plan upgrades, proration, or refund status can always be sent during support hours below.</p>
             <%- include('../../partials/support-clock') %>
-
         </div>
     </div>
 </main>
 
-<!-- ✅ NEW: JavaScript for Currency Flip Animation -->
 <script>
     document.addEventListener('DOMContentLoaded', () => {
         const limitEl = document.getElementById('animated-limit');
         if (limitEl) {
-            // Equivalent limits roughly corresponding to ₹5,000 INR
-            const currencies =[
-                '₹5,000',   // INR
-                '$60',      // USD
-                '€55',      // EUR
-                '£47',      // GBP
-            ];
+            const currencies = ['₹5,000', '$60', '€55', '£47'];
             let currentIndex = 0;
-
             setInterval(() => {
-                // 1. Trigger the fade-out CSS animation
                 limitEl.classList.add('fade-out');
                 limitEl.classList.remove('fade-in');
-                
                 setTimeout(() => {
-                    // 2. Once faded out (300ms later), change the text
                     currentIndex = (currentIndex + 1) % currencies.length;
                     limitEl.textContent = currencies[currentIndex];
-                    
-                    // 3. Remove fade-out and trigger fade-in
                     limitEl.classList.remove('fade-out');
                     limitEl.classList.add('fade-in');
-                    
-                }, 300); // Matches the 0.3s CSS transition
-                
-            }, 3000); // Change the currency every 3 seconds
+                }, 300);
+            }, 3000);
         }
     });
 </script>

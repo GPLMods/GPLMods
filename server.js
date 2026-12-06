@@ -781,6 +781,37 @@ function getModNameValidationError(str) {
     return null;
 }
 
+/**
+ * Finds main files for the same app/mod across OTHER platforms (Multi-Platform discovery).
+ * Different platforms are independent main files rather than variants of each other.
+ */
+async function findOtherPlatformMods(rawName, currentPlatform, currentId) {
+    if (!rawName || typeof rawName !== 'string' || rawName.trim().length < 2) return [];
+    const normalizedPlatform = (currentPlatform || '').trim().toLowerCase();
+    const { original, cleaned } = extractCoreModName(rawName);
+    const origSlug = slugify(original);
+    const cleanSlug = slugify(cleaned);
+    const nameOr = [
+        { name: { $regex: new RegExp(`^${escapeRegex(original)}$`, 'i') } },
+        { slug: origSlug }
+    ];
+    if (cleaned && cleaned.toLowerCase() !== original.toLowerCase()) {
+        nameOr.push({ name: { $regex: new RegExp(`^${escapeRegex(cleaned)}$`, 'i') } });
+        nameOr.push({ slug: cleanSlug });
+    }
+    const query = {
+        status: { $nin: ['rejected'] },
+        isVariant: { $ne: true },
+        category: normalizedPlatform ? { $nin: [normalizedPlatform, 'n/a', ''] } : { $nin: ['n/a', ''] },
+        $or: nameOr
+    };
+    if (currentId && Types.ObjectId.isValid(currentId)) {
+        query._id = { $ne: currentId };
+    }
+    const candidates = await File.find(query).sort({ createdAt: 1 }).limit(10).lean();
+    return candidates.filter(doc => areAppsCompatibleVariants(rawName, doc.name));
+}
+
 // --- NEW HELPER: RECORD DAILY STATS ---
 async function recordDailyStat(fileId, uploader, type) {
     try {
@@ -896,6 +927,37 @@ async function getImageAsDataUrl(urlOrKey) {
         console.warn(`[getImageAsDataUrl] Could not convert image to Data URL: ${urlOrKey}`, error.message);
     }
     return null;
+}
+
+/**
+ * Finds main files for the same app/mod across OTHER platforms (Multi-Platform discovery).
+ * Different platforms are independent main files rather than variants of each other.
+ */
+async function findOtherPlatformMods(rawName, currentPlatform, currentId) {
+    if (!rawName || typeof rawName !== 'string' || rawName.trim().length < 2) return [];
+    const normalizedPlatform = (currentPlatform || '').trim().toLowerCase();
+    const { original, cleaned } = extractCoreModName(rawName);
+    const origSlug = slugify(original);
+    const cleanSlug = slugify(cleaned);
+    const nameOr = [
+        { name: { $regex: new RegExp(`^${escapeRegex(original)}$`, 'i') } },
+        { slug: origSlug }
+    ];
+    if (cleaned && cleaned.toLowerCase() !== original.toLowerCase()) {
+        nameOr.push({ name: { $regex: new RegExp(`^${escapeRegex(cleaned)}$`, 'i') } });
+        nameOr.push({ slug: cleanSlug });
+    }
+    const query = {
+        status: { $nin: ['rejected'] },
+        isVariant: { $ne: true },
+        category: normalizedPlatform ? { $nin: [normalizedPlatform, 'n/a', ''] } : { $nin: ['n/a', ''] },
+        $or: nameOr
+    };
+    if (currentId && Types.ObjectId.isValid(currentId)) {
+        query._id = { $ne: currentId };
+    }
+    const candidates = await File.find(query).sort({ createdAt: 1 }).limit(10).lean();
+    return candidates.filter(doc => areAppsCompatibleVariants(rawName, doc.name));
 }
 
 // --- NEW HELPER: TRUNCATE LONG TEXT ---
@@ -1085,6 +1147,8 @@ async function findExistingMod(rawName, platform, currentId) {
     const escapedClean = escapeRegex(cleaned);
     const origSlug = slugify(original);
     const cleanSlug = slugify(cleaned);
+    const normalizedPlatform = (platform || '').trim().toLowerCase();
+    const hasSpecificPlatform = Boolean(normalizedPlatform && normalizedPlatform !== 'n/a' && normalizedPlatform !== 'all');
 
     const baseFilter = {
         status: { $nin: ['rejected'] }
@@ -1094,14 +1158,15 @@ async function findExistingMod(rawName, platform, currentId) {
     }
 
     async function runQuery(filter) {
-        if (platform) {
-            // 1. Same platform, prioritize non-variant master files
-            let doc = await File.findOne({ ...baseFilter, ...filter, category: platform, isVariant: { $ne: true } }).sort({ createdAt: 1 }).lean();
+        if (hasSpecificPlatform) {
+            // Strictly match ONLY within the same platform so cross-platform apps become independent Multi-Platform main files
+            let doc = await File.findOne({ ...baseFilter, ...filter, category: normalizedPlatform, isVariant: { $ne: true } }).sort({ createdAt: 1 }).lean();
             if (doc && areAppsCompatibleVariants(rawName, doc.name)) return doc;
-            doc = await File.findOne({ ...baseFilter, ...filter, category: platform }).sort({ createdAt: 1 }).lean();
+            doc = await File.findOne({ ...baseFilter, ...filter, category: normalizedPlatform }).sort({ createdAt: 1 }).lean();
             if (doc && areAppsCompatibleVariants(rawName, doc.name)) return doc;
+            return null;
         }
-        // 2. Global across all platforms
+        // Only fall back across platforms when no platform was specified yet
         let doc = await File.findOne({ ...baseFilter, ...filter, isVariant: { $ne: true } }).sort({ createdAt: 1 }).lean();
         if (doc && areAppsCompatibleVariants(rawName, doc.name)) return doc;
         doc = await File.findOne({ ...baseFilter, ...filter }).sort({ createdAt: 1 }).lean();
@@ -1145,6 +1210,37 @@ async function findExistingMod(rawName, platform, currentId) {
     }
 
     return null;
+}
+
+/**
+ * Finds main files for the same app/mod across OTHER platforms (Multi-Platform discovery).
+ * Different platforms are independent main files rather than variants of each other.
+ */
+async function findOtherPlatformMods(rawName, currentPlatform, currentId) {
+    if (!rawName || typeof rawName !== 'string' || rawName.trim().length < 2) return [];
+    const normalizedPlatform = (currentPlatform || '').trim().toLowerCase();
+    const { original, cleaned } = extractCoreModName(rawName);
+    const origSlug = slugify(original);
+    const cleanSlug = slugify(cleaned);
+    const nameOr = [
+        { name: { $regex: new RegExp(`^${escapeRegex(original)}$`, 'i') } },
+        { slug: origSlug }
+    ];
+    if (cleaned && cleaned.toLowerCase() !== original.toLowerCase()) {
+        nameOr.push({ name: { $regex: new RegExp(`^${escapeRegex(cleaned)}$`, 'i') } });
+        nameOr.push({ slug: cleanSlug });
+    }
+    const query = {
+        status: { $nin: ['rejected'] },
+        isVariant: { $ne: true },
+        category: normalizedPlatform ? { $nin: [normalizedPlatform, 'n/a', ''] } : { $nin: ['n/a', ''] },
+        $or: nameOr
+    };
+    if (currentId && Types.ObjectId.isValid(currentId)) {
+        query._id = { $ne: currentId };
+    }
+    const candidates = await File.find(query).sort({ createdAt: 1 }).limit(10).lean();
+    return candidates.filter(doc => areAppsCompatibleVariants(rawName, doc.name));
 }
 
 // --- ANTI-TEMP MAIL CHECKER (TempMailDetector API + MongoDB Cache) ---
@@ -2180,7 +2276,7 @@ global.invalidateSiteStateCache = () => {
     cachedSiteState = null;
 };
 
-app.use(async (req, res, next) => {
+async function siteStateShieldMiddleware(req, res, next) {
     // 1. Fetch the active SiteState profile from DB (cached for 30s)
     if (Date.now() - lastStateCheck > 30 * 1000) {
         try {
@@ -2192,24 +2288,26 @@ app.use(async (req, res, next) => {
         }
     }
 
+    const reqPath = (req.path || '').toLowerCase();
+    const isOwner = Boolean(req.user && String(req.user.role || '').toLowerCase() === 'owner');
+    const isEssentialBypassPath = reqPath.startsWith('/public') || reqPath.startsWith('/dist') ||
+        reqPath.startsWith('/css') || reqPath.startsWith('/images') ||
+        reqPath.startsWith('/js') || reqPath.startsWith('/assets') ||
+        reqPath.startsWith('/animations') || reqPath.startsWith('/audio') ||
+        reqPath.startsWith('/favicon') || reqPath.startsWith('/api/devtool') || reqPath === '/debugger-locked' ||
+        reqPath === '/robots.txt' || reqPath.startsWith('/sitemap') ||
+        reqPath === '/healthz' || reqPath === '/login' || reqPath === '/login/2fa' ||
+        reqPath.startsWith('/auth/') || reqPath === '/logout' || reqPath.startsWith('/qr-login') ||
+        reqPath.startsWith('/admin') || reqPath === '/notify-launch' || reqPath === '/coming-soon' ||
+        /\.(css|js|map|png|jpg|jpeg|gif|svg|ico|webp|woff|woff2|ttf|eot|otf|json|xml|txt)$/i.test(reqPath);
+
     // --- 1.1 OWNER SPECIFIC SERVICE UNAVAILABILITY SHIELD ---
     // Allows Owner to set ANY service to temporarily unavailable for ALL users, admins, etc.
     // ONLY the site owner (role === 'owner') can access / test / bypass.
     if (cachedSiteState && cachedSiteState.unavailableServices) {
-        const isOwner = Boolean(req.user && req.user.role === 'owner');
         const svc = cachedSiteState.unavailableServices;
-        const reqPath = req.path.toLowerCase();
 
-        // Check essential system assets, scripts, stylesheets, and sitemaps that must never be blocked
-        const isStaticAsset = reqPath.startsWith('/public') || reqPath.startsWith('/dist') ||
-            reqPath.startsWith('/css') || reqPath.startsWith('/images') ||
-            reqPath.startsWith('/js') || reqPath.startsWith('/assets') ||
-            reqPath.startsWith('/favicon') || reqPath.startsWith('/api/devtool') || reqPath === '/debugger-locked' ||
-            reqPath === '/robots.txt' || reqPath.startsWith('/sitemap') ||
-            reqPath.startsWith('/admin') || reqPath === '/notify-launch' || reqPath === '/coming-soon' ||
-            /\.(css|js|map|png|jpg|jpeg|gif|svg|ico|webp|woff|woff2|ttf|eot|otf|json|xml|txt)$/i.test(reqPath);
-
-        if (!isStaticAsset && !isOwner) {
+        if (!isEssentialBypassPath && !isOwner) {
             let blockedService = null;
 
             // 1. Downloads Service
@@ -2295,15 +2393,7 @@ app.use(async (req, res, next) => {
 
     // --- 1.2 PATH-SPECIFIC COMING SOON ENGINE ---
     // Intercepts specific routes / paths and renders a tailored Coming Soon page with custom messages and role targeting
-    const reqPath = req.path.toLowerCase();
-    const isOwner = Boolean(req.user && req.user.role === 'owner');
-    const isStaticAsset = reqPath.startsWith('/public') || reqPath.startsWith('/dist') ||
-        reqPath.startsWith('/css') || reqPath.startsWith('/images') ||
-        reqPath.startsWith('/js') || reqPath.startsWith('/assets') ||
-        reqPath.startsWith('/favicon') || reqPath.startsWith('/api/devtool') ||
-        reqPath === '/robots.txt' || reqPath.startsWith('/sitemap') ||
-        reqPath.startsWith('/admin') || reqPath === '/notify-launch' || reqPath === '/coming-soon' ||
-        /\.(css|js|map|png|jpg|jpeg|gif|svg|ico|webp|woff|woff2|ttf|eot|otf|json|xml|txt)$/i.test(reqPath);
+    const isStaticAsset = isEssentialBypassPath;
 
     if (!isStaticAsset && cachedSiteState && Array.isArray(cachedSiteState.comingSoonPaths) && cachedSiteState.comingSoonPaths.length > 0) {
         const userRole = req.user ? String(req.user.role || '').toLowerCase().trim() : '';
@@ -2345,9 +2435,9 @@ app.use(async (req, res, next) => {
                 continue;
             }
 
-            // Owner can bypass explicitly with ?bypass=true or cookie, otherwise see preview
-            const hasOwnerBypass = isOwner && (req.query.bypass === 'true' || req.cookies?.gpl_owner_bypass === 'true');
-            if (hasOwnerBypass) {
+            // Site Owner bypasses disabled / coming-soon pages automatically unless explicitly previewing
+            const wantsOwnerPreview = isOwner && (req.query.preview === 'coming-soon' || req.query.preview === 'true') && req.query.bypass !== 'true';
+            if (isOwner && !wantsOwnerPreview) {
                 continue;
             }
 
@@ -2525,7 +2615,7 @@ app.use(async (req, res, next) => {
 
     // If they aren't targeted, let them through
     next();
-});
+}
 
 // 5. DATABASE CONNECTION PROMISE (Needed for session & AdminJS)
 const clientPromise = mongoose.connect(process.env.MONGO_URI)
@@ -2623,6 +2713,9 @@ app.use((req, res, next) => {
     }
     next();
 });
+
+// Mount Dynamic Site State & Disabled-Pages Shield AFTER session + Passport hydration so req.user / Owner bypass works
+app.use(siteStateShieldMiddleware);
 
 // 2. Passport Serialization
 passport.serializeUser((user, done) => done(null, user.id));
@@ -4314,23 +4407,27 @@ app.get('/api/events/active', async (req, res) => {
         await ensureDefaultEventsSeeded();
         const country = String(req.query.country || 'IN').toUpperCase().trim() || 'IN';
         const showGlobal = req.query.showGlobal === '1' || req.query.showGlobal === 'true';
+        const clientDate = typeof req.query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.date.trim())
+            ? req.query.date.trim()
+            : new Date().toISOString().slice(0, 10);
 
         const allActive = await SiteEvent.find({ isActive: true }).sort({ priority: -1, startDate: 1 }).lean();
-        const now = new Date();
 
         const matching = allActive.filter(ev => {
-            if (!SiteEvent.doesEventMatchDate(ev, now)) return false;
+            if (!SiteEvent.doesEventMatchDate(ev, clientDate)) return false;
+            const evCode = String(ev.countryCode || '').toUpperCase().trim();
             if (showGlobal) {
                 return true; // Display all active events across all countries + global when toggled ON
             }
-            // By default (showGlobal OFF): strictly match user's selected country only
-            return String(ev.countryCode || '').toUpperCase() === country;
+            // Match user's selected country OR site-wide brand events (countryCode === 'GLOBAL')
+            return evCode === country || evCode === 'GLOBAL';
         });
 
         return res.json({
             success: true,
             country,
             showGlobal,
+            date: clientDate,
             events: matching
         });
     } catch (err) {
@@ -4383,13 +4480,9 @@ app.post('/admin/events/save', ensureAdmin, async (req, res) => {
 
         const cleanCode = String(countryCode || 'IN').toUpperCase().trim();
         const cleanDuration = durationType === 'range' ? 'range' : 'single';
-        const parsedStart = new Date(startDate + 'T00:00:00');
-        let parsedEnd = parsedStart;
-        if (cleanDuration === 'range' && endDate) {
-            parsedEnd = new Date(endDate + 'T23:59:59');
-        } else {
-            parsedEnd = new Date(parsedStart.getFullYear(), parsedStart.getMonth(), parsedStart.getDate(), 23, 59, 59, 999);
-        }
+        const parsedStart = new Date(startDate + 'T00:00:00.000Z');
+        const endIsoInput = (cleanDuration === 'range' && endDate) ? endDate : startDate;
+        const parsedEnd = new Date(endIsoInput + 'T23:59:59.999Z');
 
         const payload = {
             title: String(title).trim(),
@@ -6298,11 +6391,16 @@ async function renderModDownloadPage(req, res, next, { category, slug, variantId
             }).sort({ createdAt: -1 }).limit(6).lean();
         }
 
-        // 6. Also Available for Other Platforms
+        // 6. Also Available for Other Platforms (Multi-Platform Main Files)
         const cleanName = (masterFile.name || '').trim();
+        const { cleaned: masterCoreName } = extractCoreModName(cleanName);
         const otherPlatformConditions = [];
         if (cleanName) {
             otherPlatformConditions.push({ name: new RegExp('^' + escapeRegex(cleanName) + '$', 'i') });
+        }
+        if (masterCoreName && masterCoreName.toLowerCase() !== cleanName.toLowerCase()) {
+            otherPlatformConditions.push({ name: new RegExp('^' + escapeRegex(masterCoreName) + '$', 'i') });
+            otherPlatformConditions.push({ slug: slugify(masterCoreName) });
         }
         if (masterFile.iosPackageId) {
             otherPlatformConditions.push({ iosPackageId: masterFile.iosPackageId });
@@ -6314,10 +6412,11 @@ async function renderModDownloadPage(req, res, next, { category, slug, variantId
         if (otherPlatformConditions.length > 0) {
             rawOtherPlatformMods = await File.find({
                 status: 'live',
+                isVariant: { $ne: true },
                 category: { $ne: masterFile.category },
                 _id: { $nin: excludedIds },
                 $or: otherPlatformConditions
-            }).limit(6).lean();
+            }).sort({ createdAt: 1 }).limit(6).lean();
         }
 
         // Resolve uploader avatar
@@ -7766,14 +7865,14 @@ app.get('/download-file/:id', async (req, res) => {
             isUploaderDistributor = Boolean(uploaderDoc && String(uploaderDoc.role || '').toLowerCase() === 'distributor');
         } catch (e) {}
 
-        // Enforce 24-Hour IP-Bound Download Token on cloud/external links (or if a token was supplied),
-        // while allowing direct B2 (GPLCloud) main downloads to proceed directly without an IP gateway block.
-        if (isCloudOrExternalTarget || req.query.dlt) {
+        // Enforce 24-Hour IP-Bound Download Token whenever a token is supplied, on external/cloud targets,
+        // or on final direct B2 redemption (?direct=1).
+        if (isCloudOrExternalTarget || req.query.dlt || req.query.direct === '1') {
             const dltCheck = verifyIpBoundToken(req.query.dlt, getClientIp(req));
             if (!dltCheck.valid || !dltCheck.data || String(dltCheck.data.fileId) !== String(fileId)) {
                 return res.status(dltCheck.expired ? 410 : 403).set('X-Robots-Tag', 'noindex, nofollow').render('pages/unavailable', {
                     title: dltCheck.expired ? '24-Hour Download Link Expired' : 'IP-Protected Download Link',
-                    message: dltCheck.reason || 'Download links are strictly valid for 24 hours on the originating IP address. Please return to the mod page to generate your own link.'
+                    message: dltCheck.reason || 'This download link is valid for 24 hours for your IP address only and cannot be shared. Please return to the mod page to generate your own link.'
                 });
             }
         }
@@ -7861,10 +7960,30 @@ app.get('/download-file/:id', async (req, res) => {
         // --- 3. DIRECT B2 STORAGE (GPLCloud) WHEN REAL B2 FILE EXISTS ---
         const fileKey = resolvedFileKey;
         if (hasB2File) {
+            const filename = downloadTarget.originalApkName || file.originalFilename || file.name;
+            // Show the 24-hour IP-bound GPLCloud download window first unless direct=1 is already requested
+            if (req.query.direct !== '1') {
+                const clientIp = getClientIp(req);
+                const directToken = req.query.dlt || createIpBoundToken({
+                    kind: 'download',
+                    fileId: String(fileId)
+                }, clientIp);
+                const directB2Url = `/download-file/${encodeURIComponent(String(fileId))}?dlt=${encodeURIComponent(directToken)}&direct=1`;
+                return res.render('pages/leave', {
+                    proceedUrl: directB2Url,
+                    targetUrl: directB2Url,
+                    filename,
+                    destination: 'GPLCloud',
+                    providerName: 'GPLCloud',
+                    isMaskedCloud: false,
+                    isGplCloud: true
+                });
+            }
+
             const command = new GetObjectCommand({
                 Bucket: process.env.B2_BUCKET_NAME,
                 Key: fileKey,
-                ResponseContentDisposition: `attachment; filename="${downloadTarget.originalApkName || file.originalFilename || file.name}"`
+                ResponseContentDisposition: `attachment; filename="${filename}"`
             });
 
             const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
@@ -11246,6 +11365,37 @@ function convertCloudToDirectLink(rawUrl) {
     return null;
 }
 
+/**
+ * Finds main files for the same app/mod across OTHER platforms (Multi-Platform discovery).
+ * Different platforms are independent main files rather than variants of each other.
+ */
+async function findOtherPlatformMods(rawName, currentPlatform, currentId) {
+    if (!rawName || typeof rawName !== 'string' || rawName.trim().length < 2) return [];
+    const normalizedPlatform = (currentPlatform || '').trim().toLowerCase();
+    const { original, cleaned } = extractCoreModName(rawName);
+    const origSlug = slugify(original);
+    const cleanSlug = slugify(cleaned);
+    const nameOr = [
+        { name: { $regex: new RegExp(`^${escapeRegex(original)}$`, 'i') } },
+        { slug: origSlug }
+    ];
+    if (cleaned && cleaned.toLowerCase() !== original.toLowerCase()) {
+        nameOr.push({ name: { $regex: new RegExp(`^${escapeRegex(cleaned)}$`, 'i') } });
+        nameOr.push({ slug: cleanSlug });
+    }
+    const query = {
+        status: { $nin: ['rejected'] },
+        isVariant: { $ne: true },
+        category: normalizedPlatform ? { $nin: [normalizedPlatform, 'n/a', ''] } : { $nin: ['n/a', ''] },
+        $or: nameOr
+    };
+    if (currentId && Types.ObjectId.isValid(currentId)) {
+        query._id = { $ne: currentId };
+    }
+    const candidates = await File.find(query).sort({ createdAt: 1 }).limit(10).lean();
+    return candidates.filter(doc => areAppsCompatibleVariants(rawName, doc.name));
+}
+
 // ==========================================
 // MIN OS VERSION FORMATTING HELPER
 // ==========================================
@@ -12186,15 +12336,20 @@ app.post('/upload-finalize/:fileId', ensureAuthenticated, upload.fields([
         const isVariantSubmitted = formData.variantDetectionSubmitted === '1' || formData.variantDetectionSubmitted === 'true';
         const isVariantChecked = (formData.isVariant === 'true' || formData.isVariant === true || formData.isVariant === 'on');
 
-        // Check if masterFileId was explicitly provided
+        // Check if masterFileId was explicitly provided — only link within the SAME platform
+        const targetUploadPlatform = (formData.modPlatform || '').trim().toLowerCase();
         if (formData.masterFileId && Types.ObjectId.isValid(formData.masterFileId)) {
             existingMasterFile = await File.findById(formData.masterFileId);
-            if (existingMasterFile) {
+            const masterCat = existingMasterFile ? String(existingMasterFile.category || '').trim().toLowerCase() : '';
+            const samePlatform = !targetUploadPlatform || targetUploadPlatform === 'n/a' || !masterCat || masterCat === 'n/a' || masterCat === targetUploadPlatform;
+            if (existingMasterFile && samePlatform) {
                 masterFileId = existingMasterFile._id;
                 if (!isVariantSubmitted || isVariantChecked) {
                     isVariant = true;
-                    console.log(`Explicit masterFileId ${masterFileId} linked as variant for "${formData.modName}"`);
+                    console.log(`Explicit masterFileId ${masterFileId} linked as variant for "${formData.modName}" (${targetUploadPlatform})`);
                 }
+            } else {
+                existingMasterFile = null;
             }
         }
 
@@ -12646,6 +12801,7 @@ app.post('/upload-finalize/:fileId', ensureAuthenticated, upload.fields([
             updateData.tags = processedTags;
             updateData.iconKey = iconKey;
             updateData.isVariant = false;
+            updateData.masterFile = null;
 
             await File.findByIdAndUpdate(fileId, updateData);
         }
@@ -13689,10 +13845,14 @@ app.get('/api/check-mod-exists', ensureAuthenticated, async (req, res) => {
         }
 
         const matchedDoc = await findExistingMod(name, platform, currentId);
+        const otherPlatformDocs = await findOtherPlatformMods(name, platform, currentId);
+        const otherPlatformMods = otherPlatformDocs.map(getFileUploadInfo);
 
         if (!matchedDoc) {
             return res.json({
                 exists: false,
+                isMultiPlatform: otherPlatformMods.length > 0,
+                otherPlatformMods,
                 currentUpload: currentUploadInfo
             });
         }
@@ -13749,7 +13909,9 @@ app.get('/api/check-mod-exists', ensureAuthenticated, async (req, res) => {
             currentUpload: currentUploadInfo,
             exactVersionMatch,
             existingVersionMod,
-            canOverwrite
+            canOverwrite,
+            isMultiPlatform: otherPlatformMods.length > 0,
+            otherPlatformMods
         });
     } catch (err) {
         console.error("Error in /api/check-mod-exists:", err);

@@ -776,5 +776,77 @@ a[href*="/admin"]:hover img,
     text-shadow: 0 0 10px rgba(255, 215, 0, 0.5), 0 0 20px rgba(255, 215, 0, 0.5) !important;
 }
 
+/* --- 12. ADMINJS FILTER DRAWER & REACT-SELECT READABILITY & MOBILE FIX --- */
+section[class*="FilterDrawer"],
+[class*="adminjs_Drawer"] {
+    background: #12141b !important;
+    border-left: 1px solid rgba(255, 215, 0, 0.25) !important;
+    z-index: 99999 !important;
+    max-width: 100vw !important;
+}
+
+section[class*="FilterDrawer"] input,
+[class*="adminjs_Drawer"] input {
+    background: #0c0d12 !important;
+    color: #ffffff !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
+}
+
+section[class*="FilterDrawer"] input:focus,
+[class*="adminjs_Drawer"] input:focus {
+    border-color: #FFD700 !important;
+    box-shadow: 0 0 0 1px rgba(255, 215, 0, 0.35) !important;
+}
+
+section[class*="FilterDrawer"] [class*="-control"],
+[class*="adminjs_Drawer"] [class*="-control"],
+[class*="adminjs_Select"] [class*="-control"] {
+    background: #0c0d12 !important;
+    border-color: rgba(255, 255, 255, 0.2) !important;
+    color: #f8fafc !important;
+    min-height: 36px !important;
+}
+
+section[class*="FilterDrawer"] [class*="-menu"],
+[class*="adminjs_Drawer"] [class*="-menu"],
+[class*="adminjs_Select"] [class*="-menu"],
+div[id^="react-select-"][class*="-menu"] {
+    background: #151822 !important;
+    border: 1px solid rgba(255, 215, 0, 0.45) !important;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.85) !important;
+    z-index: 999999 !important;
+}
+
+[class*="-option"] {
+    background-color: transparent !important;
+    color: #e2e8f0 !important;
+    cursor: pointer !important;
+}
+
+[class*="-option"]:hover,
+[class*="-option"][aria-selected="true"] {
+    background-color: rgba(255, 215, 0, 0.2) !important;
+    color: #FFD700 !important;
+}
+
+[class*="-singleValue"],
+[class*="-Input"] input {
+    color: #f8fafc !important;
+}
+
+[class*="-placeholder"] {
+    color: #94a3b8 !important;
+}
+
+@media (max-width: 768px) {
+    section[class*="FilterDrawer"],
+    [class*="adminjs_Drawer"] {
+        width: 100vw !important;
+        max-width: 100vw !important;
+        padding-bottom: env(safe-area-inset-bottom, 20px) !important;
+    }
+}
+
+
 
 

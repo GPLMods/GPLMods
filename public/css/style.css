@@ -1039,13 +1039,29 @@
             font-weight: 600;
         }
 
-        /* Region Event Header Logo Recolor, Post-Logo Pill & Controls */
+        /* Region Event Header Logo Recolor, Header-Scoped Canvas/Lottie & Textured Controls */
+        .main-header {
+            position: sticky;
+            overflow: visible;
+        }
+        .gpl-header-fx-clip {
+            position: absolute;
+            inset: 0;
+            overflow: hidden;
+            pointer-events: none;
+            z-index: 0;
+        }
+        .main-header > .container.header-content {
+            position: relative;
+            z-index: 2;
+        }
         .logo.gpl-event-logo-active .logo-gold-glow {
             color: var(--event-logo-color, var(--gold)) !important;
             text-shadow: 0 0 12px var(--event-logo-color, var(--glow-gold)) !important;
         }
         .logo.gpl-event-logo-active .logo-silver-glow {
             color: var(--event-accent-color, #ffffff) !important;
+            text-shadow: 0 0 10px var(--event-accent-color, rgba(255,255,255,0.4)) !important;
         }
         .gpl-logo-wrap {
             display: inline-flex;
@@ -1058,28 +1074,65 @@
         .gpl-event-suffix {
             display: none;
             align-items: center;
+            max-width: 100%;
         }
         .gpl-event-pill {
             display: inline-flex;
             align-items: center;
-            gap: 5px;
-            padding: 3px 10px;
+            gap: 6px;
+            padding: 4px 11px;
             border-radius: 999px;
             font-size: 0.72rem;
             font-weight: 700;
             color: var(--event-pill-color, #FFD700);
-            border: 1px solid var(--event-pill-color, rgba(255,215,0,0.5));
-            background: rgba(255, 215, 0, 0.1);
-            box-shadow: 0 0 10px rgba(255, 215, 0, 0.22);
+            border: 1px solid var(--event-pill-color, rgba(255,215,0,0.55));
+            background: linear-gradient(145deg, rgba(28, 28, 36, 0.92), rgba(16, 16, 22, 0.95));
+            background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 4px, transparent 4px, transparent 8px);
+            box-shadow: inset 0 1px 1px rgba(255,255,255,0.16), 0 0 12px rgba(255, 215, 0, 0.25);
             white-space: nowrap;
             animation: gplEventPulse 2.4s ease-in-out infinite;
         }
+        html[data-color-mode="light"] .gpl-event-pill {
+            background: linear-gradient(145deg, #ffffff, #f0f0ee);
+            color: var(--text-primary);
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
+        }
+        .gpl-event-lottie {
+            width: 20px;
+            height: 20px;
+            flex-shrink: 0;
+            display: inline-block;
+            pointer-events: none;
+        }
         @keyframes gplEventPulse {
             0%, 100% { transform: translateY(0); filter: brightness(1); }
-            50% { transform: translateY(-1px); filter: brightness(1.15); }
+            50% { transform: translateY(-1px); filter: brightness(1.12); }
         }
         @media (prefers-reduced-motion: reduce) {
             .gpl-event-pill { animation: none; }
+        }
+        @media (max-width: 600px) {
+            .gpl-event-pill {
+                padding: 3px 8px;
+                font-size: 0.65rem;
+                max-width: 145px;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .gpl-event-lottie {
+                width: 16px;
+                height: 16px;
+            }
+        }
+        @media (min-width: 992px) and (max-width: 1380px) {
+            .gpl-logo-wrap {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 3px;
+            }
+            .header-content {
+                gap: 12px;
+            }
         }
         .event-region-controls {
             margin-top: 10px;
@@ -1087,26 +1140,38 @@
             border-top: 1px dashed rgba(255, 255, 255, 0.14);
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 8px;
         }
-        .event-country-select {
+        .event-country-select,
+        .event-region-controls .gpl-cselect-trigger {
             width: 100%;
-            padding: 6px 8px;
-            border-radius: 8px;
-            border: 1px solid rgba(255,255,255,0.16);
-            background: rgba(255,255,255,0.06);
+            padding: 8px 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 215, 0, 0.26);
+            background: linear-gradient(145deg, rgba(28, 30, 38, 0.92), rgba(16, 17, 22, 0.96));
+            box-shadow: inset 0 1px 1px rgba(255,255,255,0.1), inset 0 -1px 2px rgba(0,0,0,0.65);
             color: var(--white);
-            font-size: 0.76rem;
+            font-size: 0.78rem;
+            font-weight: 600;
             font-family: 'Poppins', sans-serif;
+        }
+        html[data-color-mode="light"] .event-country-select,
+        html[data-color-mode="light"] .event-region-controls .gpl-cselect-trigger {
+            background: linear-gradient(145deg, #ffffff, #efefec);
+            color: #171717;
+            border-color: #d6d3cb;
+            box-shadow: inset 0 1px 1px rgba(255,255,255,0.9), 0 1px 3px rgba(0,0,0,0.08);
         }
         .event-global-toggle-btn {
             width: 100%;
-            padding: 6px 10px;
-            border-radius: 8px;
-            border: 1px solid rgba(255,255,255,0.14);
-            background: rgba(255,255,255,0.05);
+            padding: 8px 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.16);
+            background: linear-gradient(145deg, rgba(32,34,42,0.9), rgba(18,19,24,0.95));
+            background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 4px, transparent 4px, transparent 8px);
+            box-shadow: inset 0 1px 1px rgba(255,255,255,0.12), inset 0 -1px 2px rgba(0,0,0,0.65);
             color: var(--silver);
-            font-size: 0.74rem;
+            font-size: 0.76rem;
             font-weight: 600;
             cursor: pointer;
             display: flex;
@@ -1114,11 +1179,118 @@
             justify-content: space-between;
             font-family: 'Poppins', sans-serif;
             transition: all 0.2s ease;
+            min-height: 36px;
         }
         .event-global-toggle-btn.active {
             border-color: var(--gold);
             color: var(--gold);
-            background: rgba(255,215,0,0.14);
+            background: linear-gradient(145deg, rgba(255,215,0,0.2), rgba(184,134,11,0.14));
+            box-shadow: inset 0 1px 1px rgba(255,255,255,0.2), 0 0 12px rgba(255,215,0,0.25);
+        }
+        html[data-color-mode="light"] .event-global-toggle-btn {
+            background: linear-gradient(145deg, #f7f7f5, #ebebea);
+            color: #333;
+            border-color: #d6d3cb;
+        }
+        html[data-color-mode="light"] .event-global-toggle-btn.active {
+            background: linear-gradient(145deg, rgba(184,134,11,0.18), rgba(184,134,11,0.08));
+            color: #966D08;
+            border-color: #B8860B;
+        }
+
+        /* ==========================================================================
+           SITE-WIDE SEASONAL / EVENT CARD & UI SKINS (data-active-event)
+           ========================================================================== */
+        html[data-active-event] .main-header {
+            border-bottom: 1.5px solid var(--event-logo-color, var(--gold));
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25), 0 1px 14px color-mix(in srgb, var(--event-logo-color, #FFD700) 25%, transparent);
+        }
+        html[data-active-event] .mod-card {
+            position: relative;
+        }
+        html[data-active-event] .mod-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: inherit;
+            pointer-events: none;
+            z-index: 3;
+        }
+
+        /* Snow / Christmas Skin: Frosted Ice Border & Scalloped Snow Cap */
+        html[data-active-event="snow"] .mod-card {
+            border: 1.5px solid rgba(125, 211, 252, 0.55) !important;
+            box-shadow: 0 6px 20px rgba(56, 189, 248, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+        }
+        html[data-active-event="snow"] .mod-card::before {
+            background:
+                radial-gradient(circle at 12% 0%, rgba(255, 255, 255, 0.72) 0 8px, transparent 9px),
+                radial-gradient(circle at 30% 0%, rgba(224, 242, 254, 0.65) 0 10px, transparent 11px),
+                radial-gradient(circle at 52% 0%, rgba(255, 255, 255, 0.72) 0 9px, transparent 10px),
+                radial-gradient(circle at 74% 0%, rgba(224, 242, 254, 0.65) 0 10px, transparent 11px),
+                radial-gradient(circle at 90% 0%, rgba(255, 255, 255, 0.7) 0 8px, transparent 9px),
+                linear-gradient(180deg, rgba(186, 230, 253, 0.18) 0%, transparent 18%);
+        }
+        html[data-active-event="snow"] .mod-card:hover {
+            border-color: #7dd3fc !important;
+            box-shadow: 0 10px 26px rgba(56, 189, 248, 0.36) !important;
+        }
+
+        /* Spooky / Halloween Skin: Pumpkin-Violet Haunted Border & Corner Web */
+        html[data-active-event="spooky"] .mod-card {
+            border: 1.5px solid rgba(255, 117, 24, 0.6) !important;
+            box-shadow: 0 6px 22px rgba(168, 85, 247, 0.22), inset 0 0 14px rgba(168, 85, 247, 0.12);
+        }
+        html[data-active-event="spooky"] .mod-card::before {
+            background:
+                repeating-radial-gradient(circle at 100% 0%, transparent 0 8px, rgba(255, 255, 255, 0.16) 8px 9px, transparent 9px 17px),
+                linear-gradient(135deg, rgba(255, 117, 24, 0.16) 0%, transparent 28%, rgba(168, 85, 247, 0.14) 100%);
+        }
+        html[data-active-event="spooky"] .mod-card:hover {
+            border-color: #ff7518 !important;
+            box-shadow: 0 10px 28px rgba(255, 117, 24, 0.38), 0 0 18px rgba(168, 85, 247, 0.35) !important;
+        }
+
+        /* Diya / Diwali Skin: Warm Amber & Gold Lantern Trim */
+        html[data-active-event="diya"] .mod-card {
+            border: 1.5px solid rgba(255, 183, 3, 0.6) !important;
+            box-shadow: 0 6px 20px rgba(251, 133, 0, 0.2);
+        }
+        html[data-active-event="diya"] .mod-card::before {
+            background:
+                linear-gradient(180deg, rgba(255, 183, 3, 0.18) 0%, transparent 20%),
+                radial-gradient(circle at 50% 0%, rgba(255, 215, 0, 0.32), transparent 60%);
+        }
+        html[data-active-event="diya"] .mod-card:hover {
+            border-color: #ffb703 !important;
+            box-shadow: 0 10px 26px rgba(255, 183, 3, 0.4) !important;
+        }
+
+        /* GPLMods Birthday Skin: Gold & Magenta Confetti Shimmer */
+        html[data-active-event="birthday"] .mod-card {
+            border: 1.5px solid rgba(255, 78, 205, 0.55) !important;
+            box-shadow: 0 6px 22px rgba(255, 215, 0, 0.2), inset 0 1px 0 rgba(255, 78, 205, 0.35);
+        }
+        html[data-active-event="birthday"] .mod-card::before {
+            background:
+                linear-gradient(90deg, rgba(255, 215, 0, 0.35), rgba(255, 78, 205, 0.35), rgba(56, 189, 248, 0.35)) top / 100% 3px no-repeat;
+        }
+        html[data-active-event="birthday"] .mod-card:hover {
+            border-color: #FFD700 !important;
+            box-shadow: 0 10px 28px rgba(255, 78, 205, 0.35) !important;
+        }
+
+        /* Fireworks / Independence / New Year / Confetti / Sparkles Skins */
+        html[data-active-event="fireworks"] .mod-card,
+        html[data-active-event="confetti"] .mod-card,
+        html[data-active-event="sparkles"] .mod-card {
+            border: 1.5px solid color-mix(in srgb, var(--event-logo-color, #FFD700) 58%, transparent) !important;
+            box-shadow: 0 6px 20px color-mix(in srgb, var(--event-accent-color, #38bdf8) 22%, transparent);
+        }
+        html[data-active-event="fireworks"] .mod-card::before,
+        html[data-active-event="confetti"] .mod-card::before,
+        html[data-active-event="sparkles"] .mod-card::before {
+            background: linear-gradient(90deg, var(--event-logo-color, #FFD700), var(--event-accent-color, #38bdf8)) top / 100% 3px no-repeat;
         }
         html { 
             scroll-behavior: smooth; 
@@ -6322,10 +6494,14 @@ img {
             display: contents;
         }
 
+        .download-area>*,
         .download-area>.download-button,
+        .download-area>.dummy-download-btn,
         .download-area>#guest-age-gate-container,
         .download-area>#hidden-download-buttons {
             order: 6;
+            width: 100%;
+            box-sizing: border-box;
         }
 
         .description-preview {

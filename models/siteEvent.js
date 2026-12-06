@@ -213,25 +213,34 @@ const SiteEventSchema = new Schema({
 
 SiteEventSchema.index({ isActive: 1, countryCode: 1, startDate: 1, endDate: 1 });
 
-SiteEventSchema.statics.doesEventMatchDate = function (evt, targetDate = new Date()) {
+SiteEventSchema.statics.doesEventMatchDate = function (evt, targetDateInput = new Date()) {
     if (!evt || !evt.isActive || !evt.startDate) return false;
 
-    const now = new Date(targetDate);
-    const start = new Date(evt.startDate);
-    const end = evt.durationType === 'single'
-        ? new Date(start.getFullYear(), start.getMonth(), start.getDate(), 23, 59, 59, 999)
-        : new Date(evt.endDate || evt.startDate);
+    const toDateKey = (val) => {
+        if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(val.trim())) {
+            return val.trim();
+        }
+        const d = new Date(val);
+        if (isNaN(d.getTime())) return '';
+        return d.toISOString().slice(0, 10);
+    };
+
+    const nowISO = toDateKey(targetDateInput) || new Date().toISOString().slice(0, 10);
+    const startISO = toDateKey(evt.startDate);
+    const endISO = evt.durationType === 'single'
+        ? startISO
+        : (toDateKey(evt.endDate || evt.startDate) || startISO);
+
+    if (!startISO) return false;
 
     if (!evt.repeatYearly) {
-        const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate(), 0, 0, 0, 0);
-        const endDay = new Date(end.getFullYear(), end.getMonth(), end.getDate(), 23, 59, 59, 999);
-        return now >= startDay && now <= endDay;
+        return nowISO >= startISO && nowISO <= endISO;
     }
 
-    // Yearly recurring match comparing month/day (handles year-wrap like Dec 28 - Jan 3)
-    const nowMD = (now.getMonth() + 1) * 100 + now.getDate();
-    const startMD = (start.getMonth() + 1) * 100 + start.getDate();
-    const endMD = (end.getMonth() + 1) * 100 + end.getDate();
+    // Yearly recurring match comparing canonical MM-DD (handles year-wrap like Dec 28 - Jan 3)
+    const nowMD = nowISO.slice(5, 10);
+    const startMD = startISO.slice(5, 10);
+    const endMD = endISO.slice(5, 10);
 
     if (startMD <= endMD) {
         return nowMD >= startMD && nowMD <= endMD;

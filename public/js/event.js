@@ -1,10 +1,11 @@
 /**
  * ============================================================================
- * GPL MODS REGION-BASED EVENTS & ANIMATED HEADER ENGINE (event.js)
- * - Loads active database-backed seasonal/brand events for selected country
- * - Global Events button ("All Countries") is DISABLED by default
- * - Updates logo color, post-logo event text badge, and optimized canvas FX
- * - Respects prefers-reduced-motion & pauses cleanly when backgrounded
+ * GPL MODS REGION-BASED EVENTS, HEADER FX, LOTTIE & CARD THEME ENGINE (event.js)
+ * - Auto-activates active database events using visitor's local YYYY-MM-DD date
+ * - Scopes canvas particle FX strictly inside .main-header (never fullscreen)
+ * - Mounts local vector Lottie animations beside the logo event badge
+ * - Skins mod cards, headers, download buttons & borders globally per event
+ * - Syncs with custom textured select controls & respects prefers-reduced-motion
  * ============================================================================
  */
 (function () {
@@ -27,6 +28,24 @@
         { code: 'GLOBAL', label: 'Global / Brand Only' }
     ];
 
+    const EVENT_LOTTIE_MAP = {
+        snow: '/animations/event-snow.json',
+        spooky: '/animations/event-spooky.json',
+        diya: '/animations/event-diya.json',
+        fireworks: '/animations/event-fireworks.json',
+        birthday: '/animations/event-birthday.json',
+        confetti: '/animations/success-confetti.json',
+        sparkles: '/animations/crown.json'
+    };
+
+    function getLocalDateKey() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+    }
+
     function detectDefaultCountry() {
         try {
             const saved = localStorage.getItem(COUNTRY_STORAGE_KEY);
@@ -46,7 +65,6 @@
     }
 
     function isGlobalEventsEnabled() {
-        // Strictly disabled by default as requested
         return localStorage.getItem(GLOBAL_TOGGLE_KEY) === 'true';
     }
 
@@ -54,11 +72,26 @@
         return String(str || '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
     }
 
+    function ensureLottieRuntimeLoaded() {
+        if (window.__lottieScriptLoaded) return;
+        if (typeof customElements !== 'undefined' && customElements.get('lottie-player')) {
+            window.__lottieScriptLoaded = true;
+            return;
+        }
+        window.__lottieScriptLoaded = true;
+        const s = document.createElement('script');
+        s.src = '/js/lottie-player.js';
+        s.defer = true;
+        document.body.appendChild(s);
+    }
+
     let rafId = null;
     let resizeHandler = null;
     let visHandler = null;
+    let rolloverTimer = null;
+    let lastCheckedDate = getLocalDateKey();
 
-    function destroyCanvasFx() {
+    function destroyHeaderCanvasFx() {
         if (rafId) {
             cancelAnimationFrame(rafId);
             rafId = null;
@@ -71,37 +104,48 @@
             document.removeEventListener('visibilitychange', visHandler);
             visHandler = null;
         }
-        const existing = document.getElementById('gpl-event-fx-layer');
-        if (existing) existing.remove();
+        const existingClip = document.getElementById('gpl-header-event-clip');
+        if (existingClip) existingClip.remove();
+        const legacyOverlay = document.getElementById('gpl-event-fx-layer');
+        if (legacyOverlay) legacyOverlay.remove();
     }
 
-    function mountOptimizedEffect(eventObj) {
-        destroyCanvasFx();
+    function mountHeaderScopedEffect(eventObj) {
+        destroyHeaderCanvasFx();
 
         if (!eventObj || !eventObj.effectType || eventObj.effectType === 'none') return;
         const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
         if (reducedMotion) return;
 
-        const container = document.createElement('div');
-        container.id = 'gpl-event-fx-layer';
-        container.setAttribute('aria-hidden', 'true');
-        container.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:1100;overflow:hidden;';
+        const headerEl = document.querySelector('.main-header, .sticky-header, header');
+        if (!headerEl) return;
+
+        const clipWrap = document.createElement('div');
+        clipWrap.id = 'gpl-header-event-clip';
+        clipWrap.className = 'gpl-header-fx-clip';
+        clipWrap.setAttribute('aria-hidden', 'true');
 
         const canvas = document.createElement('canvas');
+        canvas.id = 'gpl-header-event-canvas';
         canvas.style.cssText = 'width:100%;height:100%;display:block;';
-        container.appendChild(canvas);
-        document.body.appendChild(container);
+        clipWrap.appendChild(canvas);
+
+        if (headerEl.firstChild) {
+            headerEl.insertBefore(clipWrap, headerEl.firstChild);
+        } else {
+            headerEl.appendChild(clipWrap);
+        }
 
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
 
-        let width = window.innerWidth;
-        let height = window.innerHeight;
+        let width = headerEl.clientWidth || window.innerWidth;
+        let height = headerEl.clientHeight || 72;
         const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
 
         function updateSize() {
-            width = window.innerWidth;
-            height = window.innerHeight;
+            width = Math.max(240, headerEl.clientWidth || window.innerWidth);
+            height = Math.max(54, headerEl.clientHeight || 72);
             canvas.width = Math.floor(width * dpr);
             canvas.height = Math.floor(height * dpr);
             ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -110,8 +154,8 @@
         resizeHandler = updateSize;
         window.addEventListener('resize', resizeHandler);
 
-        const isMobile = width < 768;
-        const particleCap = isMobile ? 18 : 34;
+        const isMobile = window.innerWidth < 768;
+        const particleCap = isMobile ? 16 : 30;
         const fxType = eventObj.effectType;
         const primary = eventObj.logoColor || '#FFD700';
         const secondary = eventObj.accentColor || '#ff9900';
@@ -121,76 +165,75 @@
             particles.push(createParticle(true));
         }
 
-        function createParticle(randomY = false) {
+        function createParticle(randomPos = false) {
             const x = Math.random() * width;
             if (fxType === 'snow') {
                 return {
                     x,
-                    y: randomY ? Math.random() * height : -12,
-                    r: 1.5 + Math.random() * 3.2,
-                    vx: (Math.random() - 0.5) * 0.65,
-                    vy: 0.7 + Math.random() * 1.4,
-                    alpha: 0.45 + Math.random() * 0.45
+                    y: randomPos ? Math.random() * height : -8,
+                    r: 1.4 + Math.random() * 2.4,
+                    vx: (Math.random() - 0.5) * 0.55,
+                    vy: 0.45 + Math.random() * 0.75,
+                    alpha: 0.45 + Math.random() * 0.5
                 };
             }
             if (fxType === 'birthday') {
-                const glyph = Math.random() < 0.35 ? '🎈' : (Math.random() < 0.65 ? '🎂' : '✨');
+                const glyph = Math.random() < 0.36 ? '🎈' : (Math.random() < 0.68 ? '🎂' : '🎉');
                 return {
                     x,
-                    y: randomY ? Math.random() * height : height + 24,
-                    size: 14 + Math.random() * 10,
-                    vx: (Math.random() - 0.5) * 0.6,
-                    vy: -(0.8 + Math.random() * 1.3),
+                    y: randomPos ? Math.random() * height : height + 16,
+                    size: isMobile ? 12 : (13 + Math.random() * 6),
+                    vx: (Math.random() - 0.5) * 0.45,
+                    vy: -(0.35 + Math.random() * 0.65),
                     wobble: Math.random() * Math.PI * 2,
                     glyph
                 };
             }
             if (fxType === 'diya') {
-                const glyph = Math.random() < 0.48 ? '🪔' : '✨';
+                const glyph = Math.random() < 0.45 ? '🪔' : '✨';
                 return {
                     x,
-                    y: randomY ? Math.random() * height : height + 20,
-                    size: glyph === '🪔' ? (16 + Math.random() * 8) : (10 + Math.random() * 7),
-                    vx: (Math.random() - 0.5) * 0.45,
-                    vy: -(0.55 + Math.random() * 0.9),
+                    y: randomPos ? Math.random() * height : height + 14,
+                    size: glyph === '🪔' ? (isMobile ? 12 : 15) : 10,
+                    vx: (Math.random() - 0.5) * 0.35,
+                    vy: -(0.28 + Math.random() * 0.5),
                     wobble: Math.random() * Math.PI * 2,
                     glyph
                 };
             }
             if (fxType === 'spooky') {
-                const glyph = Math.random() < 0.5 ? '🎃' : '🕸️';
+                const glyph = Math.random() < 0.5 ? '🎃' : (Math.random() < 0.78 ? '👻' : '🕸️');
                 return {
                     x,
-                    y: randomY ? Math.random() * height : -20,
-                    size: 14 + Math.random() * 8,
-                    vx: (Math.random() - 0.5) * 0.7,
-                    vy: 0.6 + Math.random() * 1.1,
+                    y: randomPos ? Math.random() * height : -14,
+                    size: isMobile ? 11 : (12 + Math.random() * 6),
+                    vx: (Math.random() - 0.5) * 0.5,
+                    vy: 0.35 + Math.random() * 0.55,
                     wobble: Math.random() * Math.PI * 2,
                     glyph
                 };
             }
             if (fxType === 'fireworks') {
                 return {
-                    cx: width * (0.12 + Math.random() * 0.76),
-                    cy: height * (0.1 + Math.random() * 0.38),
+                    cx: width * (0.08 + Math.random() * 0.84),
+                    cy: height * (0.22 + Math.random() * 0.56),
                     radius: 0,
-                    maxRadius: 34 + Math.random() * 55,
-                    spokes: 10 + Math.floor(Math.random() * 6),
+                    maxRadius: 16 + Math.random() * 24,
+                    spokes: 8 + Math.floor(Math.random() * 5),
                     color: Math.random() < 0.5 ? primary : secondary,
-                    speed: 0.9 + Math.random() * 0.9,
+                    speed: 0.65 + Math.random() * 0.6,
                     alpha: 1,
-                    wait: randomY ? Math.floor(Math.random() * 90) : 0
+                    wait: randomPos ? Math.floor(Math.random() * 60) : 0
                 };
             }
-            // confetti / sparkles
             const palette = [primary, secondary, '#ffffff', '#38bdf8', '#4ade80'];
             return {
                 x,
-                y: randomY ? Math.random() * height : -10,
-                w: 5 + Math.random() * 5,
-                h: 4 + Math.random() * 5,
-                vx: (Math.random() - 0.5) * 1.2,
-                vy: 1.1 + Math.random() * 1.6,
+                y: randomPos ? Math.random() * height : -8,
+                w: 4 + Math.random() * 4,
+                h: 3 + Math.random() * 4,
+                vx: (Math.random() - 0.5) * 0.9,
+                vy: 0.55 + Math.random() * 0.9,
                 rot: Math.random() * Math.PI,
                 vRot: (Math.random() - 0.5) * 0.1,
                 color: palette[Math.floor(Math.random() * palette.length)]
@@ -211,7 +254,6 @@
                 return;
             }
             frameCount++;
-            // Throttle slightly to smooth 30fps on mobile to keep scrolling responsive
             if (!isMobile || frameCount % 2 === 0) {
                 ctx.clearRect(0, 0, width, height);
 
@@ -220,16 +262,16 @@
                     if (fxType === 'snow') {
                         p.x += p.vx;
                         p.y += p.vy;
-                        if (p.y > height + 10) particles[i] = createParticle(false);
+                        if (p.y > height + 8) particles[i] = createParticle(false);
                         ctx.beginPath();
-                        ctx.fillStyle = `rgba(255, 255, 255, ${p.alpha})`;
+                        ctx.fillStyle = `rgba(224, 242, 254, ${p.alpha})`;
                         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
                         ctx.fill();
                     } else if (fxType === 'birthday' || fxType === 'diya' || fxType === 'spooky') {
-                        p.wobble += 0.03;
+                        p.wobble += 0.035;
                         p.x += p.vx + Math.sin(p.wobble) * 0.35;
                         p.y += p.vy;
-                        if ((p.vy < 0 && p.y < -30) || (p.vy > 0 && p.y > height + 30)) {
+                        if ((p.vy < 0 && p.y < -18) || (p.vy > 0 && p.y > height + 18)) {
                             particles[i] = createParticle(false);
                         }
                         ctx.font = `${Math.round(p.size)}px sans-serif`;
@@ -243,9 +285,9 @@
                         }
                         p.radius += p.speed;
                         p.alpha = Math.max(0, 1 - p.radius / p.maxRadius);
-                        if (p.alpha <= 0.02) {
+                        if (p.alpha <= 0.03) {
                             particles[i] = createParticle(false);
-                            particles[i].wait = Math.floor(Math.random() * 45);
+                            particles[i].wait = Math.floor(Math.random() * 40);
                             continue;
                         }
                         for (let s = 0; s < p.spokes; s++) {
@@ -255,7 +297,7 @@
                             ctx.beginPath();
                             ctx.fillStyle = p.color;
                             ctx.globalAlpha = p.alpha;
-                            ctx.arc(px, py, 2.2, 0, Math.PI * 2);
+                            ctx.arc(px, py, 1.8, 0, Math.PI * 2);
                             ctx.fill();
                         }
                         ctx.globalAlpha = 1;
@@ -263,12 +305,12 @@
                         p.x += p.vx;
                         p.y += p.vy;
                         p.rot += p.vRot;
-                        if (p.y > height + 15) particles[i] = createParticle(false);
+                        if (p.y > height + 10) particles[i] = createParticle(false);
                         ctx.save();
                         ctx.translate(p.x, p.y);
                         ctx.rotate(p.rot);
                         ctx.fillStyle = p.color;
-                        ctx.globalAlpha = 0.82;
+                        ctx.globalAlpha = 0.8;
                         ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
                         ctx.restore();
                     }
@@ -279,11 +321,15 @@
         loop();
     }
 
-    function applyEventToHeader(activeEvent, allActiveEvents) {
-        const logoLink = document.querySelector('.sticky-header .logo');
+    function applyEventToHeaderAndSite(activeEvent, allActiveEvents) {
+        const root = document.documentElement;
+        const logoLink = document.querySelector('.main-header .logo, .sticky-header .logo');
         const suffixEl = document.getElementById('gpl-logo-event-suffix');
 
         if (!activeEvent) {
+            root.removeAttribute('data-active-event');
+            root.style.removeProperty('--event-logo-color');
+            root.style.removeProperty('--event-accent-color');
             if (logoLink) {
                 logoLink.classList.remove('gpl-event-logo-active');
                 logoLink.style.removeProperty('--event-logo-color');
@@ -293,35 +339,49 @@
                 suffixEl.style.display = 'none';
                 suffixEl.innerHTML = '';
             }
-            destroyCanvasFx();
+            destroyHeaderCanvasFx();
             return;
         }
 
+        const fxType = activeEvent.effectType || 'sparkles';
+        const primary = activeEvent.logoColor || '#FFD700';
+        const secondary = activeEvent.accentColor || '#ff9900';
+
+        // Apply global site-wide event styling hooks (mod cards, borders, buttons, headers)
+        root.setAttribute('data-active-event', fxType);
+        root.style.setProperty('--event-logo-color', primary);
+        root.style.setProperty('--event-accent-color', secondary);
+
         if (logoLink) {
             logoLink.classList.add('gpl-event-logo-active');
-            logoLink.style.setProperty('--event-logo-color', activeEvent.logoColor || '#FFD700');
-            logoLink.style.setProperty('--event-accent-color', activeEvent.accentColor || '#ff9900');
+            logoLink.style.setProperty('--event-logo-color', primary);
+            logoLink.style.setProperty('--event-accent-color', secondary);
         }
 
         if (suffixEl) {
             const label = activeEvent.headerText || `${activeEvent.emojiDecoration ? activeEvent.emojiDecoration + ' ' : ''}${activeEvent.title}`;
-            suffixEl.innerHTML = `<span class="gpl-event-pill">${escapeHtml(label)}</span>`;
+            const lottieSrc = EVENT_LOTTIE_MAP[fxType] || '';
+            const lottieMarkup = lottieSrc
+                ? `<lottie-player src="${escapeHtml(lottieSrc)}" background="transparent" speed="1" class="gpl-event-lottie" loop autoplay aria-hidden="true"></lottie-player>`
+                : '';
+            suffixEl.innerHTML = `<span class="gpl-event-pill" data-event-fx="${escapeHtml(fxType)}">${lottieMarkup}<span>${escapeHtml(label)}</span></span>`;
             suffixEl.style.display = 'inline-flex';
-            suffixEl.style.setProperty('--event-pill-color', activeEvent.logoColor || '#FFD700');
-            suffixEl.style.setProperty('--event-pill-accent', activeEvent.accentColor || '#ff9900');
+            suffixEl.style.setProperty('--event-pill-color', primary);
+            suffixEl.style.setProperty('--event-pill-accent', secondary);
             if (Array.isArray(allActiveEvents) && allActiveEvents.length > 1) {
                 suffixEl.title = allActiveEvents.map(e => e.headerText || e.title).join(' | ');
             }
+            if (lottieSrc) ensureLottieRuntimeLoaded();
         }
 
-        mountOptimizedEffect(activeEvent);
+        mountHeaderScopedEffect(activeEvent);
     }
 
     async function loadActiveEvents() {
         const country = detectDefaultCountry();
         const showGlobal = isGlobalEventsEnabled();
+        const localDate = getLocalDateKey();
 
-        // Sync UI controls inside theme/region panel
         const countrySelect = document.getElementById('gpl-event-country-select');
         if (countrySelect) {
             countrySelect.value = country;
@@ -337,15 +397,15 @@
         }
 
         try {
-            const url = `/api/events/active?country=${encodeURIComponent(country)}&showGlobal=${showGlobal ? '1' : '0'}`;
-            const res = await fetch(url);
+            const url = `/api/events/active?country=${encodeURIComponent(country)}&showGlobal=${showGlobal ? '1' : '0'}&date=${encodeURIComponent(localDate)}`;
+            const res = await fetch(url, { cache: 'no-store' });
             if (!res.ok) return;
             const data = await res.json();
             if (!data || !data.success) return;
 
             const events = Array.isArray(data.events) ? data.events : [];
             const active = events[0] || null;
-            applyEventToHeader(active, events);
+            applyEventToHeaderAndSite(active, events);
 
             const statusEl = document.getElementById('gpl-event-active-summary');
             if (statusEl) {
@@ -372,6 +432,9 @@
                 });
             }
             countrySelect.value = detectDefaultCountry();
+            if (typeof window.initGplCustomSelects === 'function') {
+                window.initGplCustomSelects(countrySelect.parentNode);
+            }
             if (typeof countrySelect._gplSync === 'function') countrySelect._gplSync();
             countrySelect.addEventListener('change', (e) => {
                 localStorage.setItem(COUNTRY_STORAGE_KEY, String(e.target.value || 'IN').toUpperCase());
@@ -399,12 +462,25 @@
             localStorage.setItem(GLOBAL_TOGGLE_KEY, enabled ? 'true' : 'false');
             loadActiveEvents();
         },
-        previewEffect: mountOptimizedEffect,
-        clearEffect: destroyCanvasFx
+        previewEffect(ev) {
+            applyEventToHeaderAndSite(ev, [ev]);
+        },
+        clearEffect() {
+            applyEventToHeaderAndSite(null, []);
+        }
     };
 
     document.addEventListener('DOMContentLoaded', () => {
         bindEventRegionControls();
         loadActiveEvents();
+        if (!rolloverTimer) {
+            rolloverTimer = setInterval(() => {
+                const current = getLocalDateKey();
+                if (current !== lastCheckedDate) {
+                    lastCheckedDate = current;
+                    loadActiveEvents();
+                }
+            }, 60 * 1000);
+        }
     });
 })();

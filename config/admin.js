@@ -129,14 +129,51 @@ async function createAdminRouter() {
     function safeConvertFilter(filter, resource) {
         if (!filter) return {};
         const memo = {};
-        const entries = filter.filters ? Object.values(filter.filters) : [];
+        let entries = [];
+        if (filter.filters && typeof filter.filters === 'object') {
+            entries = Object.values(filter.filters);
+        } else if (typeof filter === 'object') {
+            entries = Object.entries(filter).map(([pathKey, val]) => ({
+                path: pathKey,
+                property: resource && typeof resource.property === 'function' ? resource.property(pathKey) : null,
+                value: val
+            }));
+        }
+
+        const modelSchema = resource && resource.MongooseModel ? resource.MongooseModel.schema : null;
 
         for (const item of entries) {
-            const { property, value } = item;
-            if (!property || value === undefined || value === null || value === '') continue;
+            if (!item) continue;
+            const rawPath = item.path || (item.property && (typeof item.property.name === 'function' ? item.property.name() : (item.property.path || item.property.name)));
+            const prop = item.property || (rawPath && resource && typeof resource.property === 'function' ? resource.property(rawPath) : null);
+            const value = item.value;
 
-            const propName = typeof property.name === 'function' ? property.name() : (property.path || property.name);
-            const propType = typeof property.type === 'function' ? property.type() : (property.type || 'string');
+            if (!rawPath || value === undefined || value === null || value === '') continue;
+
+            const propName = prop
+                ? (typeof prop.name === 'function' ? prop.name() : (prop.path || prop.name || rawPath))
+                : rawPath;
+            const schemaPath = modelSchema ? modelSchema.path(propName) : null;
+            let propType = prop
+                ? (typeof prop.type === 'function' ? prop.type() : (prop.type || 'string'))
+                : 'string';
+            if (!prop && schemaPath) {
+                const inst = String(schemaPath.instance || '').toLowerCase();
+                if (inst === 'boolean') propType = 'boolean';
+                else if (inst === 'number' || inst === 'decimal128') propType = 'number';
+                else if (inst === 'date') propType = 'datetime';
+                else if (inst === 'objectid') propType = schemaPath.options && schemaPath.options.ref ? 'reference' : 'id';
+            }
+
+            const avail = prop && typeof prop.availableValues === 'function' ? prop.availableValues() : null;
+            const decoratedOpts = resource && resource._decorated && resource._decorated.options && resource._decorated.options.properties
+                ? resource._decorated.options.properties[propName]
+                : null;
+            const hasEnumValues = Boolean(
+                (Array.isArray(avail) && avail.length > 0) ||
+                (schemaPath && Array.isArray(schemaPath.enumValues) && schemaPath.enumValues.length > 0) ||
+                (decoratedOpts && Array.isArray(decoratedOpts.availableValues) && decoratedOpts.availableValues.length > 0)
+            );
 
             if (propType === 'boolean') {
                 if (value === true || value === 'true' || value === '1') {
@@ -145,28 +182,40 @@ async function createAdminRouter() {
                     // Match false, null, and non-existent fields reliably
                     memo[propName] = { $ne: true };
                 }
-            } else if (propType === 'reference' || propType === 'id' || propName === 'masterFile') {
-                if (typeof value === 'string' && mongoose.Types.ObjectId.isValid(value)) {
-                    memo[propName] = new mongoose.Types.ObjectId(value);
-                } else if (typeof value === 'object' && value && value._id && mongoose.Types.ObjectId.isValid(value._id)) {
-                    memo[propName] = new mongoose.Types.ObjectId(value._id);
+            } else if (propType === 'reference' || propType === 'id' || propName === 'masterFile' || propName === '_id') {
+                const candidate = (typeof value === 'object' && value)
+                    ? (value._id || value.value || value.id || '')
+                    : String(value);
+                if (typeof candidate === 'string' && mongoose.Types.ObjectId.isValid(candidate.trim())) {
+                    memo[propName] = new mongoose.Types.ObjectId(candidate.trim());
                 }
             } else if (propType === 'date' || propType === 'datetime') {
                 if (value && (value.from || value.to)) {
                     const dateQuery = {};
-                    if (value.from) dateQuery.$gte = new Date(value.from);
-                    if (value.to) dateQuery.$lte = new Date(value.to);
-                    memo[propName] = dateQuery;
+                    if (value.from) {
+                        const dFrom = new Date(value.from);
+                        if (!isNaN(dFrom.getTime())) dateQuery.$gte = dFrom;
+                    }
+                    if (value.to) {
+                        const toStr = String(value.to).trim();
+                        const dTo = /^\d{4}-\d{2}-\d{2}$/.test(toStr)
+                            ? new Date(toStr + 'T23:59:59.999Z')
+                            : new Date(toStr);
+                        if (!isNaN(dTo.getTime())) dateQuery.$lte = dTo;
+                    }
+                    if (Object.keys(dateQuery).length > 0) memo[propName] = dateQuery;
                 }
             } else if (propType === 'number' || propType === 'float') {
                 const num = Number(value);
                 if (!isNaN(num)) memo[propName] = num;
-            } else if (propType === 'string') {
+            } else if (propType === 'string' || propType === 'textarea' || propType === 'richtext') {
                 if (typeof value === 'string') {
                     const trimmed = value.trim();
                     if (trimmed) {
                         const escaped = trimmed.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
-                        memo[propName] = { $regex: escaped, $options: 'i' };
+                        memo[propName] = hasEnumValues
+                            ? { $regex: `^${escaped}$`, $options: 'i' }
+                            : { $regex: escaped, $options: 'i' };
                     }
                 } else {
                     memo[propName] = value;
@@ -181,8 +230,11 @@ async function createAdminRouter() {
     // Patch AdminJSMongoose.Resource find and count with robust safeConvertFilter
     AdminJSMongoose.Resource.prototype.find = async function(filters = {}, { limit = 20, offset = 0, sort = {} } = {}, context) {
         const queryFilter = safeConvertFilter(filters, this);
-        const { direction, sortBy } = sort;
-        const sortingParam = sortBy ? { [sortBy]: direction || 'asc' } : { createdAt: -1 };
+        const { direction, sortBy } = sort || {};
+        const hasCreatedAt = Boolean(this.MongooseModel && this.MongooseModel.schema && this.MongooseModel.schema.path('createdAt'));
+        const sortingParam = sortBy
+            ? { [sortBy]: direction || 'asc' }
+            : (hasCreatedAt ? { createdAt: -1 } : { _id: -1 });
         const mongooseObjects = await this.MongooseModel
             .find(queryFilter, {}, {
                 skip: offset,
@@ -400,6 +452,7 @@ async function createAdminRouter() {
                 resource: User,
                 options: {
                     navigation: usersNav,
+                    titleProperty: 'username',
                     listProperties: ['profileImageKey', '_id', 'username', 'cardId', 'dateOfBirth', 'forumPoints', 'email', 'role', 'isBot', 'isToolAccount', 'botCategory', 'membership', 'isVerifiedAccount', 'isBanned', 'lastSeen'],
                     filterProperties: ['username', 'email', 'role', 'isBot', 'isToolAccount', 'botCategory', 'membership', 'isVerifiedAccount', 'isBanned', 'cardId'],
                     showProperties: ['_id', 'username', 'email', 'cardId', 'showCardVerifiedBadge', 'cardVerifiedBadgeOrder', 'role', 'isBot', 'isToolAccount', 'botCategory', 'membership', 'membershipExpiresAt', 'subscriptionId', 'membershipPlan', 'isVerified', 'isBanned', 'banReason', 'createdAt', 'lastSeen', 'bio', 'isVerifiedAccount', 'verifiedBadgeText', 'profileLottieBadges', 'country', 'socialLinks.telegram', 'socialLinks.discord', 'socialLinks.website', 'socialLinks.youtube', 'socialLinks.github', 'socialLinks.twitter', 'socialLinks.linkedin', 'socialLinks.reddit', 'socialLinks.instagram', 'socialLinks.facebook', 'socialLinks.threads', 'socialLinks.gravatar', 'socialLinks.whatsapp'],
@@ -480,7 +533,7 @@ async function createAdminRouter() {
                         },
                         botCategory: {
                             availableValues: [
-                                { value: '', label: 'None' },
+                                { value: 'none', label: 'None / Unset' },
                                 { value: 'automation', label: 'Task Automation' },
                                 { value: 'tool', label: 'Utility / Tool Service' },
                                 { value: 'crawler', label: 'Search / Link Crawler' },
@@ -694,6 +747,7 @@ async function createAdminRouter() {
                 resource: File,
                 options: {
                     navigation: modsNav,
+                    titleProperty: 'name',
                     listProperties: ['iconKey', 'name', 'ageRating', 'fileSize', 'version', 'isVariant', 'status', 'showInRepo', 'category'],
                     filterProperties: ['name', 'category', 'status', 'isVariant', 'masterFile', 'developer', 'uploader', 'certification'],
                     editProperties: [
@@ -1255,6 +1309,7 @@ async function createAdminRouter() {
                 resource: Club,
                 options: {
                     navigation: clubsNav,
+                    titleProperty: 'name',
                     listProperties: ['name', 'slug', 'primaryLanguage', 'isDefault', 'isPrivate', 'memberCount', 'channelCount', 'createdAt'],
                     showProperties: ['name', 'slug', 'description', 'tags', 'creator', 'isDefault', 'isPrivate', 'joinApprovalRequired', 'primaryLanguage', 'country', 'aboutAdmin', 'rules', 'iconUrl', 'bannerUrl', 'storageFolderName', 'storagePath', 'memberCount', 'channelCount', 'isVerified', 'createdAt', 'updatedAt'],
                     editProperties: ['name', 'slug', 'description', 'tags', 'primaryLanguage', 'country', 'aboutAdmin', 'rules', 'isDefault', 'isPrivate', 'joinApprovalRequired', 'isVerified', 'iconUrl', 'bannerUrl'],
@@ -1613,6 +1668,7 @@ async function createAdminRouter() {
                 resource: SiteState,
                 options: {
                     navigation: systemNav,
+                    titleProperty: 'profileName',
                     actions: {
                         new: {
                             isAccessible: (context) => Boolean(context?.currentAdmin && ['owner', 'admin'].includes(String(context.currentAdmin.role || '').toLowerCase())),
@@ -1931,6 +1987,7 @@ async function createAdminRouter() {
                 resource: SiteEvent,
                 options: {
                     navigation: systemNav,
+                    titleProperty: 'title',
                     listProperties: ['title', 'countryCode', 'durationType', 'startDate', 'endDate', 'effectType', 'repeatYearly', 'isActive'],
                     filterProperties: ['title', 'countryCode', 'effectType', 'isGlobalEvent', 'isActive'],
                     showProperties: ['title', 'slug', 'countryCode', 'countryName', 'durationType', 'startDate', 'endDate', 'repeatYearly', 'isGlobalEvent', 'headerText', 'logoColor', 'accentColor', 'effectType', 'emojiDecoration', 'isActive', 'priority', 'notes'],
@@ -1950,6 +2007,7 @@ async function createAdminRouter() {
                 resource: MailboxMessage,
                 options: {
                     navigation: moderationNav,
+                    titleProperty: 'subject',
                     listProperties: ['mailboxChannel', 'fromEmail', 'toEmail', 'subject', 'status', 'sourceProvider', 'createdAt'],
                     showProperties: ['mailboxChannel', 'fromEmail', 'fromName', 'toEmail', 'subject', 'textBody', 'aiAnalysis.intent', 'aiAnalysis.summary', 'status', 'r2RawEmailKey', 'd1ThreadId', 'createdAt'],
                     editProperties: ['mailboxChannel', 'status']

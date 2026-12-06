@@ -1368,6 +1368,13 @@
                             </div>
                         </div>
 
+                        <div id="multi-platform-notice" style="display: none; background: rgba(56, 189, 248, 0.1); border: 1px solid rgba(56, 189, 248, 0.45); border-left: 4px solid #38bdf8; border-radius: 10px; padding: 14px 16px; margin-bottom: 18px;">
+                            <div style="display: flex; align-items: flex-start; gap: 10px;">
+                                <i class="fas fa-layer-group" style="color: #38bdf8; font-size: 1.2rem; margin-top: 2px;"></i>
+                                <div id="multi-platform-notice-body" style="font-size: 0.88rem; color: #e2e8f0; line-height: 1.55;"></div>
+                            </div>
+                        </div>
+
                         <div class="form-group">
                             <label for="minOsVersion">Minimum Required OS Version <span id="os-req-star"
                                     style="color: var(--red); display: none;">*</span></label>
@@ -2658,6 +2665,24 @@
                 }
             }
 
+            const multiPlatformNotice = document.getElementById('multi-platform-notice');
+            const multiPlatformNoticeBody = document.getElementById('multi-platform-notice-body');
+
+            function renderMultiPlatformNotice(otherMods, currentPlatform) {
+                if (!multiPlatformNotice || !multiPlatformNoticeBody) return;
+                if (!Array.isArray(otherMods) || otherMods.length === 0) {
+                    multiPlatformNotice.style.display = 'none';
+                    return;
+                }
+                const platLabels = otherMods.map(m => `<span style="background:rgba(56,189,248,0.18); border:1px solid rgba(56,189,248,0.45); color:#7dd3fc; padding:2px 8px; border-radius:999px; font-size:0.78em; font-weight:700; text-transform:uppercase;">${m.category}</span>`).join(' ');
+                const curLabel = currentPlatform ? currentPlatform.toUpperCase() : 'this platform';
+                multiPlatformNoticeBody.innerHTML = `
+                    <strong style="color:#38bdf8;">Multi-Platform App Detected</strong> ${platLabels}<br>
+                    Since no file is published on <strong>${curLabel}</strong> yet, this upload becomes the <strong>Main File for ${curLabel}</strong> (<em>not</em> a variant of another platform) and will automatically appear in <em>"Also Available for Other Platforms"</em>. Future builds uploaded on <strong>${curLabel}</strong> will link as variants of this file.
+                `;
+                multiPlatformNotice.style.display = 'block';
+            }
+
             async function checkVariantMatch() {
                 if (!variantGroup || !modNameInput) return;
                 const name = (modNameInput.value || '').trim();
@@ -2667,6 +2692,7 @@
 
                 if (!name || name.length < 2) {
                     variantGroup.style.display = 'none';
+                    if (multiPlatformNotice) multiPlatformNotice.style.display = 'none';
                     if (variantDetectionSubmitted) variantDetectionSubmitted.value = '0';
                     if (detectedMasterId) detectedMasterId.value = '';
                     cachedMasterFile = null;
@@ -2693,6 +2719,7 @@
                         cachedMasterFile = data.masterFile;
                         cachedCurrentUpload = data.currentUpload;
                         variantGroup.style.display = 'block';
+                        if (multiPlatformNotice) multiPlatformNotice.style.display = 'none';
                         if (variantDetectionSubmitted) variantDetectionSubmitted.value = '1';
                         if (detectedMasterId) detectedMasterId.value = data.masterFile._id;
                         if (isVariantCheckbox) isVariantCheckbox.checked = true;
@@ -2706,6 +2733,7 @@
                         if (detectedMasterId) detectedMasterId.value = '';
                         if (isVariantCheckbox) isVariantCheckbox.checked = false;
                         updateVariantFieldRequirements(false);
+                        renderMultiPlatformNotice(data.otherPlatformMods || [], platform);
                     }
                 } catch (err) {
                     console.error('Error checking variant match:', err);

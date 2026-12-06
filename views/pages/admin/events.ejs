@@ -1,16 +1,109 @@
 <%- include('../../partials/header') %>
 
 <style>
-    .events-admin-wrap { max-width: 1220px; margin: 28px auto 70px; padding: 0 18px; }
-    .events-grid-split { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.35fr); gap: 24px; align-items: start; }
+    .events-admin-wrap { max-width: 1220px; margin: 24px auto 70px; padding: 0 16px; }
+    .events-grid-split { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.35fr); gap: 22px; align-items: start; }
+    .events-two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .events-three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
     @media (max-width: 960px) { .events-grid-split { grid-template-columns: 1fr; } }
-    .ev-card { background: var(--dark-gray, #141414); border: 1px solid var(--surface-border, #2b2b2b); border-radius: 16px; padding: 22px; }
-    .ev-input { width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--surface-border, #333); background: var(--black, #0a0a0a); color: var(--white); font-family: 'Poppins', sans-serif; font-size: 0.9rem; margin-bottom: 12px; }
+    @media (max-width: 600px) {
+        .events-admin-wrap { padding: 0 12px; margin-top: 16px; }
+        .events-two-col, .events-three-col { grid-template-columns: 1fr; }
+        .ev-card { padding: 16px !important; border-radius: 14px !important; }
+        .ev-preset-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .ev-preset-btn { text-align: center; justify-content: center; }
+    }
+    .ev-card {
+        background: linear-gradient(145deg, rgba(24, 25, 32, 0.96), rgba(14, 15, 19, 0.98));
+        background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 6px, transparent 6px, transparent 12px);
+        border: 1px solid rgba(255, 215, 0, 0.22);
+        box-shadow: inset 0 1px 1px rgba(255,255,255,0.08), 0 14px 36px rgba(0,0,0,0.45);
+        border-radius: 16px;
+        padding: 22px;
+    }
+    html[data-color-mode="light"] .ev-card {
+        background: linear-gradient(145deg, #ffffff, #f3f3f0);
+        border-color: #dcd9d0;
+        box-shadow: 0 10px 26px rgba(0,0,0,0.07);
+    }
+    .ev-input, .ev-card .gpl-cselect-trigger {
+        width: 100%;
+        padding: 10px 13px;
+        border-radius: 10px;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        background: linear-gradient(145deg, #101218, #08090c);
+        box-shadow: inset 0 2px 4px rgba(0,0,0,0.55);
+        color: var(--white);
+        font-family: 'Poppins', sans-serif;
+        font-size: 0.9rem;
+        margin-bottom: 12px;
+        box-sizing: border-box;
+    }
+    html[data-color-mode="light"] .ev-input, html[data-color-mode="light"] .ev-card .gpl-cselect-trigger {
+        background: linear-gradient(145deg, #ffffff, #f3f2ee);
+        color: #171717;
+        border-color: #d6d3cb;
+        box-shadow: inset 0 1px 2px rgba(0,0,0,0.05);
+    }
+    .ev-input:focus { border-color: var(--gold); outline: none; box-shadow: 0 0 0 2px rgba(255, 215, 0, 0.22); }
+    .ev-card .gpl-cselect-wrap { margin-bottom: 12px; }
+    .ev-card .gpl-cselect-trigger { margin-bottom: 0; }
     .ev-label { display: block; font-size: 0.8rem; font-weight: 600; color: var(--silver); margin-bottom: 5px; }
     .ev-preset-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
-    .ev-preset-btn { padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,215,0,0.4); background: rgba(255,215,0,0.1); color: var(--gold); font-size: 0.78rem; font-weight: 600; cursor: pointer; }
-    .ev-preset-btn:hover { background: rgba(255,215,0,0.22); }
-    .ev-row-card { background: var(--black, #0a0a0a); border: 1px solid var(--surface-border, #2e2e2e); border-radius: 12px; padding: 16px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .ev-preset-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 13px;
+        border-radius: 999px;
+        border: 1px solid rgba(255,215,0,0.42);
+        background: linear-gradient(145deg, rgba(255,215,0,0.16), rgba(184,134,11,0.08));
+        box-shadow: inset 0 1px 1px rgba(255,255,255,0.15), 0 3px 10px rgba(0,0,0,0.25);
+        color: var(--gold);
+        font-size: 0.78rem;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .ev-preset-btn:hover { background: rgba(255,215,0,0.26); transform: translateY(-1px); }
+    .ev-switch-row {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        gap: 10px;
+        margin-bottom: 16px;
+    }
+    .ev-switch-pill {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 12px;
+        border-radius: 10px;
+        border: 1px solid rgba(255,255,255,0.12);
+        background: rgba(255,255,255,0.03);
+        font-size: 0.84rem;
+        color: var(--silver);
+        cursor: pointer;
+    }
+    html[data-color-mode="light"] .ev-switch-pill {
+        border-color: #dcd9d0;
+        background: rgba(0,0,0,0.025);
+        color: #333;
+    }
+    .ev-row-card {
+        background: linear-gradient(145deg, rgba(16, 17, 23, 0.94), rgba(10, 11, 15, 0.98));
+        border: 1px solid var(--surface-border, #2e2e2e);
+        box-shadow: inset 0 1px 1px rgba(255,255,255,0.05);
+        border-radius: 12px;
+        padding: 16px;
+        margin-bottom: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+    html[data-color-mode="light"] .ev-row-card {
+        background: #ffffff;
+        border-color: #e2e2df;
+    }
 </style>
 
 <main class="container">
@@ -55,10 +148,10 @@
                     <label class="ev-label" for="evTitle">Event Name</label>
                     <input type="text" class="ev-input" name="title" id="evTitle" required placeholder="e.g., Diwali or GPLMods Birthday">
 
-                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                    <div class="events-two-col">
                         <div>
                             <label class="ev-label" for="evCountryCode">Target Country / Region</label>
-                            <select class="ev-input" name="countryCode" id="evCountryCode">
+                            <select class="ev-input gpl-select" name="countryCode" id="evCountryCode">
                                 <option value="IN">IN - India</option>
                                 <option value="US">US - United States</option>
                                 <option value="GB">GB - United Kingdom</option>
@@ -74,14 +167,14 @@
                         </div>
                         <div>
                             <label class="ev-label" for="evDurationType">Day Duration</label>
-                            <select class="ev-input" name="durationType" id="evDurationType" onchange="toggleEndDateVisibility()">
+                            <select class="ev-input gpl-select" name="durationType" id="evDurationType" onchange="toggleEndDateVisibility()">
                                 <option value="single">Single Day</option>
                                 <option value="range">Date Range (Start to End)</option>
                             </select>
                         </div>
                     </div>
 
-                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+                    <div class="events-two-col">
                         <div>
                             <label class="ev-label" for="evStartDate">Start Date</label>
                             <input type="date" class="ev-input" name="startDate" id="evStartDate" required>
@@ -95,18 +188,18 @@
                     <label class="ev-label" for="evHeaderText">Header Text After Logo (with Emoji e.g. 🪔 or 🎈🎂)</label>
                     <input type="text" class="ev-input" name="headerText" id="evHeaderText" placeholder="e.g., Happy Diwali 🪔 or 🎈 GPLMods Birthday 🎂">
 
-                    <div style="display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;">
+                    <div class="events-three-col">
                         <div>
                             <label class="ev-label" for="evLogoColor">Logo Color</label>
-                            <input type="color" class="ev-input" style="height:42px; padding:4px;" name="logoColor" id="evLogoColor" value="#FFD700">
+                            <input type="color" class="ev-input" style="height:44px; padding:4px; cursor:pointer;" name="logoColor" id="evLogoColor" value="#FFD700">
                         </div>
                         <div>
                             <label class="ev-label" for="evAccentColor">Accent Glow</label>
-                            <input type="color" class="ev-input" style="height:42px; padding:4px;" name="accentColor" id="evAccentColor" value="#ff9900">
+                            <input type="color" class="ev-input" style="height:44px; padding:4px; cursor:pointer;" name="accentColor" id="evAccentColor" value="#ff9900">
                         </div>
                         <div>
-                            <label class="ev-label" for="evEffect">Animation FX</label>
-                            <select class="ev-input" name="effectType" id="evEffect">
+                            <label class="ev-label" for="evEffect">Animation &amp; Site Theme</label>
+                            <select class="ev-input gpl-select" name="effectType" id="evEffect">
                                 <option value="diya">Diya (🪔)</option>
                                 <option value="fireworks">Fireworks (🎆)</option>
                                 <option value="snow">Snow (❄️)</option>
@@ -119,24 +212,25 @@
                         </div>
                     </div>
 
-                    <div style="display:flex; flex-wrap:wrap; gap:18px; margin-bottom:14px; font-size:0.86rem; color:var(--silver);">
-                        <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer;">
-                            <input type="checkbox" name="repeatYearly" id="evRepeatYearly" value="true" checked style="accent-color:var(--gold);">
-                            Repeat Yearly (Reusable)
+                    <div class="ev-switch-row">
+                        <label class="ev-switch-pill">
+                            <input type="checkbox" name="repeatYearly" id="evRepeatYearly" value="true" checked>
+                            <span>Repeat Yearly (Reusable)</span>
                         </label>
-                        <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer;">
-                            <input type="checkbox" name="isGlobalEvent" id="evGlobal" value="true" style="accent-color:var(--gold);">
-                            Global Event (All Countries Toggle)
+                        <label class="ev-switch-pill">
+                            <input type="checkbox" name="isGlobalEvent" id="evGlobal" value="true">
+                            <span>Global Event (All Countries)</span>
                         </label>
-                        <label style="display:inline-flex; align-items:center; gap:7px; cursor:pointer;">
-                            <input type="checkbox" name="isActive" id="evActive" value="true" checked style="accent-color:var(--gold);">
-                            Active
+                        <label class="ev-switch-pill">
+                            <input type="checkbox" name="isActive" id="evActive" value="true" checked>
+                            <span>Event Active</span>
                         </label>
                     </div>
 
-                    <div style="display:flex; gap:10px;">
-                        <button type="submit" class="filter-button" style="flex:1;"><i class="fas fa-save"></i> Save Event to Database</button>
-                        <button type="button" class="btn btn-secondary" onclick="testPreviewFx()"><i class="fas fa-eye"></i> Preview FX</button>
+                    <div style="display:flex; flex-wrap:wrap; gap:10px;">
+                        <button type="submit" class="filter-button" style="flex:1; min-width:190px;"><i class="fas fa-save"></i> Save Event to Database</button>
+                        <button type="button" class="btn btn-secondary" onclick="testPreviewFx()"><i class="fas fa-eye"></i> Preview Theme</button>
+                        <button type="button" class="btn btn-secondary" onclick="window.GplEvents && window.GplEvents.clearEffect()"><i class="fas fa-eraser"></i> Reset</button>
                     </div>
                 </form>
             </div>
@@ -261,6 +355,10 @@
             document.getElementById('evGlobal').checked = false;
         }
         toggleEndDateVisibility();
+        ['evCountryCode', 'evDurationType', 'evEffect'].forEach(function (sid) {
+            var s = document.getElementById(sid);
+            if (s && typeof s._gplSync === 'function') s._gplSync();
+        });
     }
     function loadEventIntoForm(ev) {
         document.getElementById('evId').value = ev._id || '';
@@ -277,11 +375,17 @@
         document.getElementById('evGlobal').checked = Boolean(ev.isGlobalEvent);
         document.getElementById('evActive').checked = Boolean(ev.isActive);
         toggleEndDateVisibility();
+        ['evCountryCode', 'evDurationType', 'evEffect'].forEach(function (sid) {
+            var s = document.getElementById(sid);
+            if (s && typeof s._gplSync === 'function') s._gplSync();
+        });
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     function testPreviewFx() {
         if (window.GplEvents && window.GplEvents.previewEffect) {
             window.GplEvents.previewEffect({
+                title: document.getElementById('evTitle').value || 'Event Preview',
+                headerText: document.getElementById('evHeaderText').value || document.getElementById('evTitle').value || 'Event Preview',
                 effectType: document.getElementById('evEffect').value,
                 logoColor: document.getElementById('evLogoColor').value,
                 accentColor: document.getElementById('evAccentColor').value
