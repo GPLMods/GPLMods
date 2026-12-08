@@ -218,6 +218,11 @@
         border: 1px solid #FF9800;
         color: #FFA726;
     }
+    .badge-platform.ios-roothide {
+        background: rgba(244, 63, 94, 0.16);
+        border: 1px solid #fb7185;
+        color: #fda4af;
+    }
     .badge-platform.wordpress {
         background: rgba(33, 117, 155, 0.2);
         border: 1px solid #21759B;
@@ -474,6 +479,10 @@
                             platformIcon = 'fas fa-terminal';
                             platformClass = 'ios-jailbroken';
                             platformLabel = 'iOS DEB';
+                        } else if (catKey === 'ios-roothide') {
+                            platformIcon = 'fas fa-user-secret';
+                            platformClass = 'ios-roothide';
+                            platformLabel = 'RootHide ARM64e';
                         } else if (catKey === 'wordpress') {
                             platformIcon = 'fab fa-wordpress';
                             platformClass = 'wordpress';

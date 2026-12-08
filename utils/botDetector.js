@@ -53,6 +53,44 @@ const CRAWLER_REGEX = new RegExp([
     'phantomjs', 'puppeteer', 'playwright', 'selenium', 'webdriver', 'prerender'
 ].join('|'), 'i');
 
+const VERIFIED_SEARCH_ENGINE_REGEX = new RegExp([
+    'googlebot', 'googlebot-image', 'googlebot-news', 'googlebot-video',
+    'google-inspectiontool', 'storebot-google', 'googleother', 'adsbot-google',
+    'feedfetcher-google', 'mediapartners-google', 'google-read-aloud',
+    'google-safety', 'apis-google', 'google-site-verification', 'googleproducer',
+    'google-xrawler', 'google-extended', 'chrome-lighthouse', 'google-pagespeed',
+    'bingbot', 'msnbot', 'bingpreview', 'adidxbot', 'bing-site-auth', 'microsoftpreview',
+    'slurp', 'duckduckbot', 'duckduckgo', 'baiduspider', 'yandexbot',
+    'yandeximages', 'yandexaccessibilitybot', 'yandexmetrika', 'yandexmobilebot',
+    'applebot', 'applebot-extended', 'petalbot', 'qwantify', 'seznambot', 'naverbot', 'yeti',
+    'gptbot', 'chatgpt-user', 'oai-searchbot', 'claudebot', 'perplexitybot'
+].join('|'), 'i');
+
+function isVerifiedSearchEngineBot(userAgent, req) {
+    let ua = '';
+    let requestObj = req;
+    if (typeof userAgent === 'string') {
+        ua = userAgent;
+    } else if (userAgent && typeof userAgent === 'object') {
+        if (typeof userAgent.get === 'function') {
+            requestObj = userAgent;
+            ua = userAgent.get('User-Agent') || '';
+        } else if (userAgent.headers) {
+            requestObj = userAgent;
+            ua = userAgent.headers['user-agent'] || '';
+        }
+    }
+    if (!requestObj && req) requestObj = req;
+    if (requestObj && requestObj.query && (requestObj.query.crawler === '1' || requestObj.query.gsc === '1')) {
+        return true;
+    }
+    if (requestObj && requestObj.headers && requestObj.headers['x-google-inspectiontool']) {
+        return true;
+    }
+    if (!ua || typeof ua !== 'string') return false;
+    return VERIFIED_SEARCH_ENGINE_REGEX.test(ua);
+}
+
 /**
  * Determines whether the given request or User-Agent originates from a bot or search engine crawler.
  * 
@@ -159,5 +197,6 @@ function getBotName(userAgent) {
 module.exports = {
     isABot,
     isbot: isABot, // Alias for backward compatibility
+    isVerifiedSearchEngineBot,
     getBotName
 };

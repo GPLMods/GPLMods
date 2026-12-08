@@ -640,7 +640,7 @@
             <% } %>
 
             <!-- 1-Click iOS Installers Preview (If iOS Category) -->
-            <% const isIosCategory = (file.category === 'ios-jailed' || file.category === 'ios-jailbroken'); %>
+            <% const isIosCategory = (file.category === 'ios-jailed' || file.category === 'ios-jailbroken' || file.category === 'ios-roothide'); %>
             <% if (isIosCategory && file.directDownloadUrl) { %>
                 <div class="install-panel" style="background-color: var(--black); border: 1px solid #333; border-radius: 12px; padding: 18px; margin-bottom: 20px; text-align: left;">
                     <h3 style="color: var(--white); font-size: 1.05em; margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
@@ -715,11 +715,13 @@
                         </span>
                     </li>
                 <% } %>
-                <% if (file.isTweakConvertible) { %>
+                <% if (file.isTweakConvertible) {
+                    const prevConvModes = (Array.isArray(file.tweakConversionModes) && file.tweakConversionModes.length > 0) ? file.tweakConversionModes : ['arm', 'arm64', 'arm64e'];
+                %>
                     <li>
                         <span>Tweak Conversion:</span>
                         <span class="meta-value" style="color: #69f0ae; font-weight: 600;">
-                            <i class="fas fa-sync-alt" style="margin-right: 4px;"></i> Convertible (Rootful / Rootless)
+                            <i class="fas fa-sync-alt" style="margin-right: 4px;"></i> Convertible (<%= prevConvModes.join(' / ') %>)
                         </span>
                     </li>
                 <% } %>

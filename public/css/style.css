@@ -1104,6 +1104,20 @@
             display: inline-block;
             pointer-events: none;
         }
+        .gpl-event-label-text {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            min-width: 0;
+        }
+        .gpl-event-noto-emoji {
+            width: 17px;
+            height: 17px;
+            object-fit: contain;
+            vertical-align: middle;
+            flex-shrink: 0;
+            display: inline-block;
+        }
         @keyframes gplEventPulse {
             0%, 100% { transform: translateY(0); filter: brightness(1); }
             50% { transform: translateY(-1px); filter: brightness(1.12); }
@@ -1122,6 +1136,10 @@
             .gpl-event-lottie {
                 width: 16px;
                 height: 16px;
+            }
+            .gpl-event-noto-emoji {
+                width: 14px;
+                height: 14px;
             }
         }
         @media (min-width: 992px) and (max-width: 1380px) {
@@ -5368,15 +5386,33 @@ img {
         
         .card-footer { display: flex; justify-content: space-between; align-items: center; }
         .platform-tag {
-            font-size: 0.8em;
+            font-size: 0.78em;
             font-weight: 700;
             padding: 4px 10px;
             border-radius: 20px;
             color: var(--black);
+            letter-spacing: 0.3px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
         }
         .platform-tag.android { background-color: var(--android-color); }
         .platform-tag.ios-ipa { background-color: var(--ios-color); color: var(--white); }
-        .platform-tag.ios-deb { background-color: #333; color: var(--white); }
+        .platform-tag.ios-deb,
+        .platform-tag.ios-jailbroken {
+            background: linear-gradient(135deg, #ffa726 0%, #fb8c00 100%);
+            color: #111111;
+            border: 1px solid rgba(255, 183, 77, 0.65);
+            box-shadow: 0 2px 8px rgba(255, 152, 0, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+        }
+        .platform-tag.ios-roothide,
+        .platform-tag.roothide {
+            background: linear-gradient(135deg, #fb7185 0%, #e11d48 100%);
+            color: #ffffff;
+            border: 1px solid rgba(251, 113, 133, 0.6);
+            box-shadow: 0 2px 8px rgba(225, 29, 72, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+        }
         .platform-tag.windows { background-color: var(--windows-color); color: var(--white); }
         .platform-tag.wordpress { background-color: var(--wordpress-color); color: var(--white); }
         
@@ -5720,22 +5756,25 @@ img {
         }
         
         /* The label on the left (e.g., "Version:", "Architecture:") */
-        .meta-info li > :first-child:not(span):not(a):not(div) {
-            flex-shrink: 0; /* Prevents the label from shrinking */
-            min-width: 90px; /* Gives the label a consistent starting width */
+        .meta-info li > span:first-child {
+            display: block;
+            min-width: 0;
+            text-align: left;
+            justify-content: flex-start;
+            overflow-wrap: break-word;
+            word-break: normal;
         }
-        
+
         /* The value on the right (e.g., "1.0", "arm64-v8a") */
-        .meta-info li > span, 
-        .meta-info li > a, 
+        .meta-info li > .meta-value,
+        .meta-info li > a,
         .meta-info li > div {
             text-align: right;
             word-wrap: break-word;
-            overflow-wrap: break-word;
-            flex-grow: 1; /* Allows the value to take up the remaining space */
+            overflow-wrap: anywhere;
             display: flex;
-            flex-wrap: wrap; /* Allows internal elements like badges to wrap */
-            justify-content: flex-end; /* Keeps badges aligned to the right */
+            flex-wrap: wrap;
+            justify-content: flex-end;
             gap: 5px;
         }
 
@@ -6262,17 +6301,24 @@ img {
 
         .meta-info li {
             display: grid;
-            grid-template-columns: minmax(105px, 38%) minmax(0, 1fr);
-            gap: 12px;
+            grid-template-columns: minmax(96px, 42%) minmax(0, 1fr);
+            gap: 8px 12px;
             padding: 10px 0;
             border-bottom: 1px solid #2a2a2a;
             color: var(--silver);
             align-items: start;
+            width: 100%;
+            box-sizing: border-box;
         }
 
         .meta-info li>span:first-child {
+            display: block;
             min-width: 0;
             text-align: left;
+            justify-content: flex-start;
+            overflow-wrap: break-word;
+            word-break: normal;
+            line-height: 1.35;
         }
 
         .meta-info .meta-value {
@@ -6286,6 +6332,7 @@ img {
 
         .meta-info .meta-link {
             min-width: 0;
+            display: inline;
             text-align: right;
             color: var(--gold) !important;
             font-weight: 600;
@@ -6294,6 +6341,12 @@ img {
             text-decoration: underline;
             text-decoration-color: rgba(255, 215, 0, 0.45);
             text-underline-offset: 3px;
+            line-height: 1.4;
+        }
+        .meta-info .meta-link .arrow {
+            display: inline-block;
+            white-space: nowrap;
+            text-decoration: none;
         }
         .meta-info .meta-link strong {
             color: var(--gold) !important;
@@ -6863,6 +6916,7 @@ img {
         .os-windows { background: rgba(33, 150, 243, 0.15); color: #64b5f6; border: 1px solid rgba(33, 150, 243, 0.3); }
         .os-ios-jailed { background: rgba(186, 104, 200, 0.15); color: #ce93d8; border: 1px solid rgba(186, 104, 200, 0.3); }
         .os-ios-jailbroken { background: rgba(255, 152, 0, 0.15); color: #ffb74d; border: 1px solid rgba(255, 152, 0, 0.3); }
+        .os-ios-roothide { background: rgba(244, 63, 94, 0.15); color: #fb7185; border: 1px solid rgba(244, 63, 94, 0.35); }
         .os-wordpress { background: rgba(0, 150, 200, 0.15); color: #4fc3f7; border: 1px solid rgba(0, 150, 200, 0.3); }
 
         .platform-cross-info h4 {

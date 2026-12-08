@@ -37,6 +37,21 @@ const FileSchema = new Schema({
         url: { type: String, required: true }
     }],
 
+    // Multi-architecture iOS DEB builds (Rootful arm, Rootless arm64, RootHide arm64e)
+    debArchBuilds: [{
+        arch: { type: String, enum: ['arm', 'arm64', 'arm64e'], required: true },
+        label: { type: String, trim: true, default: '' },
+        fileKey: { type: String, trim: true, default: '' },
+        fileSize: { type: Number, default: 0 },
+        originalFilename: { type: String, trim: true, default: '' },
+        externalDownloadUrl: { type: String, trim: true, default: '' },
+        directDownloadUrl: { type: String, trim: true, default: '' },
+        alternativeLinks: [{
+            providerName: { type: String, required: true },
+            url: { type: String, required: true }
+        }]
+    }],
+
     isMultiPart: {
         type: Boolean,
         default: false
@@ -61,7 +76,7 @@ const FileSchema = new Schema({
         default: 'Extract all parts into the same folder and run the installer.'
     },
 
-    category: { type: String, required: function() { return !this.isVariant && this.status !== 'processing' && this.status !== 'draft'; }, enum:['windows', 'android', 'ios-jailed', 'ios-jailbroken', 'wordpress', 'n/a'] },
+    category: { type: String, required: function() { return !this.isVariant && this.status !== 'processing' && this.status !== 'draft'; }, enum:['windows', 'android', 'ios-jailed', 'ios-jailbroken', 'ios-roothide', 'wordpress', 'n/a'] },
     license: {
         type: Schema.Types.ObjectId,
         ref: 'License',
@@ -86,6 +101,7 @@ const FileSchema = new Schema({
     requiresRoot: { type: Boolean, default: false },
     requiresDevMode: { type: Boolean, default: false },
     isTweakConvertible: { type: Boolean, default: false },
+    tweakConversionModes: { type: [String], default: [] },
     requiresDependencies: { type: Boolean, default: false },
     requiresDisableAntivirus: { type: Boolean, default: false },
 

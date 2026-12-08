@@ -48,7 +48,7 @@ const { Upload } = require("@aws-sdk/lib-storage");
 const Filter = require('bad-words');
 const compression = require('compression');
 const helmet = require('helmet');
-const { isABot, isbot, getBotName } = require('./utils/botDetector');
+const { isABot, isbot, isVerifiedSearchEngineBot, getBotName } = require('./utils/botDetector');
 const { optimizeUploadedImage } = require('./utils/imageOptimizer');
 const sharp = require('sharp');
 const { generateSitemapIndex, generatePagesSitemap, generateModsSitemap } = require('./utils/sitemapGenerator');
@@ -94,7 +94,8 @@ const {
     sendDmcaReportConfirmationEmail,
     sendSubscriptionStatusEmail,
     sendMailboxReplyEmail,
-    recordEmailLog
+    recordEmailLog,
+    getEmailProviderStatus
 } = require('./utils/mailer');
 const { getUserUploadQuota, validateUploadFileSize, TIER_CONFIGS, getTierQuotaConfig } = require('./utils/uploadQuota');
 
@@ -2878,20 +2879,22 @@ app.use(async (req, res, next) => {
         );
         res.locals.officialSiteUrl = officialSiteUrl;
 
-        // 1.1 ======== DEBUGGER ACCESS & DEVTOOLS EXEMPTION ========
-        // Admin, owner, and support roles have debugger access by default.
-        // Also available for everyone on local development / test deployments.
+        // 1.1 ======== CRAWLER & SEARCH ENGINE BOT DETECTION ========
+        const userAgent = req.get('User-Agent') || '';
+        const isCrawler = isABot(userAgent, req);
+        const isVerifiedBot = isVerifiedSearchEngineBot(userAgent, req);
+        res.locals.isCrawler = isCrawler;
+        res.locals.isVerifiedSearchEngineBot = Boolean(isVerifiedBot);
+
+        // 1.2 ======== DEBUGGER ACCESS & DEVTOOLS EXEMPTION ========
+        // Admin, owner, support roles, verified search engines & crawlers have full unrestricted debugger access.
         const currentRole = req.user ? String(req.user.role || '').toLowerCase() : '';
         res.locals.isDebuggerExempt = Boolean(
             res.locals.isTestDeployment ||
+            isCrawler ||
+            isVerifiedBot ||
             ['admin', 'owner', 'support'].includes(currentRole)
         );
-
-        // 2. ======== CRAWLER DETECTION LOGIC ========
-        // Safely grab the User-Agent header (fallback to empty string if undefined)
-        const userAgent = req.get('User-Agent') || '';
-        const isCrawler = isABot(userAgent, req);
-        res.locals.isCrawler = isCrawler;
 
         // 3. ======== AD DELIVERY & MODAL LOGIC ========
         let shouldShowAds = cachedSiteState ? (cachedSiteState.adsEnabled !== false) : true;
@@ -3596,7 +3599,7 @@ const renderHomepage = async (req, res) => {
 
         const [androidCouncilRaw, iosCouncilRaw, wpCouncilRaw, winCouncilRaw] = await Promise.all([
             File.find({ ...findQuery, isEditorsChoice: true, category: 'android' }).sort({ updatedAt: -1 }).limit(10),
-            File.find({ ...findQuery, isEditorsChoice: true, category: { $in: ['ios-jailed', 'ios-jailbroken'] } }).sort({ updatedAt: -1 }).limit(10),
+            File.find({ ...findQuery, isEditorsChoice: true, category: { $in: ['ios-jailed', 'ios-jailbroken', 'ios-roothide'] } }).sort({ updatedAt: -1 }).limit(10),
             File.find({ ...findQuery, isEditorsChoice: true, category: 'wordpress' }).sort({ updatedAt: -1 }).limit(10),
             File.find({ ...findQuery, isEditorsChoice: true, category: 'windows' }).sort({ updatedAt: -1 }).limit(10)
         ]);
@@ -3617,7 +3620,7 @@ const renderHomepage = async (req, res) => {
         const editorsChoiceMods = [...androidCouncil, ...iosCouncil, ...wpCouncil, ...winCouncil];
         // --------------------------------------------------------------------------
 
-        const categories = ['android', 'ios-jailed', 'ios-jailbroken', 'wordpress', 'windows'];
+        const categories = ['android', 'ios-jailed', 'ios-jailbroken', 'ios-roothide', 'wordpress', 'windows'];
         const filesByCategory = {};
 
         await Promise.all(categories.map(async (cat) => {
@@ -4404,6 +4407,8 @@ async function ensureDefaultEventsSeeded() {
 
 app.get('/api/events/active', async (req, res) => {
     try {
+        res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+        res.set('Pragma', 'no-cache');
         await ensureDefaultEventsSeeded();
         const country = String(req.query.country || 'IN').toUpperCase().trim() || 'IN';
         const showGlobal = req.query.showGlobal === '1' || req.query.showGlobal === 'true';
@@ -4461,6 +4466,8 @@ app.post('/admin/events/seed-presets', ensureAdmin, async (req, res) => {
                 { upsert: true }
             );
         }
+        const io = req.app.get('io');
+        if (io) io.emit('siteEventUpdated', { updatedAt: Date.now() });
         return res.redirect('/admin/events?success=' + encodeURIComponent('Built-in regional & birthday event presets synced!'));
     } catch (err) {
         return res.redirect('/admin/events?error=' + encodeURIComponent(err.message));
@@ -4504,10 +4511,14 @@ app.post('/admin/events/save', ensureAdmin, async (req, res) => {
 
         if (eventId && Types.ObjectId.isValid(eventId)) {
             await SiteEvent.findByIdAndUpdate(eventId, { $set: payload });
+            const io = req.app.get('io');
+            if (io) io.emit('siteEventUpdated', { updatedAt: Date.now() });
             return res.redirect('/admin/events?success=' + encodeURIComponent(`Event "${payload.title}" updated in database.`));
         }
 
         await SiteEvent.create(payload);
+        const io = req.app.get('io');
+        if (io) io.emit('siteEventUpdated', { updatedAt: Date.now() });
         return res.redirect('/admin/events?success=' + encodeURIComponent(`Event "${payload.title}" saved to database.`));
     } catch (err) {
         console.error('Save event error:', err);
@@ -4520,6 +4531,8 @@ app.post('/admin/events/:id/delete', ensureAdmin, async (req, res) => {
         if (Types.ObjectId.isValid(req.params.id)) {
             await SiteEvent.findByIdAndDelete(req.params.id);
         }
+        const io = req.app.get('io');
+        if (io) io.emit('siteEventUpdated', { updatedAt: Date.now() });
         return res.redirect('/admin/events?success=' + encodeURIComponent('Event deleted.'));
     } catch (err) {
         return res.redirect('/admin/events?error=' + encodeURIComponent(err.message));
@@ -4682,7 +4695,7 @@ app.get('/admin/editors-choice', ensureAdmin, async (req, res) => {
 
         const [androidRaw, iosRaw, wpRaw, winRaw] = await Promise.all([
             File.find({ ...findQuery, category: 'android' }).sort({ updatedAt: -1 }).lean(),
-            File.find({ ...findQuery, category: { $in: ['ios-jailed', 'ios-jailbroken'] } }).sort({ updatedAt: -1 }).lean(),
+            File.find({ ...findQuery, category: { $in: ['ios-jailed', 'ios-jailbroken', 'ios-roothide'] } }).sort({ updatedAt: -1 }).lean(),
             File.find({ ...findQuery, category: 'wordpress' }).sort({ updatedAt: -1 }).lean(),
             File.find({ ...findQuery, category: 'windows' }).sort({ updatedAt: -1 }).lean()
         ]);
@@ -4730,7 +4743,7 @@ app.get('/api/admin/editors-choice/search', ensureAdmin, async (req, res) => {
         if (platform === 'android') {
             query.category = 'android';
         } else if (platform === 'ios') {
-            query.category = { $in: ['ios-jailed', 'ios-jailbroken'] };
+            query.category = { $in: ['ios-jailed', 'ios-jailbroken', 'ios-roothide'] };
         } else if (platform === 'wordpress') {
             query.category = 'wordpress';
         } else if (platform === 'windows') {
@@ -5164,15 +5177,15 @@ app.get('/notifications/following', ensureAuthenticated, async (req, res) => {
         return next(error);
     }
 });
-// Category / Filter Route
-app.get('/category', async (req, res, next) => {
+// Category / Filter Route (supports /category?cat=... and /category/:cat)
+const handleCategoryPage = async (req, res, next) => {
     try {
-        // Grab the queries from the URL (e.g., /category?platform=android, /category?cat=wordpress)
-        const platform = (req.query.platform || req.query.cat || 'all').toLowerCase();
+        // Grab the queries from URL query (?platform=android, ?cat=ios-jailed) or path param (/category/:cat)
+        const platform = String(req.query.platform || req.query.cat || req.params.cat || 'all').trim().toLowerCase();
         const rawPlatform = platform;
         const { subCategory, sort, page = 1 } = req.query;
         const limit = 12;
-        const currentPage = parseInt(page);
+        const currentPage = Math.max(1, parseInt(page, 10) || 1);
 
         const showVariants = shouldShowVariants(req);
 
@@ -5182,21 +5195,37 @@ app.get('/category', async (req, res, next) => {
             queryFilter.isVariant = { $ne: true };
         }
 
+        let editorCategoryFilter = null;
+
         // 1. Filter by Main Platform & Council
         if (rawPlatform === 'android') {
             queryFilter.category = 'android';
+            editorCategoryFilter = 'android';
         } else if (rawPlatform === 'ios' || rawPlatform === 'ios-all') {
-            queryFilter.category = { $in: ['ios-jailed', 'ios-jailbroken'] };
+            queryFilter.category = { $in: ['ios-jailed', 'ios-jailbroken', 'ios-roothide'] };
+            editorCategoryFilter = { $in: ['ios-jailed', 'ios-jailbroken', 'ios-roothide'] };
         } else if (rawPlatform === 'ios-jailed' || rawPlatform === 'ipa') {
             queryFilter.category = 'ios-jailed';
+            editorCategoryFilter = 'ios-jailed';
         } else if (rawPlatform === 'ios-jailbroken' || rawPlatform === 'deb') {
             queryFilter.category = 'ios-jailbroken';
+            editorCategoryFilter = 'ios-jailbroken';
+        } else if (rawPlatform === 'ios-roothide' || rawPlatform === 'roothide' || rawPlatform === 'arm64e') {
+            queryFilter.$or = [
+                { category: 'ios-roothide' },
+                { category: 'ios-jailbroken', architectures: { $in: ['arm64e', 'roothide'] } },
+                { category: 'ios-jailbroken', 'debArchBuilds.arch': 'arm64e' }
+            ];
+            editorCategoryFilter = { $in: ['ios-roothide', 'ios-jailbroken'] };
         } else if (rawPlatform === 'wordpress' || rawPlatform === 'wp') {
             queryFilter.category = 'wordpress';
-        } else if (rawPlatform === 'windows' || rawPlatform === 'win') {
+            editorCategoryFilter = 'wordpress';
+        } else if (rawPlatform === 'windows' || rawPlatform === 'win' || rawPlatform === 'pc') {
             queryFilter.category = 'windows';
+            editorCategoryFilter = 'windows';
         } else if (rawPlatform !== 'all') {
             queryFilter.category = rawPlatform;
+            editorCategoryFilter = rawPlatform;
         }
 
         // 2. Filter by Sub-Category
@@ -5219,8 +5248,8 @@ app.get('/category', async (req, res, next) => {
             editorQuery.isVariant = { $ne: true };
         }
         const userGlobalCouncil = req.user && req.user.globalCouncil;
-        if (queryFilter.category && !userGlobalCouncil) {
-            editorQuery.category = queryFilter.category;
+        if (editorCategoryFilter && !userGlobalCouncil) {
+            editorQuery.category = editorCategoryFilter;
         }
 
         const editorsChoiceModsRaw = await File.find(editorQuery).sort({ updatedAt: -1 }).limit(10);
@@ -5272,7 +5301,9 @@ app.get('/category', async (req, res, next) => {
         }
         return res.status(500).render('pages/500', { error: 'Failed to load category page' });
     }
-});
+};
+app.get('/category', handleCategoryPage);
+app.get('/category/:cat', handleCategoryPage);
 
 // ===================================
 // EXTERNAL LINK WARNING ROUTE (24h IP-LOCKED & BITLY CLOUD PROVIDER MASKING)
@@ -7257,9 +7288,9 @@ function getRepoBaseUrl(req) {
 // --- 1. Jailbreak Repo Hub Route ---
 app.get('/jailbreak-repos', async (req, res) => {
     try {
-        // Fetch all live Jailbreak tweaks
+        // Fetch all live Jailbreak & RootHide tweaks
         const jbMods = await File.find({
-            category: 'ios-jailbroken',
+            category: { $in: ['ios-jailbroken', 'ios-roothide'] },
             status: 'live',
             isLatestVersion: true,
             showInRepo: { $ne: false } // Only show mods allowed in repo
@@ -7272,20 +7303,31 @@ app.get('/jailbreak-repos', async (req, res) => {
         const other = [];
 
         for (let file of jbMods) {
-            // We use the new architectures array if it exists, otherwise fallback to subcategory
-            const archs = file.architectures || [];
-            const subcat = file.platforms[0] || '';
-            const isRootless = archs.includes('arm64') || subcat.includes('Rootless');
+            const archs = Array.isArray(file.architectures) ? file.architectures : [];
+            const buildArchs = Array.isArray(file.debArchBuilds) ? file.debArchBuilds.map(b => b.arch) : [];
+            const allArchs = new Set([...archs, ...buildArchs]);
+            const subcat = (file.platforms && file.platforms[0]) ? file.platforms[0] : '';
 
             const iconKey = file.iconUrl || file.iconKey;
             const iconUrl = await getSmartImageUrl(iconKey);
             const fileObj = { ...file.toObject(), iconUrl };
 
-            // Sort them based on platform/arch
-            if (isRootless) rootless.push(fileObj);
-            else if (subcat.includes('Rootful')) rootful.push(fileObj);
-            else if (subcat.includes('Roothide')) roothide.push(fileObj);
-            else other.push(fileObj);
+            let placed = false;
+            if (file.category === 'ios-roothide' || allArchs.has('arm64e') || subcat.includes('Roothide') || subcat.includes('RootHide')) {
+                roothide.push(fileObj);
+                placed = true;
+            }
+            if (allArchs.has('arm64') || subcat.includes('Rootless')) {
+                rootless.push(fileObj);
+                placed = true;
+            }
+            if (allArchs.has('arm') || subcat.includes('Rootful')) {
+                rootful.push(fileObj);
+                placed = true;
+            }
+            if (!placed) {
+                other.push(fileObj);
+            }
         }
 
         const baseUrl = getBaseUrl(req);
@@ -7515,11 +7557,16 @@ app.post('/mods/:id/add-version', ensureAuthenticated, upload.single('modFile'),
         let newRequiresDependencies = previousVersion.requiresDependencies || false;
         let newRequiresDisableAntivirus = previousVersion.requiresDisableAntivirus || false;
 
+        let newTweakConversionModes = Array.isArray(previousVersion.tweakConversionModes) ? previousVersion.tweakConversionModes : [];
         if (previousVersion.category === 'android') {
             if (formData.requiresRoot !== undefined) newRequiresRoot = (formData.requiresRoot === 'true' || formData.requiresRoot === true || formData.requiresRoot === 'on');
             if (formData.requiresDevMode !== undefined) newRequiresDevMode = (formData.requiresDevMode === 'true' || formData.requiresDevMode === true || formData.requiresDevMode === 'on');
-        } else if (previousVersion.category === 'ios-jailbroken') {
+        } else if (previousVersion.category === 'ios-jailbroken' || previousVersion.category === 'ios-roothide') {
             if (formData.isTweakConvertible !== undefined) newIsTweakConvertible = (formData.isTweakConvertible === 'true' || formData.isTweakConvertible === true || formData.isTweakConvertible === 'on');
+            if (formData.tweakConversionModes !== undefined) {
+                const rawConv = formData.tweakConversionModes;
+                newTweakConversionModes = (Array.isArray(rawConv) ? rawConv : [rawConv]).map(v => String(v).trim()).filter(v => ['arm', 'arm64', 'arm64e'].includes(v));
+            }
             if (formData.requiresDependencies !== undefined) newRequiresDependencies = (formData.requiresDependencies === 'true' || formData.requiresDependencies === true || formData.requiresDependencies === 'on');
         } else if (previousVersion.category === 'windows') {
             if (formData.requiresDisableAntivirus !== undefined) newRequiresDisableAntivirus = (formData.requiresDisableAntivirus === 'true' || formData.requiresDisableAntivirus === true || formData.requiresDisableAntivirus === 'on');
@@ -7588,6 +7635,7 @@ app.post('/mods/:id/add-version', ensureAuthenticated, upload.single('modFile'),
             previousVersion.requiresRoot = newRequiresRoot;
             previousVersion.requiresDevMode = newRequiresDevMode;
             previousVersion.isTweakConvertible = newIsTweakConvertible;
+            previousVersion.tweakConversionModes = newTweakConversionModes;
             previousVersion.requiresDependencies = newRequiresDependencies;
             previousVersion.requiresDisableAntivirus = newRequiresDisableAntivirus;
             previousVersion.updatedAt = new Date();
@@ -7630,6 +7678,7 @@ app.post('/mods/:id/add-version', ensureAuthenticated, upload.single('modFile'),
             requiresRoot: newRequiresRoot,
             requiresDevMode: newRequiresDevMode,
             isTweakConvertible: newIsTweakConvertible,
+            tweakConversionModes: newTweakConversionModes,
             requiresDependencies: newRequiresDependencies,
             requiresDisableAntivirus: newRequiresDisableAntivirus,
             ageRating: formData.ageRating || previousVersion.ageRating,
@@ -7850,9 +7899,15 @@ app.get('/download-file/:id', async (req, res) => {
         }
 
         const downloadTarget = targetVariant || file;
-        const resolvedFileKey = downloadTarget.fileKey || downloadTarget.fileUrl;
+        const requestedDebArch = typeof req.query.arch === 'string' ? req.query.arch.trim().toLowerCase() : '';
+        const matchedDebArchBuild = (requestedDebArch && Array.isArray(downloadTarget.debArchBuilds))
+            ? downloadTarget.debArchBuilds.find(b => b && String(b.arch || '').toLowerCase() === requestedDebArch)
+            : null;
+        const effectiveTarget = matchedDebArchBuild || downloadTarget;
+
+        const resolvedFileKey = effectiveTarget.fileKey || effectiveTarget.fileUrl;
         const hasB2File = Boolean(resolvedFileKey && resolvedFileKey !== 'external-link');
-        const hasExplicitExternal = Boolean(downloadTarget.externalDownloadUrl && String(downloadTarget.externalDownloadUrl).trim() !== '');
+        const hasExplicitExternal = Boolean(effectiveTarget.externalDownloadUrl && String(effectiveTarget.externalDownloadUrl).trim() !== '');
         const isCloudOrExternalTarget = Boolean(
             req.query.url ||
             hasExplicitExternal ||
@@ -7913,7 +7968,7 @@ app.get('/download-file/:id', async (req, res) => {
         // ==========================================
 
         const redirectViaSecuredMaskedLeave = async (rawCloudUrl, providerHint = '') => {
-            const filename = downloadTarget.originalApkName || file.originalFilename || file.name;
+            const filename = effectiveTarget.originalFilename || downloadTarget.originalApkName || file.originalFilename || file.name;
             const provider = detectCloudProviderName(rawCloudUrl, providerHint);
             const bitlyTarget = await shortenWithBitly(rawCloudUrl, provider);
             const t = createIpBoundToken({
@@ -7931,8 +7986,13 @@ app.get('/download-file/:id', async (req, res) => {
             const allowedMirrorUrls = [];
             let matchedProvider = '';
 
-            if (downloadTarget.alternativeLinks && downloadTarget.alternativeLinks.length > 0) {
-                downloadTarget.alternativeLinks.forEach(mirror => {
+            const combinedMirrors = [
+                ...(Array.isArray(downloadTarget.alternativeLinks) ? downloadTarget.alternativeLinks : []),
+                ...(matchedDebArchBuild && Array.isArray(matchedDebArchBuild.alternativeLinks) ? matchedDebArchBuild.alternativeLinks : [])
+            ];
+
+            if (combinedMirrors.length > 0) {
+                combinedMirrors.forEach(mirror => {
                     allowedMirrorUrls.push(mirror.url);
                     if (mirror.url === requestedUrl) matchedProvider = mirror.providerName;
                     if (res.locals.showAds && res.locals.linkvertiseEnabled && !isUploaderDistributor) {
@@ -7954,13 +8014,13 @@ app.get('/download-file/:id', async (req, res) => {
         // --- 2. EXTERNAL MAIN DOWNLOAD URL (Set on main button / Distributor site) ---
         if (hasExplicitExternal) {
             const distHint = isUploaderDistributor ? 'External Distributor Site' : '';
-            return redirectViaSecuredMaskedLeave(downloadTarget.externalDownloadUrl, distHint);
+            return redirectViaSecuredMaskedLeave(effectiveTarget.externalDownloadUrl, distHint);
         }
 
         // --- 3. DIRECT B2 STORAGE (GPLCloud) WHEN REAL B2 FILE EXISTS ---
         const fileKey = resolvedFileKey;
         if (hasB2File) {
-            const filename = downloadTarget.originalApkName || file.originalFilename || file.name;
+            const filename = effectiveTarget.originalFilename || downloadTarget.originalApkName || file.originalFilename || file.name;
             // Show the 24-hour IP-bound GPLCloud download window first unless direct=1 is already requested
             if (req.query.direct !== '1') {
                 const clientIp = getClientIp(req);
@@ -7968,7 +8028,8 @@ app.get('/download-file/:id', async (req, res) => {
                     kind: 'download',
                     fileId: String(fileId)
                 }, clientIp);
-                const directB2Url = `/download-file/${encodeURIComponent(String(fileId))}?dlt=${encodeURIComponent(directToken)}&direct=1`;
+                const archSuffix = matchedDebArchBuild ? `&arch=${encodeURIComponent(matchedDebArchBuild.arch)}` : '';
+                const directB2Url = `/download-file/${encodeURIComponent(String(fileId))}?dlt=${encodeURIComponent(directToken)}&direct=1${archSuffix}`;
                 return res.render('pages/leave', {
                     proceedUrl: directB2Url,
                     targetUrl: directB2Url,
@@ -11907,9 +11968,90 @@ app.get('/mods/:id/edit', ensureAuthenticated, async (req, res) => {
     }
 });
 
+async function parseAndUploadDebArchBuilds(req, existingDoc, activeCategory) {
+    const cleanCat = String(activeCategory || '').toLowerCase().trim();
+    if (!['ios-jailbroken', 'ios-roothide'].includes(cleanCat)) {
+        return Array.isArray(existingDoc && existingDoc.debArchBuilds) ? existingDoc.debArchBuilds : [];
+    }
+
+    const formData = req.body || {};
+    const filesObj = req.files || {};
+    const existingList = Array.isArray(existingDoc && existingDoc.debArchBuilds) ? existingDoc.debArchBuilds : [];
+    const archDefs = [
+        { key: 'arm', label: 'ARM (Rootful)' },
+        { key: 'arm64', label: 'ARM64 (Rootless)' },
+        { key: 'arm64e', label: 'ARM64e (RootHide)' }
+    ];
+    const nextBuilds = [];
+
+    for (const def of archDefs) {
+        const arch = def.key;
+        const prev = existingList.find(b => b && b.arch === arch) || null;
+        const uploadedArr = filesObj[`debFile_${arch}`];
+        const uploadedFile = Array.isArray(uploadedArr) && uploadedArr.length > 0 ? uploadedArr[0] : null;
+        const removeFile = formData[`debRemoveFile_${arch}`] === 'true';
+        const extUrl = normalizeSingleValue(formData[`debExternalUrl_${arch}`]) || '';
+
+        const rawProv = formData[`debAltProvider_${arch}`];
+        const rawUrl = formData[`debAltUrl_${arch}`];
+        const provArr = Array.isArray(rawProv) ? rawProv : (rawProv ? [rawProv] : []);
+        const urlArr = Array.isArray(rawUrl) ? rawUrl : (rawUrl ? [rawUrl] : []);
+        const altLinks = [];
+        for (let i = 0; i < urlArr.length; i++) {
+            const u = String(urlArr[i] || '').trim();
+            if (!u) continue;
+            const pName = String(provArr[i] || '').trim() || detectCloudProviderName(u) || 'Cloud Mirror';
+            altLinks.push({ providerName: pName, url: u });
+        }
+
+        const isChecked = formData[`debArchEnabled_${arch}`] === 'true' || formData[`debArchEnabled_${arch}`] === 'on';
+        let fileKey = (!removeFile && prev && prev.fileKey) ? prev.fileKey : '';
+        let fileSize = (!removeFile && prev && prev.fileSize) ? prev.fileSize : 0;
+        let originalFilename = (!removeFile && prev && prev.originalFilename) ? prev.originalFilename : '';
+
+        if (uploadedFile) {
+            fileKey = await uploadToB2(uploadedFile, 'mods');
+            fileSize = uploadedFile.size || 0;
+            originalFilename = uploadedFile.originalname || `${arch}.deb`;
+        }
+
+        let directDownloadUrl = '';
+        if (extUrl && typeof convertCloudToDirectLink === 'function') {
+            const converted = convertCloudToDirectLink(extUrl);
+            if (converted && converted.directUrl) {
+                directDownloadUrl = converted.directUrl;
+                if (!altLinks.some(m => m.url === converted.directUrl || m.url === converted.originalUrl)) {
+                    altLinks.push({ providerName: converted.providerName, url: converted.directUrl });
+                }
+            }
+        }
+
+        const hasAnyPayload = Boolean(fileKey || extUrl || altLinks.length > 0);
+        if (isChecked || uploadedFile || hasAnyPayload) {
+            if (hasAnyPayload) {
+                nextBuilds.push({
+                    arch,
+                    label: def.label,
+                    fileKey,
+                    fileSize,
+                    originalFilename,
+                    externalDownloadUrl: extUrl,
+                    directDownloadUrl,
+                    alternativeLinks: altLinks
+                });
+            }
+        }
+    }
+
+    return nextBuilds;
+}
+
 app.post('/mods/:id/edit', ensureAuthenticated, upload.fields([
     { name: 'softwareIcon', maxCount: 1 },
-    { name: 'screenshots', maxCount: 12 }
+    { name: 'screenshots', maxCount: 12 },
+    { name: 'debFile_arm', maxCount: 1 },
+    { name: 'debFile_arm64', maxCount: 1 },
+    { name: 'debFile_arm64e', maxCount: 1 }
 ]), async (req, res) => {
     try {
         const file = await File.findById(req.params.id);
@@ -12103,9 +12245,19 @@ app.post('/mods/:id/edit', ensureAuthenticated, upload.fields([
         if (activePlatform === 'android') {
             file.requiresRoot = (formData.requiresRoot === 'true' || formData.requiresRoot === true || formData.requiresRoot === 'on');
             file.requiresDevMode = (formData.requiresDevMode === 'true' || formData.requiresDevMode === true || formData.requiresDevMode === 'on');
-        } else if (activePlatform === 'ios-jailbroken') {
+        } else if (activePlatform === 'ios-jailbroken' || activePlatform === 'ios-roothide') {
             file.isTweakConvertible = (formData.isTweakConvertible === 'true' || formData.isTweakConvertible === true || formData.isTweakConvertible === 'on');
+            const rawConv = formData.tweakConversionModes;
+            file.tweakConversionModes = rawConv
+                ? (Array.isArray(rawConv) ? rawConv : [rawConv]).map(v => String(v).trim()).filter(v => ['arm', 'arm64', 'arm64e'].includes(v))
+                : [];
             file.requiresDependencies = (formData.requiresDependencies === 'true' || formData.requiresDependencies === true || formData.requiresDependencies === 'on');
+            file.debArchBuilds = await parseAndUploadDebArchBuilds(req, file, activePlatform);
+            if (Array.isArray(file.debArchBuilds) && file.debArchBuilds.length > 0) {
+                const archSet = new Set(Array.isArray(file.architectures) ? file.architectures : []);
+                file.debArchBuilds.forEach(b => archSet.add(b.arch));
+                file.architectures = Array.from(archSet);
+            }
         } else if (activePlatform === 'windows') {
             file.requiresDisableAntivirus = (formData.requiresDisableAntivirus === 'true' || formData.requiresDisableAntivirus === true || formData.requiresDisableAntivirus === 'on');
             file.requiresDevMode = (formData.requiresDevMode === 'true' || formData.requiresDevMode === true || formData.requiresDevMode === 'on');
@@ -12301,7 +12453,10 @@ app.post('/mods/:id/edit', ensureAuthenticated, upload.fields([
 
 app.post('/upload-finalize/:fileId', ensureAuthenticated, upload.fields([
     { name: 'softwareIcon', maxCount: 1 },
-    { name: 'screenshots', maxCount: 12 }
+    { name: 'screenshots', maxCount: 12 },
+    { name: 'debFile_arm', maxCount: 1 },
+    { name: 'debFile_arm64', maxCount: 1 },
+    { name: 'debFile_arm64e', maxCount: 1 }
 ]), async (req, res, next) => {
     try {
         const fileId = req.params.fileId;
@@ -12582,16 +12737,29 @@ app.post('/upload-finalize/:fileId', ensureAuthenticated, upload.fields([
         let requiresRoot = false;
         let requiresDevMode = false;
         let isTweakConvertible = false;
+        let tweakConversionModes = [];
         let requiresDependencies = false;
         let requiresDisableAntivirus = false;
+        let debArchBuilds = Array.isArray(fileToUpdate.debArchBuilds) ? fileToUpdate.debArchBuilds : [];
 
         const effectivePlatform = formData.modPlatform || fileToUpdate.category;
         if (effectivePlatform === 'android') {
             requiresRoot = (formData.requiresRoot === 'true' || formData.requiresRoot === true || formData.requiresRoot === 'on');
             requiresDevMode = (formData.requiresDevMode === 'true' || formData.requiresDevMode === true || formData.requiresDevMode === 'on');
-        } else if (effectivePlatform === 'ios-jailbroken') {
+        } else if (effectivePlatform === 'ios-jailbroken' || effectivePlatform === 'ios-roothide') {
             isTweakConvertible = (formData.isTweakConvertible === 'true' || formData.isTweakConvertible === true || formData.isTweakConvertible === 'on');
+            const rawConv = formData.tweakConversionModes;
+            tweakConversionModes = rawConv
+                ? (Array.isArray(rawConv) ? rawConv : [rawConv]).map(v => String(v).trim()).filter(v => ['arm', 'arm64', 'arm64e'].includes(v))
+                : [];
             requiresDependencies = (formData.requiresDependencies === 'true' || formData.requiresDependencies === true || formData.requiresDependencies === 'on');
+            debArchBuilds = await parseAndUploadDebArchBuilds(req, fileToUpdate, effectivePlatform);
+            if (Array.isArray(debArchBuilds) && debArchBuilds.length > 0) {
+                const archSet = new Set(Array.isArray(archData) ? archData : []);
+                debArchBuilds.forEach(b => archSet.add(b.arch));
+                archData.length = 0;
+                archData.push(...archSet);
+            }
         } else if (effectivePlatform === 'windows') {
             requiresDisableAntivirus = (formData.requiresDisableAntivirus === 'true' || formData.requiresDisableAntivirus === true || formData.requiresDisableAntivirus === 'on');
             requiresDevMode = (formData.requiresDevMode === 'true' || formData.requiresDevMode === true || formData.requiresDevMode === 'on');
@@ -12625,8 +12793,10 @@ app.post('/upload-finalize/:fileId', ensureAuthenticated, upload.fields([
             requiresRoot,
             requiresDevMode,
             isTweakConvertible,
+            tweakConversionModes,
             requiresDependencies,
             requiresDisableAntivirus,
+            debArchBuilds,
             status: finalStatus
         };
 
@@ -12741,8 +12911,10 @@ app.post('/upload-finalize/:fileId', ensureAuthenticated, upload.fields([
                 targetDoc.requiresRoot = requiresRoot;
                 targetDoc.requiresDevMode = requiresDevMode;
                 targetDoc.isTweakConvertible = isTweakConvertible;
+                targetDoc.tweakConversionModes = tweakConversionModes;
                 targetDoc.requiresDependencies = requiresDependencies;
                 targetDoc.requiresDisableAntivirus = requiresDisableAntivirus;
+                targetDoc.debArchBuilds = debArchBuilds;
                 targetDoc.updatedAt = new Date();
                 if (actionType === 'submit') {
                     targetDoc.status = (req.user.role === 'admin' || req.user.role === 'owner' || isDistributor) ? 'live' : 'pending';
@@ -13563,6 +13735,15 @@ function getSuggestionPlatformBadge(category, platforms) {
             color: '#60a5fa',
             bg: 'rgba(0, 122, 255, 0.15)',
             border: 'rgba(0, 122, 255, 0.35)'
+        };
+    }
+    if (cat === 'ios-roothide' || cat === 'roothide' || platArr.some(p => p.includes('roothide'))) {
+        return {
+            label: 'RootHide (arm64e)',
+            className: 'platform-ios-roothide',
+            color: '#fb7185',
+            bg: 'rgba(244, 63, 94, 0.16)',
+            border: 'rgba(244, 63, 94, 0.38)'
         };
     }
     if (cat === 'ios-jailbroken' || cat === 'ios-deb' || cat === 'deb' || platArr.some(p => p.includes('deb') || p.includes('jailbroken'))) {
@@ -15134,15 +15315,25 @@ app.get('/admin/mailbox', ensureSupportOrAdmin, async (req, res) => {
             }
             : {};
 
-        const [messages, emailLogs, totalInbox, unreadCount, dmcaCount, supportCount, verificationLogsCount] = await Promise.all([
+        const [messages, emailLogs, totalInbox, unreadCount, dmcaCount, supportCount, verificationLogsCount, resendSentCount, smtp2goSentCount, siteStateCfg] = await Promise.all([
             MailboxMessage.find(msgFilter).sort({ createdAt: -1 }).limit(60).lean(),
             EmailLog.find(logFilter).sort({ createdAt: -1 }).limit(100).lean(),
             MailboxMessage.countDocuments(),
             MailboxMessage.countDocuments({ status: 'unread' }),
             MailboxMessage.countDocuments({ mailboxChannel: 'dmca' }),
             MailboxMessage.countDocuments({ mailboxChannel: 'support' }),
-            EmailLog.countDocuments()
+            EmailLog.countDocuments(),
+            EmailLog.countDocuments({ provider: 'resend', status: 'sent' }),
+            EmailLog.countDocuments({ provider: 'smtp2go', status: 'sent' }),
+            SiteState.getActiveState()
         ]);
+
+        const baseEmailStatus = getEmailProviderStatus();
+        const emailConfig = {
+            ...baseEmailStatus,
+            activeMode: (siteStateCfg && siteStateCfg.emailProviderMode) || baseEmailStatus.defaultMode || 'auto',
+            resendFromOverride: (siteStateCfg && siteStateCfg.resendFromAddress) || ''
+        };
 
         let selectedMessage = null;
         if (req.query.id && Types.ObjectId.isValid(req.query.id)) {
@@ -15163,6 +15354,8 @@ app.get('/admin/mailbox', ensureSupportOrAdmin, async (req, res) => {
             messages,
             selectedMessage,
             emailLogs,
+            emailConfig,
+            providerStats: { resendSentCount, smtp2goSentCount },
             stats: { totalInbox, unreadCount, dmcaCount, supportCount, verificationLogsCount },
             success: req.query.success || null,
             error: req.query.error || null
@@ -15181,11 +15374,13 @@ app.post('/admin/mailbox/:id/reply', ensureSupportOrAdmin, async (req, res) => {
         if (!replyText) return res.redirect(`/admin/mailbox?id=${msg._id}&error=Reply+text+cannot+be+empty`);
 
         const isAiGenerated = req.body.isAiGenerated === 'true';
+        const providerPref = String(req.body.providerPreference || '').trim();
         const sendResult = await sendMailboxReplyEmail({
             toEmail: msg.fromEmail,
             subject: /^re:/i.test(msg.subject) ? msg.subject : `Re: ${msg.subject}`,
             replyText,
             fromEmail: process.env.EMAIL_FROM,
+            providerPreference: providerPref,
             isAiGenerated,
             triggeredBy: `staff:${req.user.username}`,
             category: isAiGenerated ? 'ai-reply' : 'admin-reply'
@@ -15197,14 +15392,16 @@ app.post('/admin/mailbox/:id/reply', ensureSupportOrAdmin, async (req, res) => {
             fromEmail: process.env.EMAIL_FROM || 'support@gplmods.webredirect.org',
             body: replyText,
             isAiGenerated,
-            sentVia: 'smtp2go'
+            sentVia: sendResult.provider || 'resend',
+            messageId: sendResult.messageId || ''
         });
         msg.status = 'replied';
         await msg.save();
 
+        const providerTag = sendResult.provider ? `${sendResult.provider.toUpperCase()}${sendResult.fallbackUsed ? ' (Backup Failover)' : ''}` : 'saved locally';
         const noticeMsg = sendResult.success
-            ? `Reply sent to ${msg.fromEmail} and logged.`
-            : `Reply recorded in mailbox (SMTP note: ${sendResult.error || 'saved locally'}).`;
+            ? `Reply sent to ${msg.fromEmail} via ${providerTag} and logged.`
+            : `Reply recorded in mailbox (Delivery note: ${sendResult.error || 'saved locally'}).`;
         return res.redirect(`/admin/mailbox?id=${msg._id}&success=${encodeURIComponent(noticeMsg)}`);
     } catch (err) {
         return res.redirect(`/admin/mailbox?error=${encodeURIComponent(err.message)}`);
@@ -15279,56 +15476,125 @@ app.post('/admin/mailbox/:id/ai-draft', ensureSupportOrAdmin, async (req, res) =
     }
 });
 
+app.post('/admin/mailbox/provider-settings', ensureAdmin, async (req, res) => {
+    try {
+        const mode = ['auto', 'resend', 'smtp2go', 'smtp2go_primary'].includes(req.body.emailProviderMode)
+            ? req.body.emailProviderMode
+            : 'auto';
+        const fromOverride = String(req.body.resendFromAddress || '').trim();
+        const activeState = await SiteState.getActiveState();
+        activeState.emailProviderMode = mode;
+        activeState.resendFromAddress = fromOverride;
+        await activeState.save();
+        return res.redirect('/admin/mailbox?view=compose&success=' + encodeURIComponent(`Default email routing saved: ${mode}${fromOverride ? ' (' + fromOverride + ')' : ''}.`));
+    } catch (err) {
+        return res.redirect('/admin/mailbox?view=compose&error=' + encodeURIComponent(err.message));
+    }
+});
+
 app.post('/admin/mailbox/send', ensureSupportOrAdmin, async (req, res) => {
     try {
-        const { sendType, toEmail, subject, bodyText } = req.body;
+        const { sendType, toEmail, subject, bodyText, providerPreference, senderOption, customFrom, replyTo } = req.body;
         const cleanTo = String(toEmail || '').trim().toLowerCase();
         if (!cleanTo) return res.redirect('/admin/mailbox?view=compose&error=Recipient+email+required');
+
+        let fromOverride = '';
+        if (senderOption === 'resend_onboarding') {
+            fromOverride = 'GPL Mods <onboarding@resend.dev>';
+        } else if (senderOption === 'custom' && customFrom && String(customFrom).trim()) {
+            fromOverride = String(customFrom).trim();
+        }
+        const cleanReplyTo = String(replyTo || '').trim();
+        const cleanProviderPref = ['auto', 'resend', 'smtp2go', 'smtp2go_primary'].includes(providerPreference)
+            ? providerPreference
+            : '';
+
+        const formatResultNote = (resObj) => {
+            if (!resObj || !resObj.success) {
+                throw new Error((resObj && resObj.error) || 'Failed to deliver email.');
+            }
+            const prov = String(resObj.provider || 'resend').toUpperCase();
+            return resObj.fallbackUsed
+                ? `${prov} (Backup Failover activated after primary failure)`
+                : prov;
+        };
 
         if (sendType === 'verification') {
             const targetUser = await User.findOne({ email: cleanTo });
             const otp = String(Math.floor(100000 + Math.random() * 900000));
+            let sendRes;
             if (targetUser) {
                 targetUser.verificationOtp = otp;
                 targetUser.verificationOtpExpires = new Date(Date.now() + 10 * 60 * 1000);
                 await targetUser.save();
-                await sendVerificationEmail(targetUser);
+                sendRes = await sendVerificationEmail(targetUser, {
+                    providerPreference: cleanProviderPref,
+                    fromOverride,
+                    replyTo: cleanReplyTo
+                });
             } else {
-                await sendMailboxReplyEmail({
+                sendRes = await sendMailboxReplyEmail({
                     toEmail: cleanTo,
                     subject: subject || 'Your GPL Mods Verification Code',
                     replyText: `Welcome to GPL Mods!\n\nYour email verification code is: ${otp}\n\nThis code is valid for 10 minutes.`,
+                    fromOverride,
+                    replyTo: cleanReplyTo,
+                    providerPreference: cleanProviderPref,
                     triggeredBy: `staff-verification:${req.user.username}`,
                     category: 'verification'
                 });
             }
-            return res.redirect('/admin/mailbox?view=logs&success=' + encodeURIComponent(`Verification OTP sent & logged for ${cleanTo}.`));
+            const viaText = formatResultNote(sendRes);
+            return res.redirect('/admin/mailbox?view=logs&success=' + encodeURIComponent(`Verification OTP sent via ${viaText} & logged for ${cleanTo}.`));
         }
 
         if (sendType === 'support_submitted' || sendType === 'dmca_submitted') {
             const ref = Math.random().toString(36).slice(2, 8).toUpperCase();
             const tpl = MAILBOX_AUTO_TEMPLATES[sendType]({ subject: subject || 'GPL Mods Request', ref, name: cleanTo });
-            await sendMailboxReplyEmail({
+            const sendRes = await sendMailboxReplyEmail({
                 toEmail: cleanTo,
                 subject: subject || tpl.subject,
                 replyText: (bodyText && bodyText.trim()) ? bodyText.trim() : tpl.body,
+                fromOverride,
+                replyTo: cleanReplyTo,
+                providerPreference: cleanProviderPref,
                 triggeredBy: `staff:${req.user.username}`,
                 category: sendType === 'dmca_submitted' ? 'dmca-confirmation' : 'support-confirmation'
             });
-            return res.redirect('/admin/mailbox?view=logs&success=' + encodeURIComponent(`Automated confirmation sent & logged for ${cleanTo}.`));
+            const viaText = formatResultNote(sendRes);
+            return res.redirect('/admin/mailbox?view=logs&success=' + encodeURIComponent(`Automated confirmation sent via ${viaText} & logged for ${cleanTo}.`));
+        }
+
+        if (sendType === 'test_resend') {
+            const sendRes = await sendMailboxReplyEmail({
+                toEmail: cleanTo,
+                subject: (subject && subject.trim()) || 'Hello from GPL Mods (Deliverability & API Check)',
+                replyText: (bodyText && bodyText.trim()) || 'Congrats! Your email delivery pipeline (Resend Primary + SMTP2GO Backup) is configured and operational.',
+                fromOverride: fromOverride || 'GPL Mods <onboarding@resend.dev>',
+                replyTo: cleanReplyTo || 'support@gplmods.webredirect.org',
+                providerPreference: cleanProviderPref || 'auto',
+                triggeredBy: `staff-test:${req.user.username}`,
+                category: 'custom'
+            });
+            const viaText = formatResultNote(sendRes);
+            return res.redirect('/admin/mailbox?view=logs&success=' + encodeURIComponent(`Test email delivered via ${viaText} to ${cleanTo}.`));
         }
 
         if (!subject || !bodyText) {
             return res.redirect('/admin/mailbox?view=compose&error=Subject+and+body+are+required');
         }
-        await sendMailboxReplyEmail({
+        const sendRes = await sendMailboxReplyEmail({
             toEmail: cleanTo,
             subject: subject.trim(),
             replyText: bodyText.trim(),
+            fromOverride,
+            replyTo: cleanReplyTo,
+            providerPreference: cleanProviderPref,
             triggeredBy: `staff:${req.user.username}`,
             category: 'custom'
         });
-        return res.redirect('/admin/mailbox?view=logs&success=' + encodeURIComponent(`Email sent to ${cleanTo} and logged.`));
+        const viaText = formatResultNote(sendRes);
+        return res.redirect('/admin/mailbox?view=logs&success=' + encodeURIComponent(`Email delivered via ${viaText} to ${cleanTo} and logged.`));
     } catch (err) {
         return res.redirect('/admin/mailbox?view=compose&error=' + encodeURIComponent(err.message));
     }
@@ -20046,28 +20312,55 @@ app.get('/ios-repo/Icon.png', (req, res) => res.redirect('/images/icon-512x512.p
 async function generateIosPackages(req) {
     const repoBaseUrl = getRepoBaseUrl(req);
 
-    // ✅ FIX 1: Fetch ALL live versions of iOS jailbroken mods, not just the latest!
-    // This is what enables the "Downgrade" feature in Sileo/Zebra.
+    // Fetch ALL live versions of iOS jailbroken & RootHide mods
     const allJbMods = await File.find({
-        category: 'ios-jailbroken',
+        category: { $in: ['ios-jailbroken', 'ios-roothide'] },
         status: 'live',
         showInRepo: { $ne: false }
     }).sort({ createdAt: -1 });
 
+    const toAptArch = (archStr, category) => {
+        if (archStr === 'arm64e' || category === 'ios-roothide') return 'iphoneos-arm64e';
+        if (archStr === 'arm64') return 'iphoneos-arm64';
+        return 'iphoneos-arm';
+    };
+
     let packagesText = '';
 
     for (const mod of allJbMods) {
+        const parentDoc = (!mod.isLatestVersion && mod.parentFile) ? await File.findById(mod.parentFile) : null;
+        const baseModName = (parentDoc && parentDoc.name) ? parentDoc.name : mod.name;
+        const bundleId = `com.gplmods.${(mod.slug || baseModName).toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+        const cleanDesc = (mod.modDescription || 'No description').replace(/<[^>]*>?/gm, '').substring(0, 150).replace(/\n/g, ' ');
+
+        const multiBuilds = Array.isArray(mod.debArchBuilds) ? mod.debArchBuilds.filter(b => b && (b.fileKey || b.externalDownloadUrl)) : [];
+        if (multiBuilds.length > 0) {
+            for (const b of multiBuilds) {
+                const buildUrl = b.externalDownloadUrl || (b.fileKey ? `${repoBaseUrl}/download-file/${mod._id}?arch=${encodeURIComponent(b.arch)}` : null);
+                if (!buildUrl) continue;
+                packagesText += `Package: ${bundleId}\n`;
+                packagesText += `Name: ${mod.name}\n`;
+                packagesText += `Version: ${mod.version}\n`;
+                packagesText += `Architecture: ${toAptArch(b.arch, mod.category)}\n`;
+                packagesText += `Maintainer: ${mod.developer || 'GPL Mods Team'} <admin@gplmods.webredirect.org>\n`;
+                packagesText += `Author: ${mod.uploader}\n`;
+                packagesText += `Section: Tweaks\n`;
+                packagesText += `Description: ${cleanDesc}...\n`;
+                packagesText += `Icon: ${repoBaseUrl}/api/icon/${mod._id}\n`;
+                packagesText += `Depiction: ${repoBaseUrl}/${mod.category}/${mod.slug || mod._id}\n`;
+                packagesText += `SileoDepiction: ${repoBaseUrl}/ios-repo/depiction/${mod._id}.json\n`;
+                packagesText += `Filename: ${buildUrl}\n`;
+                packagesText += `Size: ${b.fileSize || mod.fileSize || 1024}\n\n`;
+            }
+            continue;
+        }
+
         const downloadUrl = mod.externalDownloadUrl || (mod.fileKey ? `${repoBaseUrl}/download-file/${mod._id}` : null);
         if (!downloadUrl) continue;
 
-        let aptArch = 'iphoneos-arm';
-        if (mod.architectures && mod.architectures.includes('arm64')) aptArch = 'iphoneos-arm64';
-
-        // The Bundle ID must be identical across all versions of the same tweak
-        const baseModName = mod.isLatestVersion ? mod.name : (await File.findById(mod.parentFile)).name;
-        const bundleId = `com.gplmods.${(mod.slug || baseModName).toLowerCase().replace(/[^a-z0-9]/g, '')}`;
-
-        const cleanDesc = (mod.modDescription || 'No description').replace(/<[^>]*>?/gm, '').substring(0, 150).replace(/\n/g, ' ');
+        let aptArch = mod.category === 'ios-roothide' ? 'iphoneos-arm64e' : 'iphoneos-arm';
+        if (mod.architectures && mod.architectures.includes('arm64e')) aptArch = 'iphoneos-arm64e';
+        else if (mod.architectures && mod.architectures.includes('arm64')) aptArch = 'iphoneos-arm64';
 
         packagesText += `Package: ${bundleId}\n`;
         packagesText += `Name: ${mod.name}\n`;
@@ -20079,7 +20372,7 @@ async function generateIosPackages(req) {
         packagesText += `Description: ${cleanDesc}...\n`;
         packagesText += `Icon: ${repoBaseUrl}/api/icon/${mod._id}\n`;
         // Point depictions to the specific version ID
-        packagesText += `Depiction: ${repoBaseUrl}/ios-jailbroken/${mod.slug || mod._id}\n`;
+        packagesText += `Depiction: ${repoBaseUrl}/${mod.category}/${mod.slug || mod._id}\n`;
         packagesText += `SileoDepiction: ${repoBaseUrl}/ios-repo/depiction/${mod._id}.json\n`;
         packagesText += `Filename: ${downloadUrl}\n`;
         packagesText += `Size: ${mod.fileSize || 1024}\n\n`;
@@ -20088,7 +20381,7 @@ async function generateIosPackages(req) {
 }
 
 app.get('/ios-repo/Release', (req, res) => {
-    const releaseText = `Origin: GPL Mods\nLabel: GPL Mods\nSuite: stable\nVersion: 1.0\nCodename: ios\nArchitectures: iphoneos-arm iphoneos-arm64\nComponents: main\nDescription: 100% Safe & Working Mods For All Your Devices!\nIcon: ${getRepoBaseUrl(req)}/images/icon-512x512.png\n`;
+    const releaseText = `Origin: GPL Mods\nLabel: GPL Mods\nSuite: stable\nVersion: 1.0\nCodename: ios\nArchitectures: iphoneos-arm iphoneos-arm64 iphoneos-arm64e\nComponents: main\nDescription: 100% Safe & Working Mods For All Your Devices!\nIcon: ${getRepoBaseUrl(req)}/images/icon-512x512.png\n`;
     res.set('Content-Type', 'text/plain');
     res.send(releaseText);
 });
@@ -20117,7 +20410,7 @@ app.get('/ios-repo/sileo-info.json', async (req, res) => {
         // 1. Fetch data to populate the home screen
         // Get Editors Choice for the Featured Banner
         const featuredMods = await File.find({
-            category: 'ios-jailbroken',
+            category: { $in: ['ios-jailbroken', 'ios-roothide'] },
             status: 'live',
             isLatestVersion: true,
             isEditorsChoice: true
@@ -20125,7 +20418,7 @@ app.get('/ios-repo/sileo-info.json', async (req, res) => {
 
         // Get Most Downloaded for "Hot Right Now"
         const hotMods = await File.find({
-            category: 'ios-jailbroken',
+            category: { $in: ['ios-jailbroken', 'ios-roothide'] },
             status: 'live',
             isLatestVersion: true
         }).sort({ downloads: -1 }).limit(6);
@@ -21122,7 +21415,7 @@ async function resolveGplModsUrl(rawUrl) {
 
         if (slug) {
             const query = { isVariant: { $ne: true } };
-            if (cat && ['android', 'windows', 'ios-jailed', 'ios-jailbroken', 'wordpress'].includes(cat.toLowerCase())) {
+            if (cat && ['android', 'windows', 'ios-jailed', 'ios-jailbroken', 'ios-roothide', 'wordpress'].includes(cat.toLowerCase())) {
                 query.category = cat.toLowerCase();
             }
             query.slug = slug.toLowerCase();
@@ -21509,6 +21802,10 @@ async function getOrRotateDebuggerKey(forceRotate = false, reason = 'routine') {
 }
 
 app.get('/debugger-locked', (req, res) => {
+    const rawFrom = typeof req.query.from === 'string' && req.query.from.startsWith('/') ? req.query.from : '/';
+    if (res.locals.isCrawler || res.locals.isDebuggerExempt || isVerifiedSearchEngineBot(req.get('User-Agent') || '', req)) {
+        return res.redirect(302, rawFrom);
+    }
     res.set('X-Robots-Tag', 'noindex, nofollow');
     res.set('Cache-Control', 'private, no-store');
     return res.render('pages/debugger-locked', {
@@ -21519,9 +21816,12 @@ app.get('/debugger-locked', (req, res) => {
 // 1. Telemetry Log Route - Saves DevTools Breach Incident to Database
 app.post('/api/devtool/log', async (req, res) => {
     try {
+        const userAgent = req.get('User-Agent') || '';
+        if (res.locals.isCrawler || res.locals.isDebuggerExempt || isVerifiedSearchEngineBot(userAgent, req)) {
+            return res.json({ success: true, exempt: true, logId: null });
+        }
         const { triggerType, url, screenDetails } = req.body || {};
         const clientIp = (req.headers['x-forwarded-for'] || req.ip || req.connection?.remoteAddress || '').split(',')[0].trim();
-        const userAgent = req.get('User-Agent') || '';
         const user = req.user ? req.user._id : null;
         const username = req.user ? req.user.username : 'Guest';
 
@@ -21558,6 +21858,9 @@ app.post('/api/devtool/log', async (req, res) => {
 // 2. Verification Route - Validates 10-12 Digit Key or Master Key
 app.post('/api/devtool/verify-key', async (req, res) => {
     try {
+        if (res.locals.isCrawler || res.locals.isDebuggerExempt || isVerifiedSearchEngineBot(req.get('User-Agent') || '', req)) {
+            return res.json({ success: true, authorizedBy: 'verified-search-bot', exempt: true });
+        }
         const { code, logId } = req.body || {};
         if (!code || typeof code !== 'string') {
             return res.status(400).json({ success: false, message: 'Access code required.' });

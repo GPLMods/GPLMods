@@ -1088,6 +1088,8 @@
                                                 style="margin-right: 8px; color: #fff;"></i> IPA</a></li>
                                     <li><a href="/category?cat=ios-jailbroken"><i class="fas fa-unlock-alt"
                                                 style="margin-right: 8px; color: #FF9800;"></i> DEB</a></li>
+                                    <li><a href="/category?cat=ios-roothide"><i class="fas fa-user-secret"
+                                                style="margin-right: 8px; color: #fb7185;"></i> RootHide (ARM64e)</a></li>
                                     <li><a href="/category?cat=wordpress"><i class="fab fa-wordpress"
                                                 style="margin-right: 8px; color: #21759B;"></i> WordPress</a></li>
                                     <li><a href="/category?cat=windows"><i class="fab fa-windows"
@@ -1520,7 +1522,7 @@
                                             if (navigator.webdriver) return true;
                                             if (window._phantom || window.__nightmare || window.callPhantom || window.__selenium_evaluate || window.__webdriver_evaluate || window.domAutomation) return true;
                                             var ua = (navigator.userAgent || '').toLowerCase();
-                                            var botPattern = /bot|crawler|spider|crawling|headless|lighthouse|pagespeed|inspection|audit|google|bing|yahoo|baidu|yandex|duckduck|applebot|slurp|facebook|twitter|discord|whatsapp|telegram|preview|prerender/i;
+                                            var botPattern = /bot|crawler|spider|crawling|headless|lighthouse|pagespeed|inspection|audit|google|bing|msnbot|microsoftpreview|adidxbot|yahoo|baidu|yandex|duckduck|applebot|slurp|petalbot|qwantify|seznambot|naverbot|yeti|facebook|twitter|discord|whatsapp|telegram|preview|prerender/i;
                                             if (botPattern.test(ua)) return true;
                                             if (document.visibilityState === 'prerender') return true;
                                             if (window.screen && (window.screen.width === 0 || window.screen.height === 0)) return true;

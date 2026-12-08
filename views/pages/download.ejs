@@ -16,7 +16,7 @@
 
         <!-- ======== DYNAMIC GO BACK BUTTON ======== -->
         <%- include('../partials/go-back-button', { fallback: (typeof file !=='undefined' && file && file.category ?
-            ('/category/' + file.category) : '/' ) }) %>
+            ('/category?cat=' + encodeURIComponent(file.category)) : '/' ) }) %>
             <div class="download-layout">
 
                 <!-- ============================ -->
@@ -168,6 +168,7 @@
                                                 userAge=Math.abs(age_dt.getUTCFullYear() - 1970); } %>
 
                                                 <%
+                                                    const hasDebArchBuilds = Boolean(['ios-jailbroken', 'ios-roothide'].includes(file.category) && Array.isArray(file.debArchBuilds) && file.debArchBuilds.length > 0);
                                                     const hasB2MainFile = Boolean(file.fileKey && file.fileKey !== 'external-link');
                                                     const hasExplicitExternalMain = Boolean(file.externalDownloadUrl && String(file.externalDownloadUrl).trim() !== '');
                                                     const hasCloudOnlyFallback = Boolean(!hasB2MainFile && ((file.directDownloadUrl && String(file.directDownloadUrl).trim() !== '') || file.fileKey === 'external-link'));
@@ -234,6 +235,8 @@
                                                                                             file.downloadParts.length %>
                                                                                             parts)</span>
                                                                                 </a>
+                                                                                <% } else if (hasDebArchBuilds) { %>
+                                                                                    <%- include('../partials/deb-arch-download-buttons', { file, hasB2MainFile, hasExplicitExternalMain, hasCloudOnlyFallback, isUploaderDistributor, showAds, linkvertiseEnabled, createSecuredDownloadLink, createSecuredLeaveLink, generateAdLink, formatBytes }) %>
                                                                                 <% } else if (hasExplicitExternalMain || (hasCloudOnlyFallback && isUploaderDistributor))
                                                                                     { %>
                                                                                     <!-- Secured 24h IP-bound external download link -->
@@ -391,6 +394,8 @@
                                                                                                                         View Download Links
                                                                                                                         <span style="display: block; font-size: 0.6em; font-weight: normal; margin-top: 5px;">(File is split into <%= file.downloadParts.length %> parts)</span>
                                                                                                                     </a>
+                                                                                                                <% } else if (hasDebArchBuilds) { %>
+                                                                                                                    <%- include('../partials/deb-arch-download-buttons', { file, hasB2MainFile, hasExplicitExternalMain, hasCloudOnlyFallback, isUploaderDistributor, showAds, linkvertiseEnabled, createSecuredDownloadLink, createSecuredLeaveLink, generateAdLink, formatBytes }) %>
                                                                                                                 <% } else if (hasExplicitExternalMain || (hasCloudOnlyFallback && isUploaderDistributor)) { %>
                                                                                                                     <a href="<%= mainDownloadUrl %>" rel="nofollow" class="download-button" style="text-align: center;">
                                                                                                                         <i class="fas fa-external-link-alt" style="margin-right: 10px;"></i>
@@ -510,7 +515,8 @@
                                                                     <% } %>
                                                                         <% const
                                                                             isIosDirect=(file.category==='ios-jailed' ||
-                                                                            file.category==='ios-jailbroken' ); const
+                                                                            file.category==='ios-jailbroken' ||
+                                                                            file.category==='ios-roothide' ); const
                                                                             hasDirectLink=!!file.directDownloadUrl; let
                                                                             hasSideloadPermission=false; if (user &&
                                                                             (user.membership==='premium' ||
@@ -613,7 +619,7 @@
                                                                                                 </a>
 
                                                                                                 <% } else if
-                                                                                                    (file.category==='ios-jailbroken'
+                                                                                                    (file.category==='ios-jailbroken' || file.category==='ios-roothide'
                                                                                                     ) { %>
                                                                                                     <!-- JAILBROKEN REPO / DEB APPS -->
                                                                                                     <% const
@@ -1187,6 +1193,7 @@
                                                                                                                     <% if
                                                                                                                         (file.isTweakConvertible)
                                                                                                                         {
+                                                                                                                        const convModeList = (Array.isArray(file.tweakConversionModes) && file.tweakConversionModes.length > 0) ? file.tweakConversionModes : ['arm', 'arm64', 'arm64e'];
                                                                                                                         %>
                                                                                                                         <li>
                                                                                                                             <span>Tweak
@@ -1196,10 +1203,7 @@
                                                                                                                                 style="color: #69f0ae; font-weight: 600;">
                                                                                                                                 <i class="fas fa-sync-alt"
                                                                                                                                     style="margin-right: 4px;"></i>
-                                                                                                                                Convertible
-                                                                                                                                (Rootful
-                                                                                                                                /
-                                                                                                                                Rootless)
+                                                                                                                                Convertible (<%= convModeList.join(' / ') %>)
                                                                                                                             </span>
                                                                                                                         </li>
                                                                                                                         <% }

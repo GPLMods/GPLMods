@@ -603,18 +603,20 @@
                         <option value="android" <%= file.category === 'android' ? 'selected' : '' %>>Android</option>
                         <option value="ios-jailed" <%= file.category === 'ios-jailed' ? 'selected' : '' %>>iOS - Jailed (IPA)</option>
                         <option value="ios-jailbroken" <%= file.category === 'ios-jailbroken' ? 'selected' : '' %>>iOS - Jailbroken (DEB)</option>
+                        <option value="ios-roothide" <%= file.category === 'ios-roothide' ? 'selected' : '' %>>iOS - RootHide (ARM64e)</option>
                         <option value="windows" <%= file.category === 'windows' ? 'selected' : '' %>>Windows</option>
                         <option value="wordpress" <%= file.category === 'wordpress' ? 'selected' : '' %>>WordPress</option>
                     </select>
                     <div class="custom-select-wrapper" id="platformWrapper">
                         <div class="custom-select">
-                            <span class="selected-text"><%= file.category ? (file.category === 'android' ? 'Android' : file.category === 'ios-jailed' ? 'iOS - Jailed (IPA)' : file.category === 'ios-jailbroken' ? 'iOS - Jailbroken (DEB)' : file.category === 'windows' ? 'Windows' : file.category === 'wordpress' ? 'WordPress' : file.category) : 'Select a platform...' %></span>
+                            <span class="selected-text"><%= file.category ? (file.category === 'android' ? 'Android' : file.category === 'ios-jailed' ? 'iOS - Jailed (IPA)' : file.category === 'ios-jailbroken' ? 'iOS - Jailbroken (DEB)' : file.category === 'ios-roothide' ? 'iOS - RootHide (ARM64e)' : file.category === 'windows' ? 'Windows' : file.category === 'wordpress' ? 'WordPress' : file.category) : 'Select a platform...' %></span>
                             <i class="fas fa-chevron-down custom-select-arrow"></i>
                         </div>
                         <div class="custom-options">
                             <div class="custom-option <%= file.category === 'android' ? 'selected' : '' %>" data-value="android">Android</div>
                             <div class="custom-option <%= file.category === 'ios-jailed' ? 'selected' : '' %>" data-value="ios-jailed">iOS - Jailed (IPA)</div>
                             <div class="custom-option <%= file.category === 'ios-jailbroken' ? 'selected' : '' %>" data-value="ios-jailbroken">iOS - Jailbroken (DEB)</div>
+                            <div class="custom-option <%= file.category === 'ios-roothide' ? 'selected' : '' %>" data-value="ios-roothide">iOS - RootHide (ARM64e)</div>
                             <div class="custom-option <%= file.category === 'windows' ? 'selected' : '' %>" data-value="windows">Windows</div>
                             <div class="custom-option <%= file.category === 'wordpress' ? 'selected' : '' %>" data-value="wordpress">WordPress</div>
                         </div>
@@ -723,7 +725,7 @@
 
                 <!-- Platform-Specific Compatibility Flags -->
                 <% 
-                    const editHasFlagsPlatform = file && ['android', 'ios-jailbroken', 'windows'].includes(file.category);
+                    const editHasFlagsPlatform = file && ['android', 'ios-jailbroken', 'ios-roothide', 'windows'].includes(file.category);
                 %>
                 <div id="platform-flags-container" style="display: <%= editHasFlagsPlatform ? 'block' : 'none' %>; margin-top: 15px; width: 100%; box-sizing: border-box;">
                     <!-- Android Flags -->
@@ -743,16 +745,29 @@
                         </div>
                     </div>
 
-                    <!-- iOS Jailbroken Flags -->
-                    <div id="flags-ios-jailbroken" class="platform-flags-box" style="display: <%= (file && file.category === 'ios-jailbroken') ? 'block' : 'none' %>; background: rgba(255, 152, 0, 0.06); padding: 18px; border-radius: 8px; border: 1px solid rgba(255, 152, 0, 0.25); margin-bottom: 15px;">
+                    <!-- iOS Jailbroken / RootHide Flags -->
+                    <div id="flags-ios-jailbroken" class="platform-flags-box" style="display: <%= (file && ['ios-jailbroken', 'ios-roothide'].includes(file.category)) ? 'block' : 'none' %>; background: rgba(255, 152, 0, 0.06); padding: 18px; border-radius: 8px; border: 1px solid rgba(255, 152, 0, 0.25); margin-bottom: 15px;">
                         <h4 style="color: #ff9800; font-size: 0.95em; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
-                            <i class="fas fa-terminal"></i> Jailbreak Compatibility & Dependencies
+                            <i class="fas fa-terminal"></i> Jailbreak Compatibility &amp; Conversion
                         </h4>
                         <div style="display: flex; flex-direction: column; gap: 10px;">
                             <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--white); font-weight: normal; margin-bottom: 0;">
                                 <input type="checkbox" name="isTweakConvertible" id="isTweakConvertible" value="true" <%= file.isTweakConvertible ? 'checked' : '' %> style="accent-color: var(--gold); width: 18px; height: 18px; cursor: pointer;">
-                                <span><strong>Convertible Tweak</strong> <span style="color: var(--silver); font-size: 0.88em;">(Can be converted between rootful & rootless via Derootifier, RootHidePatcher, or Xinam1neAIO)</span></span>
+                                <span><strong>Convertible Tweak</strong> <span style="color: var(--silver); font-size: 0.88em;">(Can be converted between arm / arm64 / arm64e via Derootifier, RootHidePatcher, or Xinam1neAIO)</span></span>
                             </label>
+                            <% const editConvModes = Array.isArray(file.tweakConversionModes) ? file.tweakConversionModes : []; %>
+                            <div style="display: flex; flex-wrap: wrap; gap: 10px; padding-left: 28px; font-size: 0.84em; color: var(--silver); align-items: center;">
+                                <span style="color: #69f0ae; font-weight: 600;">Convertible Targets:</span>
+                                <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer; margin: 0; color: var(--white);">
+                                    <input type="checkbox" name="tweakConversionModes" value="arm" <%= editConvModes.includes('arm') ? 'checked' : '' %> style="accent-color: var(--gold);"> Rootful (arm)
+                                </label>
+                                <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer; margin: 0; color: var(--white);">
+                                    <input type="checkbox" name="tweakConversionModes" value="arm64" <%= editConvModes.includes('arm64') ? 'checked' : '' %> style="accent-color: var(--gold);"> Rootless (arm64)
+                                </label>
+                                <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer; margin: 0; color: var(--white);">
+                                    <input type="checkbox" name="tweakConversionModes" value="arm64e" <%= editConvModes.includes('arm64e') ? 'checked' : '' %> style="accent-color: var(--gold);"> RootHide (arm64e)
+                                </label>
+                            </div>
                             <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--white); font-weight: normal; margin-bottom: 0;">
                                 <input type="checkbox" name="requiresDependencies" id="requiresDependencies" value="true" <%= file.requiresDependencies ? 'checked' : '' %> style="accent-color: var(--gold); width: 18px; height: 18px; cursor: pointer;">
                                 <span><strong>Requires Dependencies</strong> <span style="color: var(--silver); font-size: 0.88em;">(Requires external tweak dependencies/libraries like Cephei, preferenceloader, etc. to be installed first)</span></span>
@@ -840,17 +855,9 @@
 
                 <!-- DIRECT CLOUD LINK -->
                 <div class="form-group" id="direct-link-group" style="background: rgba(0, 122, 255, 0.1); padding: 20px; border-radius: 8px; border: 1px solid #007AFF; margin-bottom: 25px;">
-                    <label for="directDownloadUrl" style="color: var(--white);"><i class="fas fa-link"></i> Direct Cloud Link (Dropbox, etc.) <span style="color: var(--gold); font-size: 0.8em; font-weight: normal;">Optional</span></label>
+                    <label for="directDownloadUrl" style="color: var(--white); display: flex; align-items: center; gap: 7px;"><img src="/images/cloud/cloud.svg" alt="Cloud" style="width: 17px; height: 17px;"> Direct Cloud Link (Dropbox, Drive, Mega, etc.) <span style="color: var(--gold); font-size: 0.8em; font-weight: normal;">Optional</span></label>
                     <input type="url" id="directDownloadUrl" name="directDownloadUrl" placeholder="e.g., https://www.dropbox.com/s/.../app.zip?dl=1" value="<%= file.directDownloadUrl || '' %>">
-                    <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px;">
-                        <span style="font-size: 0.75em; background: rgba(0, 122, 255, 0.2); color: #60a5fa; border: 1px solid rgba(0, 122, 255, 0.4); padding: 2px 7px; border-radius: 10px;"><i class="fab fa-dropbox"></i> Dropbox</span>
-                        <span style="font-size: 0.75em; background: rgba(52, 168, 83, 0.2); color: #6ee7b7; border: 1px solid rgba(52, 168, 83, 0.4); padding: 2px 7px; border-radius: 10px;"><i class="fab fa-google-drive"></i> Google Drive</span>
-                        <span style="font-size: 0.75em; background: rgba(0, 120, 212, 0.2); color: #93c5fd; border: 1px solid rgba(0, 120, 212, 0.4); padding: 2px 7px; border-radius: 10px;"><i class="fab fa-microsoft"></i> OneDrive</span>
-                        <span style="font-size: 0.75em; background: rgba(220, 38, 38, 0.2); color: #fca5a5; border: 1px solid rgba(220, 38, 38, 0.4); padding: 2px 7px; border-radius: 10px;"><i class="fas fa-cloud"></i> Mega</span>
-                        <span style="font-size: 0.75em; background: rgba(245, 158, 11, 0.2); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.4); padding: 2px 7px; border-radius: 10px;"><i class="fas fa-fire"></i> MediaFire</span>
-                        <span style="font-size: 0.75em; background: rgba(99, 102, 241, 0.2); color: #c7d2fe; border: 1px solid rgba(99, 102, 241, 0.4); padding: 2px 7px; border-radius: 10px;"><i class="fas fa-archive"></i> Box</span>
-                        <span style="font-size: 0.75em; background: rgba(139, 92, 246, 0.2); color: #ddd6fe; border: 1px solid rgba(139, 92, 246, 0.4); padding: 2px 7px; border-radius: 10px;"><i class="fas fa-shield-alt"></i> Proton Drive</span>
-                    </div>
+                    <%- include('../partials/cloud-provider-badges') %>
                     <span style="font-size: 0.82em; color: var(--gold); display: block; margin-top: 6px;"><i class="fas fa-bolt"></i> Auto-Conversion: Cloud links from Dropbox, Drive, OneDrive, Mega, Box, etc. are automatically converted to direct download streams and appended as instant alternative download mirrors.</span>
                 </div>
                 
@@ -860,6 +867,7 @@
                     <input type="text" id="iosPackageId" name="iosPackageId" placeholder="e.g., com.spark.snowboard" value="<%= file.iosPackageId || '' %>">
                     <span style="font-size: 0.85em; color: var(--silver); display: block; margin-top: 5px;">Required to enable direct Sileo/Zebra package installation buttons. Must exactly match the ID in your control file.</span>
                 </div>
+                <%- include('../partials/deb-multi-arch-fields', { file: file }) %>
 
             <% if (user && (user.role === 'distributor' || user.role === 'admin' || user.role === 'owner') && (file.fileKey === 'external-link' || file.externalDownloadUrl || file.isMultiPart)) { %>
                 <fieldset class="form-section">
@@ -1772,7 +1780,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if (flagsWindows) flagsWindows.style.display = 'none';
             if (reqDevAndroid) reqDevAndroid.disabled = false;
             if (reqDevWindows) reqDevWindows.disabled = true;
-        } else if (selectedPlatform === 'ios-jailbroken') {
+        } else if (selectedPlatform === 'ios-jailbroken' || selectedPlatform === 'ios-roothide') {
             platformFlagsContainer.style.display = 'block';
             if (flagsAndroid) flagsAndroid.style.display = 'none';
             if (flagsIosJailbroken) flagsIosJailbroken.style.display = 'block';
@@ -1808,6 +1816,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 'windows': ['x64', 'x86', 'arm64', 'universal'],
                 'ios-jailed': ['arm64', 'arm64e', 'armv7 / armv7s', 'Apple Silicon Mac (arm64)', 'Intel Mac (x86-64)', 'universal'],
                 'ios-jailbroken': ['arm', 'arm64', 'arm64e', 'armv7 / armv7s', 'universal'],
+                'ios-roothide': ['arm64e', 'arm64', 'arm', 'universal'],
                 'wordpress': ['universal']
             };
 
@@ -1888,7 +1897,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 archGroup.style.display = 'none';
             }
 
-            if (selectedPlatform === 'ios-jailbroken') {
+            if (selectedPlatform === 'ios-jailbroken' || selectedPlatform === 'ios-roothide') {
                 if(archReqStar) archReqStar.style.display = 'inline';
                 if(osReqStar) osReqStar.style.display = 'inline';
                 if(minOsInput) minOsInput.required = true;
@@ -1899,6 +1908,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 if(minOsInput) minOsInput.required = false;
                 if (pkgIdGroup) pkgIdGroup.style.display = 'none'; // Hide PKG ID
             }
+            if (window.updateDebMultiArchPanelVisibility) window.updateDebMultiArchPanelVisibility(selectedPlatform);
 
         });
 

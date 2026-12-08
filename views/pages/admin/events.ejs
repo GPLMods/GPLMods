@@ -191,11 +191,11 @@
                     <div class="events-three-col">
                         <div>
                             <label class="ev-label" for="evLogoColor">Logo Color</label>
-                            <input type="color" class="ev-input" style="height:44px; padding:4px; cursor:pointer;" name="logoColor" id="evLogoColor" value="#FFD700">
+                            <input type="hidden" name="logoColor" id="evLogoColor" value="#FFD700" data-gpl-color-picker="true" data-default-color="#FFD700">
                         </div>
                         <div>
                             <label class="ev-label" for="evAccentColor">Accent Glow</label>
-                            <input type="color" class="ev-input" style="height:44px; padding:4px; cursor:pointer;" name="accentColor" id="evAccentColor" value="#ff9900">
+                            <input type="hidden" name="accentColor" id="evAccentColor" value="#ff9900" data-gpl-color-picker="true" data-default-color="#ff9900">
                         </div>
                         <div>
                             <label class="ev-label" for="evEffect">Animation &amp; Site Theme</label>
@@ -277,7 +277,7 @@
                                 </div>
                             </div>
                             <div style="font-size:0.84rem; color:var(--silver); display:flex; flex-wrap:wrap; gap:12px;">
-                                <span><i class="fas fa-tag"></i> Header: <strong><%= ev.headerText || ev.title %></strong></span>
+                                <span><i class="fas fa-tag"></i> Header: <strong class="ev-noto-header-text"><%= ev.headerText || ev.title %></strong></span>
                                 <span><i class="fas fa-calendar"></i>
                                     <%= new Date(ev.startDate).toISOString().slice(0, 10) %>
                                     <% if (ev.durationType === 'range') { %> &rarr; <%= new Date(ev.endDate).toISOString().slice(0, 10) %><% } else { %> (Single Day)<% } %>
@@ -293,6 +293,7 @@
     </div>
 </main>
 
+<script src="/js/gpl-color-picker.js" defer></script>
 <script>
     function toggleEndDateVisibility() {
         var mode = document.getElementById('evDurationType').value;
@@ -359,6 +360,10 @@
             var s = document.getElementById(sid);
             if (s && typeof s._gplSync === 'function') s._gplSync();
         });
+        if (window.GPLColorPicker) {
+            window.GPLColorPicker.sync('evLogoColor');
+            window.GPLColorPicker.sync('evAccentColor');
+        }
     }
     function loadEventIntoForm(ev) {
         document.getElementById('evId').value = ev._id || '';
@@ -379,19 +384,64 @@
             var s = document.getElementById(sid);
             if (s && typeof s._gplSync === 'function') s._gplSync();
         });
+        if (window.GPLColorPicker) {
+            window.GPLColorPicker.sync('evLogoColor');
+            window.GPLColorPicker.sync('evAccentColor');
+        }
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
     function testPreviewFx() {
+        var titleVal = (document.getElementById('evTitle') && document.getElementById('evTitle').value) || 'Event Preview';
+        var headerVal = (document.getElementById('evHeaderText') && document.getElementById('evHeaderText').value) || titleVal;
+        var fxVal = (document.getElementById('evEffect') && document.getElementById('evEffect').value) || 'sparkles';
+        var logoCol = (document.getElementById('evLogoColor') && document.getElementById('evLogoColor').value) || '#FFD700';
+        var accentCol = (document.getElementById('evAccentColor') && document.getElementById('evAccentColor').value) || '#ff9900';
+
         if (window.GplEvents && window.GplEvents.previewEffect) {
             window.GplEvents.previewEffect({
-                title: document.getElementById('evTitle').value || 'Event Preview',
-                headerText: document.getElementById('evHeaderText').value || document.getElementById('evTitle').value || 'Event Preview',
-                effectType: document.getElementById('evEffect').value,
-                logoColor: document.getElementById('evLogoColor').value,
-                accentColor: document.getElementById('evAccentColor').value
+                title: titleVal,
+                headerText: headerVal,
+                effectType: fxVal,
+                logoColor: logoCol,
+                accentColor: accentCol
             });
         }
     }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        // Convert saved event list header text emojis into animated Noto Emojis
+        if (window.GplEvents && typeof window.GplEvents.renderTextWithAnimatedNoto === 'function') {
+            document.querySelectorAll('.ev-noto-header-text').forEach(function (el) {
+                el.innerHTML = window.GplEvents.renderTextWithAnimatedNoto(el.textContent || '');
+            });
+        }
+
+        // Broadcast live event reload across open tabs immediately after save / delete / seed
+        if (/[?&]success=/.test(window.location.search)) {
+            try {
+                if (typeof BroadcastChannel !== 'undefined') {
+                    new BroadcastChannel('gpl_events_sync').postMessage({ type: 'reload' });
+                }
+                localStorage.setItem('gpl_event_refresh_ping', String(Date.now()));
+                if (window.GplEvents && typeof window.GplEvents.reload === 'function') {
+                    window.GplEvents.reload();
+                }
+            } catch (_) {}
+        }
+
+        // Instant live preview updates when editing colors/effect/header text
+        ['evHeaderText', 'evEffect', 'evLogoColor', 'evAccentColor'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (!el) return;
+            var handler = function () {
+                if (document.documentElement.hasAttribute('data-active-event')) {
+                    testPreviewFx();
+                }
+            };
+            el.addEventListener('input', handler);
+            el.addEventListener('change', handler);
+        });
+    });
 </script>
 
 <%- include('../../partials/footer') %>

@@ -2,7 +2,9 @@ const ApiLimit = require('../models/system/apiLimit');
 const TranslationQuota = require('../models/system/translationQuota');
 
 const DEFAULT_LIMITS = {
-    deepl: { period: 'monthly', metric: 'characters', limit: 500000, unit: 'characters' }
+    deepl: { period: 'monthly', metric: 'characters', limit: 500000, unit: 'characters' },
+    resend: { period: 'daily', metric: 'emails', limit: 100, unit: 'emails' },
+    smtp2go: { period: 'daily', metric: 'emails', limit: 200, unit: 'emails' }
 };
 
 const LIMIT_CATALOG = [
@@ -12,6 +14,8 @@ const LIMIT_CATALOG = [
     { service: 'virustotal', metric: 'requests', period: 'daily', limit: 500, unit: 'requests' },
     { service: 'virustotal', metric: 'requests', period: 'monthly', limit: 15500, unit: 'requests' },
     { service: 'deepl', metric: 'characters', period: 'monthly', limit: 500000, unit: 'characters' },
+    { service: 'resend', metric: 'emails', period: 'monthly', limit: 3000, unit: 'emails' },
+    { service: 'resend', metric: 'emails', period: 'daily', limit: 100, unit: 'emails' },
     { service: 'smtp2go', metric: 'emails', period: 'monthly', limit: 1000, unit: 'emails', resetDay: 7 },
     { service: 'smtp2go', metric: 'emails', period: 'daily', limit: 200, unit: 'emails' },
     { service: 'smtp2go', metric: 'emails', period: 'hourly', limit: 25, unit: 'emails' },

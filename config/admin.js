@@ -754,9 +754,9 @@ async function createAdminRouter() {
                         'name', 'version', 'ageRating', 'developer', 'uploader', 'modDescription', 'modFeatures', 'officialDescription', 'importantNote',
                         'whatsNew', 'category', 'status', 'rejectionReason', 'certification', 'isLatestVersion', 'iosPackageId',
                         'showInSitemap', 'virusTotalId', 'virusTotalAnalysisId', 'architectures', 'minOsVersion', 
-                        'requiresRoot', 'requiresDevMode', 'isTweakConvertible', 'requiresDependencies', 'requiresDisableAntivirus',
+                        'requiresRoot', 'requiresDevMode', 'isTweakConvertible', 'tweakConversionModes', 'requiresDependencies', 'requiresDisableAntivirus',
                         'iconKey', 'screenshotKeys', 'videoUrl',  'manualFileScanUrl', 'manualSiteScanUrl', 'isEditorsChoice', 'editorsChoiceDescription',
-                        'fileKey', 'fileSize', 'originalFilename', 'externalDownloadUrl', 'alternativeLinks', 'customAdLink',
+                        'fileKey', 'fileSize', 'originalFilename', 'externalDownloadUrl', 'alternativeLinks', 'debArchBuilds', 'customAdLink',
                         'isMultiPart', 'downloadParts', 'installationInstructions', 'directDownloadUrl',
                         'isVariant', 'showInRepo', 'masterFile', 'license'
                     ],
@@ -765,8 +765,8 @@ async function createAdminRouter() {
                         'certification', 'category', 'downloads', 'averageRating', 'showInSitemap', 'isEditorsChoice', 'editorsChoiceDescription',
                         'externalDownloadUrl', 'fileKey', 'fileSize', 'originalFilename', 'customAdLink',  'manualFileScanUrl', 'manualSiteScanUrl',
                         'virusTotalId', 'virusTotalAnalysisId', 'screenshotKeys', 'videoUrl', 'createdAt', 'updatedAt', 'architectures', 'minOsVersion',  
-                        'requiresRoot', 'requiresDevMode', 'isTweakConvertible', 'requiresDependencies', 'requiresDisableAntivirus',
-                        'isMultiPart', 'downloadParts', 'installationInstructions', 'alternativeLinks', 'directDownloadUrl', 'iosPackageId',
+                        'requiresRoot', 'requiresDevMode', 'isTweakConvertible', 'tweakConversionModes', 'requiresDependencies', 'requiresDisableAntivirus',
+                        'isMultiPart', 'downloadParts', 'installationInstructions', 'alternativeLinks', 'debArchBuilds', 'directDownloadUrl', 'iosPackageId',
                         'isVariant', 'showInRepo', 'masterFile', 'license'
                     ],
                     properties: {
@@ -786,6 +786,7 @@ async function createAdminRouter() {
                                 { value: 'android', label: 'Android' },
                                 { value: 'ios-jailed', label: 'iOS Jailed (IPA)' },
                                 { value: 'ios-jailbroken', label: 'iOS Jailbroken (DEB)' },
+                                { value: 'ios-roothide', label: 'iOS RootHide (ARM64e)' },
                                 { value: 'wordpress', label: 'WordPress' }
                             ],
                             isVisible: { list: true, show: true, edit: true, filter: true }
@@ -800,7 +801,9 @@ async function createAdminRouter() {
                         },
                         requiresRoot: { type: 'boolean', label: 'Requires Root', description: 'Android: App requires root access (Magisk, KernelSU, APatch).' },
                         requiresDevMode: { type: 'boolean', label: 'Requires Developer Mode', description: 'Android / Windows: Requires Developer Mode or USB debugging enabled.' },
-                        isTweakConvertible: { type: 'boolean', label: 'Tweak is Convertible', description: 'iOS Jailbroken: Tweak is convertible between rootful and rootless (Derootifier, RootHide, Xina).' },
+                        isTweakConvertible: { type: 'boolean', label: 'Tweak is Convertible', description: 'iOS Jailbroken / RootHide: Tweak is convertible across arm / arm64 / arm64e (Derootifier, RootHidePatcher, Xina).' },
+                        tweakConversionModes: { isArray: true, description: 'Convertible target architectures (arm, arm64, arm64e).' },
+                        debArchBuilds: { isArray: true, description: 'Architecture-specific iOS DEB builds (arm Rootful, arm64 Rootless, arm64e RootHide) with independent files & cloud mirrors.' },
                         requiresDependencies: { type: 'boolean', label: 'Requires Dependencies', description: 'iOS Jailbroken: Tweak requires external dependencies/libraries to be installed first.' },
                         requiresDisableAntivirus: { type: 'boolean', label: 'Requires Disabling Antivirus', description: 'Windows: Requires disabling Windows Defender / Antivirus or adding an exclusion.' },
                         modDescription: { type: 'richtext' },

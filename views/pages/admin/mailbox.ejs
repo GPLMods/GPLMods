@@ -1,51 +1,161 @@
 <%- include('../../partials/header') %>
 
+<%
+    const cfg = (typeof emailConfig !== 'undefined' && emailConfig) ? emailConfig : {
+        resendConfigured: false,
+        smtp2goConfigured: false,
+        resendFrom: 'GPL Mods <onboarding@resend.dev>',
+        smtp2goFrom: 'support@gplmods.webredirect.org',
+        activeMode: 'auto',
+        resendFromOverride: ''
+    };
+    const pStats = (typeof providerStats !== 'undefined' && providerStats) ? providerStats : {
+        resendSentCount: 0,
+        smtp2goSentCount: 0
+    };
+    const modeLabels = {
+        auto: 'Auto (Resend Primary → SMTP2GO Backup)',
+        resend: 'Resend Only',
+        smtp2go_primary: 'SMTP2GO Primary → Resend Backup',
+        smtp2go: 'SMTP2GO Only'
+    };
+%>
+
 <style>
-    .mailbox-wrap { max-width: 1320px; margin: 28px auto 70px; padding: 0 18px; }
+    .mailbox-wrap { max-width: 1340px; margin: 28px auto 75px; padding: 0 18px; box-sizing: border-box; width: 100%; overflow-x: hidden; }
+    .mb-header-bar {
+        display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;
+        margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--surface-border, rgba(255,215,0,0.22));
+    }
+    .mb-header-bar h1 {
+        margin: 0; font-size: clamp(1.32rem, 3.8vw, 1.9rem); line-height: 1.25;
+        display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    }
     .mb-tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
     .mb-tab {
-        padding: 9px 16px; border-radius: 10px; border: 1px solid var(--surface-border, #2e2e2e);
-        background: var(--dark-gray); color: var(--silver); text-decoration: none; font-weight: 600; font-size: 0.86rem;
-        display: inline-flex; align-items: center; gap: 8px; cursor: pointer;
+        padding: 9px 15px; border-radius: 10px;
+        border: 1px solid var(--surface-border, rgba(255,255,255,0.12));
+        background: linear-gradient(145deg, rgba(26,28,36,0.95), rgba(14,15,20,0.98));
+        box-shadow: inset 0 1px 1px rgba(255,255,255,0.06), 0 4px 12px rgba(0,0,0,0.3);
+        color: var(--silver); text-decoration: none; font-weight: 600; font-size: 0.85rem;
+        display: inline-flex; align-items: center; gap: 8px; cursor: pointer; transition: all 0.2s ease;
     }
-    .mb-tab.active, .mb-tab:hover { border-color: var(--gold); color: var(--gold); background: rgba(255,215,0,0.1); }
+    .mb-tab.active, .mb-tab:hover {
+        border-color: var(--gold); color: var(--gold);
+        background: linear-gradient(145deg, rgba(255,215,0,0.18), rgba(184,134,11,0.08));
+        box-shadow: 0 0 14px rgba(255,215,0,0.2);
+    }
+    html[data-color-mode="light"] .mb-tab {
+        background: linear-gradient(145deg, #ffffff, #f2f1ed); color: #334155; border-color: #d6d3cb;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+    }
+    html[data-color-mode="light"] .mb-tab.active { color: #8a6400; border-color: #b8860b; background: rgba(255,215,0,0.16); }
+
     .mb-kpi-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin-bottom: 22px; }
-    .mb-kpi { background: var(--dark-gray); border: 1px solid var(--surface-border, #2c2c2c); border-radius: 12px; padding: 14px 16px; }
+    .mb-kpi {
+        background: linear-gradient(145deg, rgba(24,26,34,0.96), rgba(13,14,18,0.98));
+        background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,0.015) 0px, rgba(255,255,255,0.015) 6px, transparent 6px, transparent 12px);
+        border: 1px solid rgba(255,255,255,0.1);
+        box-shadow: inset 0 1px 1px rgba(255,255,255,0.06), 0 8px 20px rgba(0,0,0,0.35);
+        border-radius: 13px; padding: 14px 16px;
+    }
+    html[data-color-mode="light"] .mb-kpi { background: #ffffff; border-color: #e2e2df; box-shadow: 0 4px 14px rgba(0,0,0,0.05); }
     .mb-kpi .num { font-size: 1.55rem; font-weight: 800; color: var(--white); }
-    .mb-kpi .lbl { font-size: 0.76rem; color: var(--silver); text-transform: uppercase; letter-spacing: 0.05em; }
-    .mb-split { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.35fr); gap: 20px; align-items: start; }
-    @media (max-width: 960px) { .mb-split { grid-template-columns: 1fr; } }
-    .mb-card { background: var(--dark-gray); border: 1px solid var(--surface-border, #2c2c2c); border-radius: 14px; padding: 20px; }
+    .mb-kpi .lbl { font-size: 0.74rem; color: var(--silver); text-transform: uppercase; letter-spacing: 0.05em; font-weight: 600; }
+
+    .mb-split { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1.28fr); gap: 20px; align-items: start; }
+    @media (max-width: 980px) { .mb-split { grid-template-columns: 1fr; } }
+
+    .mb-card {
+        background: linear-gradient(145deg, rgba(24,25,33,0.96), rgba(14,15,20,0.98));
+        background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,0.014) 0px, rgba(255,255,255,0.014) 6px, transparent 6px, transparent 12px);
+        border: 1px solid rgba(255,215,0,0.2);
+        box-shadow: inset 0 1px 1px rgba(255,255,255,0.07), 0 14px 34px rgba(0,0,0,0.42);
+        border-radius: 16px; padding: 20px; box-sizing: border-box;
+    }
+    html[data-color-mode="light"] .mb-card { background: #ffffff; border-color: #dcd9d0; box-shadow: 0 8px 24px rgba(0,0,0,0.06); }
+
+    .mb-input, .mb-card .gpl-cselect-trigger {
+        width: 100%; padding: 10px 13px; border-radius: 10px;
+        border: 1px solid rgba(255,255,255,0.16);
+        background: linear-gradient(145deg, #0f1117, #08090c);
+        box-shadow: inset 0 2px 5px rgba(0,0,0,0.5);
+        color: var(--white); font-family: 'Poppins', sans-serif; font-size: 0.88rem; margin-bottom: 12px; box-sizing: border-box;
+    }
+    .mb-card .gpl-cselect-wrap { margin-bottom: 12px; }
+    .mb-card .gpl-cselect-trigger { margin-bottom: 0; }
+    html[data-color-mode="light"] .mb-input, html[data-color-mode="light"] .mb-card .gpl-cselect-trigger {
+        background: #f8f8f6; color: #171717; border-color: #d4d4cd; box-shadow: inset 0 1px 2px rgba(0,0,0,0.05);
+    }
+    .mb-label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--silver); margin-bottom: 5px; }
+
+    .mb-provider-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .mb-opt-card {
+        position: relative; display: flex; flex-direction: column; gap: 4px; padding: 11px 13px; border-radius: 11px;
+        border: 1.5px solid rgba(255,255,255,0.12); background: rgba(12,13,18,0.85); cursor: pointer;
+        transition: all 0.2s ease; box-shadow: inset 0 1px 1px rgba(255,255,255,0.06);
+    }
+    .mb-opt-card input[type="radio"] { position: absolute; opacity: 0; pointer-events: none; }
+    .mb-opt-card:hover { border-color: rgba(255,215,0,0.5); }
+    .mb-opt-card.active {
+        border-color: var(--gold); background: linear-gradient(145deg, rgba(255,215,0,0.14), rgba(16,18,24,0.96));
+        box-shadow: 0 0 14px rgba(255,215,0,0.22), inset 0 1px 1px rgba(255,255,255,0.12);
+    }
+    html[data-color-mode="light"] .mb-opt-card { background: #f5f5f2; border-color: #dcdad3; }
+    html[data-color-mode="light"] .mb-opt-card.active { background: rgba(255,215,0,0.16); border-color: #b8860b; }
+
+    .mb-preset-row { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 14px; }
+    .mb-preset-pill {
+        padding: 6px 12px; border-radius: 999px; font-size: 0.76rem; font-weight: 600; cursor: pointer;
+        border: 1px solid rgba(255,215,0,0.38); background: rgba(255,215,0,0.1); color: var(--gold);
+        display: inline-flex; align-items: center; gap: 6px; transition: all 0.18s ease;
+    }
+    .mb-preset-pill:hover, .mb-preset-pill.active { background: rgba(255,215,0,0.24); transform: translateY(-1px); }
+
     .mb-msg-row {
         padding: 13px 14px; border-radius: 10px; border: 1px solid var(--surface-border, #2a2a2a);
         background: var(--black); margin-bottom: 10px; cursor: pointer; transition: all 0.2s ease; display: block; text-decoration: none; color: inherit;
     }
     .mb-msg-row:hover, .mb-msg-row.selected { border-color: var(--gold); background: rgba(255,215,0,0.06); }
     .mb-msg-row.unread { border-color: rgba(255,215,0,0.55); box-shadow: inset 0 0 0 1px rgba(255,215,0,0.22); }
-    .mb-badge { padding: 2px 8px; border-radius: 999px; font-size: 0.68rem; font-weight: 700; text-transform: uppercase; }
+    .mb-badge { padding: 3px 9px; border-radius: 999px; font-size: 0.69rem; font-weight: 700; text-transform: uppercase; display: inline-flex; align-items: center; gap: 5px; }
+    .mb-badge-resend { background: linear-gradient(145deg, rgba(16,185,129,0.24), rgba(6,78,59,0.3)); color: #34d399; border: 1px solid rgba(52,211,153,0.5); }
+    .mb-badge-smtp2go { background: linear-gradient(145deg, rgba(255,152,0,0.24), rgba(140,70,10,0.28)); color: #ffb74d; border: 1px solid rgba(255,152,0,0.5); }
     .mb-badge-dmca { background: rgba(229,57,53,0.18); color: #f87171; }
     .mb-badge-support { background: rgba(56,189,248,0.18); color: #38bdf8; }
-    .mb-badge-verification { background: rgba(16,185,129,0.18); color: #34d399; }
-    .mb-badge-security { background: rgba(245,158,11,0.18); color: #fbbf24; }
-    .mb-badge-general { background: rgba(168,85,247,0.18); color: #c084fc; }
-    .mb-input {
-        width: 100%; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--surface-border, #333);
-        background: var(--black); color: var(--white); font-family: 'Poppins', sans-serif; font-size: 0.88rem; margin-bottom: 10px;
-    }
+
     .mb-table-wrap { overflow-x: auto; }
-    .mb-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; min-width: 680px; }
+    .mb-table { width: 100%; border-collapse: collapse; font-size: 0.84rem; min-width: 720px; }
     .mb-table th, .mb-table td { padding: 10px 12px; border-bottom: 1px solid var(--surface-border, #2a2a2a); text-align: left; }
     .mb-table th { color: var(--silver); text-transform: uppercase; font-size: 0.72rem; letter-spacing: 0.05em; }
+
+    .mb-preview-frame {
+        background: #0a0a0a; border: 1px solid #333; border-radius: 12px; overflow: hidden; margin-bottom: 14px;
+    }
+    .mb-deliv-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 7px; font-size: 0.8rem; color: var(--silver); }
+    .mb-deliv-list li { display: flex; align-items: flex-start; gap: 8px; line-height: 1.45; }
+
+    @media (max-width: 600px) {
+        .mailbox-wrap { padding: 0 10px; margin: 16px auto 60px; }
+        .mb-card { padding: 14px; border-radius: 13px; }
+        .mb-tabs { gap: 6px; }
+        .mb-tab { font-size: 0.78rem; padding: 7px 11px; }
+        .mb-provider-grid { grid-template-columns: 1fr; }
+    }
 </style>
 
 <main class="container">
     <div class="mailbox-wrap">
         <%- include('../../partials/go-back-button', { fallback: '/admin/support' }) %>
 
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:14px; margin-bottom:20px; padding-bottom:16px; border-bottom:1px solid var(--surface-border,#2a2a2a);">
-            <div>
-                <h1 style="margin:0; font-size:1.85rem;"><span class="logo-gold-glow">GPL</span> <span class="logo-silver-glow">Mods</span> Staff Mailbox &amp; Email Logs</h1>
-                <p style="margin:4px 0 0; color:var(--silver); font-size:0.88rem;">Unified Inbox for redirected DMCA, Support &amp; Site mail (Cloudflare Email Routing + D1/R2/Workers AI + SMTP2GO logs) &bull; Access: Owner / Admin / Support</p>
+        <div class="mb-header-bar">
+            <div style="min-width:0; max-width:100%;">
+                <h1>
+                    <span class="logo-gold-glow">GPL</span> <span class="logo-silver-glow">Mods</span> Staff Mailbox &amp; Email Dispatch
+                </h1>
+                <p style="margin:4px 0 0; color:var(--silver); font-size:0.86rem;">
+                    Primary Engine: <strong style="color:#34d399;">Resend API</strong> &rarr; Automatic Failover Backup: <strong style="color:#ffb74d;">SMTP2GO</strong> &bull; Routing: <strong style="color:var(--gold);"><%= modeLabels[cfg.activeMode] || 'Auto Failover' %></strong>
+                </p>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap;">
                 <a href="/admin/support" class="btn btn-secondary"><i class="fas fa-headset"></i> Live Chat</a>
@@ -60,13 +170,25 @@
             <div style="margin-bottom:16px; padding:12px 16px; border-radius:10px; background:rgba(229,57,53,0.16); border:1px solid #e53935; color:var(--white);"><i class="fas fa-exclamation-triangle" style="color:#f87171;"></i> <%= error %></div>
         <% } %>
 
-        <!-- KPI Strip -->
+        <!-- KPI + Provider Status Strip -->
         <div class="mb-kpi-strip">
-            <div class="mb-kpi"><div class="num"><%= stats.totalInbox %></div><div class="lbl">Mailbox Threads</div></div>
+            <div class="mb-kpi">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                    <div class="num" style="color:#34d399;"><%= pStats.resendSentCount %></div>
+                    <span class="mb-badge mb-badge-resend"><i class="fas fa-bolt"></i> <%= cfg.resendConfigured ? 'Primary Ready' : 'Key Missing' %></span>
+                </div>
+                <div class="lbl">Resend Sent (Primary)</div>
+            </div>
+            <div class="mb-kpi">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                    <div class="num" style="color:#ffb74d;"><%= pStats.smtp2goSentCount %></div>
+                    <span class="mb-badge mb-badge-smtp2go"><i class="fas fa-shield-alt"></i> <%= cfg.smtp2goConfigured ? 'Backup Ready' : 'Key Missing' %></span>
+                </div>
+                <div class="lbl">SMTP2GO Sent (Backup)</div>
+            </div>
+            <div class="mb-kpi"><div class="num"><%= stats.totalInbox %></div><div class="lbl">Inbox Threads</div></div>
             <div class="mb-kpi"><div class="num" style="color:var(--gold);"><%= stats.unreadCount %></div><div class="lbl">Unread Mail</div></div>
-            <div class="mb-kpi"><div class="num" style="color:#f87171;"><%= stats.dmcaCount %></div><div class="lbl">DMCA Redirects</div></div>
-            <div class="mb-kpi"><div class="num" style="color:#38bdf8;"><%= stats.supportCount %></div><div class="lbl">Support Mail</div></div>
-            <div class="mb-kpi"><div class="num" style="color:#34d399;"><%= stats.verificationLogsCount %></div><div class="lbl">Verification &amp; Outbound Logs</div></div>
+            <div class="mb-kpi"><div class="num" style="color:#38bdf8;"><%= stats.verificationLogsCount %></div><div class="lbl">Total Logged</div></div>
         </div>
 
         <!-- Tabs -->
@@ -74,17 +196,16 @@
             <a href="/admin/mailbox?view=inbox&channel=all" class="mb-tab <%= activeView === 'inbox' && activeChannel === 'all' ? 'active' : '' %>"><i class="fas fa-inbox"></i> All Mail</a>
             <a href="/admin/mailbox?view=inbox&channel=dmca" class="mb-tab <%= activeView === 'inbox' && activeChannel === 'dmca' ? 'active' : '' %>"><i class="fas fa-balance-scale"></i> DMCA</a>
             <a href="/admin/mailbox?view=inbox&channel=support" class="mb-tab <%= activeView === 'inbox' && activeChannel === 'support' ? 'active' : '' %>"><i class="fas fa-life-ring"></i> Support</a>
-            <a href="/admin/mailbox?view=inbox&channel=verification" class="mb-tab <%= activeView === 'inbox' && activeChannel === 'verification' ? 'active' : '' %>"><i class="fas fa-user-check"></i> Verification</a>
-            <a href="/admin/mailbox?view=compose" class="mb-tab <%= activeView === 'compose' ? 'active' : '' %>"><i class="fas fa-paper-plane"></i> Send / Verification Email</a>
-            <a href="/admin/mailbox?view=logs" class="mb-tab <%= activeView === 'logs' ? 'active' : '' %>"><i class="fas fa-clipboard-list"></i> Email Verification &amp; Send Logs (<%= emailLogs.length %>)</a>
-            <a href="/admin/mailbox?view=cloudflare" class="mb-tab <%= activeView === 'cloudflare' ? 'active' : '' %>"><i class="fas fa-cloud"></i> Cloudflare Email Stack</a>
+            <a href="/admin/mailbox?view=compose" class="mb-tab <%= activeView === 'compose' ? 'active' : '' %>"><i class="fas fa-paper-plane"></i> Send Email &amp; Routing</a>
+            <a href="/admin/mailbox?view=logs" class="mb-tab <%= activeView === 'logs' ? 'active' : '' %>"><i class="fas fa-clipboard-list"></i> Delivery Logs (<%= emailLogs.length %>)</a>
+            <a href="/admin/mailbox?view=cloudflare" class="mb-tab <%= activeView === 'cloudflare' ? 'active' : '' %>"><i class="fas fa-cloud"></i> Cloudflare Stack</a>
         </div>
 
         <% if (activeView === 'logs') { %>
             <div class="mb-card">
                 <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
-                    <h2 style="margin:0; font-size:1.2rem;">Outbound, Verification &amp; Auto-Reply Email Logs</h2>
-                    <form action="/admin/mailbox" method="GET" style="display:flex; gap:8px; margin:0;">
+                    <h2 style="margin:0; font-size:1.2rem;">Outbound, Verification &amp; Failover Logs</h2>
+                    <form action="/admin/mailbox" method="GET" style="display:flex; gap:8px; margin:0; flex-wrap:wrap;">
                         <input type="hidden" name="view" value="logs">
                         <input type="text" name="logSearch" class="mb-input" style="margin:0; width:220px;" placeholder="Filter recipient or category..." value="<%= logSearch || '' %>">
                         <button type="submit" class="btn btn-secondary">Filter</button>
@@ -96,19 +217,29 @@
                             <tr>
                                 <th>Time</th>
                                 <th>Status</th>
+                                <th>Provider</th>
                                 <th>Category</th>
                                 <th>To</th>
                                 <th>Subject / Preview</th>
-                                <th>Provider</th>
                             </tr>
                         </thead>
                         <tbody>
                             <% if (emailLogs && emailLogs.length > 0) { %>
-                                <% emailLogs.forEach(log => { %>
+                                <% emailLogs.forEach(log => {
+                                    const usedFallback = log.metadata && log.metadata.fallbackUsed;
+                                %>
                                     <tr>
-                                        <td><%= new Date(log.createdAt).toLocaleString() %></td>
+                                        <td style="white-space:nowrap;"><%= new Date(log.createdAt).toLocaleString() %></td>
                                         <td>
                                             <span class="mb-badge" style="background:<%= log.status === 'failed' ? 'rgba(229,57,53,0.18)' : 'rgba(67,160,71,0.18)' %>; color:<%= log.status === 'failed' ? '#f87171' : '#4ade80' %>;"><%= log.status %></span>
+                                        </td>
+                                        <td>
+                                            <span class="mb-badge <%= log.provider === 'resend' ? 'mb-badge-resend' : 'mb-badge-smtp2go' %>">
+                                                <%= log.provider %>
+                                            </span>
+                                            <% if (usedFallback) { %>
+                                                <div style="font-size:0.7rem; color:#fbbf24; margin-top:2px;">Failover Backup</div>
+                                            <% } %>
                                         </td>
                                         <td><span class="mb-badge mb-badge-support"><%= log.category %></span></td>
                                         <td><%= Array.isArray(log.to) ? log.to.join(', ') : (log.to || '-') %></td>
@@ -120,7 +251,6 @@
                                                 <div style="color:var(--silver); font-size:0.75rem;"><%= log.textPreview.slice(0, 95) %></div>
                                             <% } %>
                                         </td>
-                                        <td><%= log.provider %></td>
                                     </tr>
                                 <% }) %>
                             <% } else { %>
@@ -132,52 +262,158 @@
             </div>
         <% } else if (activeView === 'compose') { %>
             <div class="mb-split">
+                <!-- Left: Optimized Compose & Provider Options Form -->
                 <div class="mb-card">
-                    <h2 style="margin:0 0 12px; font-size:1.2rem;"><i class="fas fa-envelope" style="color:var(--gold);"></i> Send Verification OTP / Custom Email</h2>
-                    <form action="/admin/mailbox/send" method="POST">
-                        <label style="font-size:0.8rem; color:var(--silver);">Action Type</label>
-                        <select name="sendType" class="mb-input">
-                            <option value="custom">Custom Staff Email</option>
+                    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
+                        <h2 style="margin:0; font-size:1.22rem;"><i class="fas fa-paper-plane" style="color:var(--gold);"></i> Send Email &amp; Choose Provider</h2>
+                        <span class="mb-badge mb-badge-resend"><i class="fas fa-check-circle"></i> Resend + Backup Ready</span>
+                    </div>
+
+                    <!-- Quick Template Presets -->
+                    <div class="mb-preset-row">
+                        <button type="button" class="mb-preset-pill active" data-sendtype="custom" onclick="applyMailPreset('custom', this)"><i class="fas fa-pen-nib"></i> Custom Email</button>
+                        <button type="button" class="mb-preset-pill" data-sendtype="test_resend" onclick="applyMailPreset('test_resend', this)"><i class="fas fa-vial"></i> Resend Test</button>
+                        <button type="button" class="mb-preset-pill" data-sendtype="verification" onclick="applyMailPreset('verification', this)"><i class="fas fa-key"></i> OTP Verification</button>
+                        <button type="button" class="mb-preset-pill" data-sendtype="support_submitted" onclick="applyMailPreset('support_submitted', this)"><i class="fas fa-headset"></i> Support Confirm</button>
+                        <button type="button" class="mb-preset-pill" data-sendtype="dmca_submitted" onclick="applyMailPreset('dmca_submitted', this)"><i class="fas fa-balance-scale"></i> DMCA Receipt</button>
+                    </div>
+
+                    <form action="/admin/mailbox/send" method="POST" id="mbComposeForm">
+                        <label class="mb-label" for="mbSendTypeSelect">Email Action Type</label>
+                        <select name="sendType" id="mbSendTypeSelect" class="mb-input gpl-select">
+                            <option value="custom">Custom Branded Staff Email</option>
+                            <option value="test_resend">Quick Resend API + Failover Test</option>
                             <option value="verification">Send / Resend Email Verification OTP (10-min code)</option>
                             <option value="support_submitted">Send Support Ticket Submitted Confirmation</option>
                             <option value="dmca_submitted">Send DMCA Request Submitted Confirmation</option>
                         </select>
-                        <label style="font-size:0.8rem; color:var(--silver);">Recipient Email</label>
-                        <input type="email" name="toEmail" required class="mb-input" placeholder="user@example.com">
-                        <label style="font-size:0.8rem; color:var(--silver);">Subject</label>
-                        <input type="text" name="subject" class="mb-input" placeholder="Subject line (optional for templates)">
-                        <label style="font-size:0.8rem; color:var(--silver);">Message Body</label>
-                        <textarea name="bodyText" rows="6" class="mb-input" placeholder="Write your message or leave default for Verification / Automated template..."></textarea>
-                        <button type="submit" class="filter-button" style="width:100%;"><i class="fas fa-paper-plane"></i> Send &amp; Log Email</button>
+
+                        <label class="mb-label">Sending Engine &amp; Failover Option</label>
+                        <div class="mb-provider-grid" id="mbProviderCards">
+                            <label class="mb-opt-card <%= cfg.activeMode === 'auto' ? 'active' : '' %>">
+                                <input type="radio" name="providerPreference" value="auto" <%= cfg.activeMode === 'auto' ? 'checked' : '' %>>
+                                <span style="display:flex; align-items:center; justify-content:space-between; font-size:0.84rem; font-weight:700; color:var(--white);">
+                                    <span><i class="fas fa-magic" style="color:var(--gold);"></i> Auto Failover</span>
+                                    <span class="mb-badge mb-badge-resend" style="font-size:0.62rem;">Default</span>
+                                </span>
+                                <span style="font-size:0.74rem; color:var(--silver);">Resend Primary &rarr; SMTP2GO Backup if Resend fails</span>
+                            </label>
+                            <label class="mb-opt-card <%= cfg.activeMode === 'resend' ? 'active' : '' %>">
+                                <input type="radio" name="providerPreference" value="resend" <%= cfg.activeMode === 'resend' ? 'checked' : '' %>>
+                                <span style="font-size:0.84rem; font-weight:700; color:#34d399;"><i class="fas fa-bolt"></i> Resend Only</span>
+                                <span style="font-size:0.74rem; color:var(--silver);">Strict Resend SDK delivery (no fallback)</span>
+                            </label>
+                            <label class="mb-opt-card <%= cfg.activeMode === 'smtp2go_primary' ? 'active' : '' %>">
+                                <input type="radio" name="providerPreference" value="smtp2go_primary" <%= cfg.activeMode === 'smtp2go_primary' ? 'checked' : '' %>>
+                                <span style="font-size:0.84rem; font-weight:700; color:#38bdf8;"><i class="fas fa-exchange-alt"></i> SMTP2GO Primary</span>
+                                <span style="font-size:0.74rem; color:var(--silver);">SMTP2GO Primary &rarr; Resend Backup</span>
+                            </label>
+                            <label class="mb-opt-card <%= cfg.activeMode === 'smtp2go' ? 'active' : '' %>">
+                                <input type="radio" name="providerPreference" value="smtp2go" <%= cfg.activeMode === 'smtp2go' ? 'checked' : '' %>>
+                                <span style="font-size:0.84rem; font-weight:700; color:#ffb74d;"><i class="fas fa-server"></i> SMTP2GO Only</span>
+                                <span style="font-size:0.74rem; color:var(--silver);">Direct SMTP2GO v3 API only</span>
+                            </label>
+                        </div>
+
+                        <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap:10px;">
+                            <div>
+                                <label class="mb-label" for="mbSenderOption">Sender Identity Option</label>
+                                <select name="senderOption" id="mbSenderOption" class="mb-input gpl-select" onchange="toggleCustomFromField()">
+                                    <option value="default">Default Configured (<%= cfg.resendFromOverride || cfg.resendFrom %>)</option>
+                                    <option value="resend_onboarding">Resend Test Sender (onboarding@resend.dev)</option>
+                                    <option value="custom">Custom Verified Address</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="mb-label" for="mbReplyTo">Reply-To (Avoid no-reply)</label>
+                                <input type="email" name="replyTo" id="mbReplyTo" class="mb-input" value="support@gplmods.webredirect.org" placeholder="support@gplmods.webredirect.org">
+                            </div>
+                        </div>
+
+                        <div id="mbCustomFromWrap" style="display:none;">
+                            <label class="mb-label" for="mbCustomFrom">Custom Verified From (e.g. GPL Mods &lt;hello@mail.yourdomain.com&gt;)</label>
+                            <input type="text" name="customFrom" id="mbCustomFrom" class="mb-input" placeholder="GPL Mods <hello@mail.gplmods.webredirect.org>">
+                        </div>
+
+                        <label class="mb-label" for="mbToEmail">Recipient Email*</label>
+                        <input type="email" name="toEmail" id="mbToEmail" required class="mb-input" placeholder="gplmodsofficial@gmail.com">
+
+                        <label class="mb-label" for="mbSubject">Subject</label>
+                        <input type="text" name="subject" id="mbSubject" class="mb-input" placeholder="Subject line (auto-filled for OTP/Templates)">
+
+                        <label class="mb-label" for="mbBodyText">Message Body (Plain Text &rarr; Branded Responsive HTML)</label>
+                        <textarea name="bodyText" id="mbBodyText" rows="6" class="mb-input" placeholder="Write your message here..."></textarea>
+
+                        <button type="submit" class="filter-button" style="width:100%;"><i class="fas fa-paper-plane"></i> Send Now &amp; Record Log</button>
                     </form>
                 </div>
 
-                <div class="mb-card">
-                    <h2 style="margin:0 0 12px; font-size:1.2rem;"><i class="fas fa-vial" style="color:#38bdf8;"></i> Simulate Incoming Cloudflare Email Routing</h2>
-                    <p style="font-size:0.84rem; color:var(--silver); margin-bottom:12px;">Test incoming DMCA / Support redirection, AI understanding, automated reply generation, and Inbox arrival directly.</p>
-                    <form action="/admin/mailbox/ingest-test" method="POST">
-                        <input type="email" name="fromEmail" required class="mb-input" value="rights-holder@example.com" placeholder="Sender email">
-                        <input type="email" name="toEmail" required class="mb-input" value="support@gplmods.webredirect.org" placeholder="support@ or dmca@">
-                        <input type="text" name="subject" required class="mb-input" value="Need help downloading mod & verifying my account">
-                        <textarea name="textBody" rows="4" class="mb-input">Hello GPL Mods team, I submitted a support inquiry and did not get the verification code yet. Can you help?</textarea>
-                        <button type="submit" class="btn btn-secondary" style="width:100%;"><i class="fas fa-bolt"></i> Trigger AI Triage &amp; Auto-Confirmation</button>
-                    </form>
+                <!-- Right: Live Preview + Site Routing Default + Deliverability Guide -->
+                <div style="display:flex; flex-direction:column; gap:18px;">
+                    <div class="mb-card">
+                        <h3 style="margin:0 0 10px; font-size:1.05rem; color:var(--white);"><i class="fas fa-eye" style="color:var(--gold);"></i> Live Branded Email Preview</h3>
+                        <div class="mb-preview-frame">
+                            <div style="background:#111; border-bottom:2px solid #FFD700; padding:12px 16px; display:flex; align-items:center; justify-content:space-between;">
+                                <span style="font-weight:800; color:#FFD700; font-size:0.95rem;">GPL <span style="color:#fff;">Mods</span></span>
+                                <span id="mbPreviewProviderTag" class="mb-badge mb-badge-resend">Auto (Resend Primary)</span>
+                            </div>
+                            <div style="padding:16px; color:#d1d5db; font-size:0.84rem; line-height:1.55;">
+                                <div id="mbPreviewSubject" style="color:#fff; font-weight:700; font-size:0.96rem; margin-bottom:8px; border-left:3px solid #FFD700; padding-left:10px;">Official GPL Mods Message</div>
+                                <div id="mbPreviewBody" style="white-space:pre-wrap; color:#cbd5e1;">Type a subject and message on the left to preview the branded email output.</div>
+                            </div>
+                        </div>
+
+                        <div style="font-size:0.8rem; font-weight:700; color:var(--gold); margin-bottom:6px;"><i class="fas fa-shield-check"></i> Resend Deliverability Checklist</div>
+                        <ul class="mb-deliv-list" id="mbDelivList">
+                            <li><i class="fas fa-check-circle" style="color:#4ade80; margin-top:2px;"></i> <span>Both lightweight branded HTML and plain-text alternatives are sent automatically.</span></li>
+                            <li><i class="fas fa-check-circle" style="color:#4ade80; margin-top:2px;"></i> <span id="mbReplyCheckText">Reply-To is set to a real mailbox (avoiding <code>no-reply@</code>).</span></li>
+                            <li><i class="fas fa-info-circle" style="color:#38bdf8; margin-top:2px;"></i> <span>Verify a sending subdomain (e.g. <code>mail.yourdomain.com</code>) with SPF/DKIM/DMARC in Resend for unrestricted recipients; until then, unverified sends fail over automatically to SMTP2GO.</span></li>
+                        </ul>
+                    </div>
+
+                    <% if (user && ['admin', 'owner'].includes(String(user.role || '').toLowerCase())) { %>
+                        <div class="mb-card">
+                            <h3 style="margin:0 0 8px; font-size:1.05rem; color:var(--white);"><i class="fas fa-sliders-h" style="color:var(--gold);"></i> Site-Wide Default Delivery Routing</h3>
+                            <p style="font-size:0.8rem; color:var(--silver); margin:0 0 12px;">Controls automatic delivery for OTP sign-ups, 2FA codes, password resets, support confirmations &amp; newsletters.</p>
+                            <form action="/admin/mailbox/provider-settings" method="POST">
+                                <label class="mb-label" for="defaultRouteSelect">Global Email Strategy</label>
+                                <select name="emailProviderMode" id="defaultRouteSelect" class="mb-input gpl-select">
+                                    <option value="auto" <%= cfg.activeMode === 'auto' ? 'selected' : '' %>>Resend Primary &rarr; SMTP2GO Backup (Recommended)</option>
+                                    <option value="smtp2go_primary" <%= cfg.activeMode === 'smtp2go_primary' ? 'selected' : '' %>>SMTP2GO Primary &rarr; Resend Backup</option>
+                                    <option value="resend" <%= cfg.activeMode === 'resend' ? 'selected' : '' %>>Resend Only</option>
+                                    <option value="smtp2go" <%= cfg.activeMode === 'smtp2go' ? 'selected' : '' %>>SMTP2GO Only</option>
+                                </select>
+                                <label class="mb-label" for="defaultResendFrom">Default Resend Verified Sender (Optional Override)</label>
+                                <input type="text" name="resendFromAddress" id="defaultResendFrom" class="mb-input" value="<%= cfg.resendFromOverride || '' %>" placeholder="e.g. GPL Mods <hello@mail.yourdomain.com> (blank = env RESEND_FROM)">
+                                <button type="submit" class="btn btn-secondary" style="width:100%; border-color:rgba(255,215,0,0.45); color:var(--gold);"><i class="fas fa-save"></i> Save Default Routing</button>
+                            </form>
+                        </div>
+                    <% } %>
+
+                    <div class="mb-card">
+                        <h3 style="margin:0 0 10px; font-size:1.05rem; color:#38bdf8;"><i class="fas fa-vial"></i> Simulate Incoming Cloudflare Email Routing</h3>
+                        <form action="/admin/mailbox/ingest-test" method="POST">
+                            <input type="email" name="fromEmail" required class="mb-input" value="rights-holder@example.com" placeholder="Sender email">
+                            <input type="email" name="toEmail" required class="mb-input" value="support@gplmods.webredirect.org" placeholder="support@ or dmca@">
+                            <input type="text" name="subject" required class="mb-input" value="Need help downloading mod & verifying my account">
+                            <textarea name="textBody" rows="3" class="mb-input">Hello GPL Mods team, I submitted a support inquiry and did not get the verification code yet. Can you help?</textarea>
+                            <button type="submit" class="btn btn-secondary" style="width:100%;"><i class="fas fa-bolt"></i> Trigger AI Triage &amp; Auto-Confirmation</button>
+                        </form>
+                    </div>
                 </div>
             </div>
         <% } else if (activeView === 'cloudflare') { %>
             <div class="mb-card">
-                <h2 style="margin:0 0 10px; font-size:1.25rem;"><i class="fas fa-cloud" style="color:#f59e0b;"></i> Free-Tier Cloudflare Email Routing + AI Architecture</h2>
-                <p style="color:var(--silver); font-size:0.9rem; margin-bottom:14px;">Worker source ready in <code>cloudflare-worker/email-worker/</code> integrating Cloudflare Email Routing, Workers AI (`10,000 Neurons/day`), <code>message.reply()</code>, Cloudflare D1 SQLite, and R2 Knowledge Storage.</p>
+                <h2 style="margin:0 0 10px; font-size:1.25rem;"><i class="fas fa-cloud" style="color:#f59e0b;"></i> Hybrid Email Architecture (Resend + SMTP2GO + Cloudflare)</h2>
+                <p style="color:var(--silver); font-size:0.9rem; margin-bottom:14px;">Transactional mail uses <strong style="color:#34d399;">Resend SDK</strong> primarily with automatic <strong style="color:#ffb74d;">SMTP2GO</strong> failover; inbound routing connects via <code>cloudflare-worker/email-worker/</code>.</p>
                 <div class="mb-table-wrap">
                     <table class="mb-table">
-                        <thead><tr><th>Component</th><th>Technology</th><th>Free Allowance</th><th>Webhook / Binding</th></tr></thead>
+                        <thead><tr><th>Component</th><th>Technology</th><th>Role</th><th>Status / Endpoint</th></tr></thead>
                         <tbody>
-                            <tr><td>Incoming Email</td><td>Cloudflare Email Routing</td><td>Free</td><td><code>support@</code>, <code>dmca@</code>, <code>verify@</code></td></tr>
-                            <tr><td>Backend</td><td>Cloudflare Workers</td><td>Free tier</td><td><code>cloudflare-worker/email-worker/worker.js</code></td></tr>
-                            <tr><td>AI Engine</td><td>Cloudflare Workers AI</td><td>10,000 Neurons/day</td><td><code>@cf/meta/llama-3.1-8b-instruct</code></td></tr>
-                            <tr><td>Email Replies</td><td>Cloudflare <code>message.reply()</code></td><td>Supported</td><td>RFC2822 automatic reply</td></tr>
-                            <tr><td>Database</td><td>Cloudflare D1</td><td>Free tier</td><td><code>schema.sql</code> (`EMAIL_DB`)</td></tr>
-                            <tr><td>Knowledge Storage</td><td>Cloudflare R2</td><td>Free allowance</td><td><code>EMAIL_KNOWLEDGE_BUCKET</code> (`knowledge/`)</td></tr>
+                            <tr><td>Primary Outbound</td><td>Resend Node SDK</td><td>Primary transactional &amp; staff dispatch</td><td><code><%= cfg.resendConfigured ? 'API Key Configured' : 'Needs RESEND_API_KEY' %></code></td></tr>
+                            <tr><td>Failover Backup</td><td>SMTP2GO REST v3</td><td>Automatic backup if Resend fails</td><td><code><%= cfg.smtp2goConfigured ? 'API Key Configured' : 'Needs SMTP2GO_API_KEY' %></code></td></tr>
+                            <tr><td>Incoming Email</td><td>Cloudflare Email Routing</td><td>Receives <code>support@</code>, <code>dmca@</code>, <code>verify@</code></td><td><code>cloudflare-worker/email-worker/worker.js</code></td></tr>
+                            <tr><td>AI Triage Engine</td><td>Cloudflare Workers AI</td><td>Drafts &amp; categorizes tickets</td><td><code>@cf/meta/llama-3.1-8b-instruct</code></td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -203,7 +439,7 @@
                     <% } %>
                 </div>
 
-                <!-- Right Column: Thread Detail, AI Assistant & Auto-Reply -->
+                <!-- Right Column: Thread Detail, AI Assistant & Reply with Provider Choice -->
                 <div class="mb-card">
                     <% if (selectedMessage) { %>
                         <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; padding-bottom:12px; border-bottom:1px solid var(--surface-border,#2a2a2a); margin-bottom:14px;">
@@ -235,7 +471,7 @@
                                 <% selectedMessage.replies.forEach(rep => { %>
                                     <div style="padding:12px; border-radius:10px; background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.32); margin-bottom:8px; font-size:0.85rem;">
                                         <div style="display:flex; justify-content:space-between; color:#38bdf8; font-weight:700; margin-bottom:4px;">
-                                            <span><%= rep.senderName %> (<%= rep.senderRole %><%= rep.isAiGenerated ? ' • AI' : '' %>)</span>
+                                            <span><%= rep.senderName %> (<%= rep.senderRole %><%= rep.isAiGenerated ? ' • AI' : '' %> • <%= rep.sentVia || 'resend' %>)</span>
                                             <span><%= new Date(rep.sentAt).toLocaleString() %></span>
                                         </div>
                                         <div style="color:var(--white); white-space:pre-wrap;"><%= rep.body %></div>
@@ -244,7 +480,6 @@
                             </div>
                         <% } %>
 
-                        <!-- Automated Confirmation Quick Triggers -->
                         <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:14px;">
                             <form action="/admin/mailbox/<%= selectedMessage._id %>/auto-reply" method="POST" style="margin:0;">
                                 <input type="hidden" name="templateKey" value="support_submitted">
@@ -260,6 +495,13 @@
                         </div>
 
                         <form action="/admin/mailbox/<%= selectedMessage._id %>/reply" method="POST">
+                            <label class="mb-label" for="replyProviderSelect">Delivery Engine for This Reply</label>
+                            <select name="providerPreference" id="replyProviderSelect" class="mb-input gpl-select">
+                                <option value="auto" <%= cfg.activeMode === 'auto' ? 'selected' : '' %>>Auto (Resend Primary &rarr; SMTP2GO Backup)</option>
+                                <option value="resend" <%= cfg.activeMode === 'resend' ? 'selected' : '' %>>Resend Only</option>
+                                <option value="smtp2go_primary" <%= cfg.activeMode === 'smtp2go_primary' ? 'selected' : '' %>>SMTP2GO Primary &rarr; Resend Backup</option>
+                                <option value="smtp2go" <%= cfg.activeMode === 'smtp2go' ? 'selected' : '' %>>SMTP2GO Only</option>
+                            </select>
                             <textarea name="replyText" id="mailboxReplyInput" rows="5" class="mb-input" required placeholder="Type your reply or click Draft AI Reply above..."><%= (selectedMessage.aiAnalysis && selectedMessage.aiAnalysis.suggestedReply) ? selectedMessage.aiAnalysis.suggestedReply : '' %></textarea>
                             <input type="hidden" name="isAiGenerated" id="mailboxIsAiInput" value="<%= (selectedMessage.aiAnalysis && selectedMessage.aiAnalysis.suggestedReply) ? 'true' : 'false' %>">
                             <button type="submit" class="filter-button" style="width:100%;"><i class="fas fa-reply"></i> Send Reply to <%= selectedMessage.fromEmail %></button>
@@ -277,6 +519,112 @@
 </main>
 
 <script>
+    function toggleCustomFromField() {
+        var sel = document.getElementById('mbSenderOption');
+        var wrap = document.getElementById('mbCustomFromWrap');
+        if (sel && wrap) {
+            wrap.style.display = sel.value === 'custom' ? 'block' : 'none';
+        }
+    }
+
+    function applyMailPreset(type, btnEl) {
+        var selectEl = document.getElementById('mbSendTypeSelect');
+        var subEl = document.getElementById('mbSubject');
+        var bodyEl = document.getElementById('mbBodyText');
+        var toEl = document.getElementById('mbToEmail');
+        var senderEl = document.getElementById('mbSenderOption');
+
+        document.querySelectorAll('.mb-preset-pill').forEach(function (b) { b.classList.remove('active'); });
+        if (btnEl) btnEl.classList.add('active');
+
+        if (selectEl) {
+            selectEl.value = type;
+            if (typeof selectEl._gplSync === 'function') selectEl._gplSync();
+        }
+        if (type === 'test_resend') {
+            if (toEl && !toEl.value) toEl.value = 'gplmodsofficial@gmail.com';
+            if (subEl) subEl.value = 'Hello from GPL Mods (Resend + SMTP2GO Pipeline)';
+            if (bodyEl) bodyEl.value = 'Congrats on sending your email through Resend Primary with SMTP2GO automatic backup protection enabled.';
+            if (senderEl) {
+                senderEl.value = 'resend_onboarding';
+                if (typeof senderEl._gplSync === 'function') senderEl._gplSync();
+                toggleCustomFromField();
+            }
+        } else if (type === 'verification') {
+            if (subEl) subEl.value = 'Your GPL Mods Verification Code';
+            if (bodyEl) bodyEl.value = 'Welcome to GPL Mods! Your 6-digit verification OTP will be generated automatically upon sending.';
+        } else if (type === 'support_submitted') {
+            if (subEl) subEl.value = 'GPL Mods Support Request Received';
+            if (bodyEl) bodyEl.value = 'Thank you for contacting GPL Mods Support. Our team has logged your inquiry and will respond shortly.';
+        } else if (type === 'dmca_submitted') {
+            if (subEl) subEl.value = 'GPL Mods DMCA Notice Acknowledgment';
+            if (bodyEl) bodyEl.value = 'Your Digital Millennium Copyright Act (DMCA) claim has been received for compliance review within 24 hours.';
+        }
+        updateComposePreview();
+    }
+
+    function updateComposePreview() {
+        var subEl = document.getElementById('mbSubject');
+        var bodyEl = document.getElementById('mbBodyText');
+        var replyEl = document.getElementById('mbReplyTo');
+        var prevSub = document.getElementById('mbPreviewSubject');
+        var prevBody = document.getElementById('mbPreviewBody');
+        var prevTag = document.getElementById('mbPreviewProviderTag');
+        var replyChk = document.getElementById('mbReplyCheckText');
+
+        if (prevSub && subEl) prevSub.textContent = subEl.value.trim() || 'Official GPL Mods Message';
+        if (prevBody && bodyEl) prevBody.textContent = bodyEl.value.trim() || 'Type a subject and message on the left to preview the branded email output.';
+
+        var checkedRadio = document.querySelector('#mbProviderCards input[type="radio"]:checked');
+        if (prevTag && checkedRadio) {
+            var val = checkedRadio.value;
+            var tagMap = {
+                auto: ['Auto (Resend Primary)', 'mb-badge mb-badge-resend'],
+                resend: ['Resend Only', 'mb-badge mb-badge-resend'],
+                smtp2go_primary: ['SMTP2GO Primary', 'mb-badge mb-badge-smtp2go'],
+                smtp2go: ['SMTP2GO Only', 'mb-badge mb-badge-smtp2go']
+            };
+            var pair = tagMap[val] || tagMap.auto;
+            prevTag.textContent = pair[0];
+            prevTag.className = pair[1];
+        }
+
+        if (replyChk && replyEl) {
+            var rVal = replyEl.value.trim().toLowerCase();
+            if (rVal.includes('no-reply') || rVal.includes('noreply')) {
+                replyChk.innerHTML = '<strong style="color:#fbbf24;">Warning:</strong> Reply-To uses <code>no-reply</code>. Switch to <code>support@gplmods.webredirect.org</code> for better inbox placement.';
+            } else {
+                replyChk.innerHTML = 'Reply-To is set to a monitored mailbox (<code>' + (rVal || 'support@gplmods.webredirect.org') + '</code>).';
+            }
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        document.querySelectorAll('#mbProviderCards .mb-opt-card input[type="radio"]').forEach(function (radio) {
+            radio.addEventListener('change', function () {
+                document.querySelectorAll('#mbProviderCards .mb-opt-card').forEach(function (c) { c.classList.remove('active'); });
+                var parentCard = radio.closest('.mb-opt-card');
+                if (parentCard) parentCard.classList.add('active');
+                updateComposePreview();
+            });
+        });
+
+        ['mbSubject', 'mbBodyText', 'mbReplyTo'].forEach(function (id) {
+            var el = document.getElementById(id);
+            if (el) el.addEventListener('input', updateComposePreview);
+        });
+
+        var sendSel = document.getElementById('mbSendTypeSelect');
+        if (sendSel) {
+            sendSel.addEventListener('change', function () {
+                document.querySelectorAll('.mb-preset-pill').forEach(function (b) {
+                    b.classList.toggle('active', b.dataset.sendtype === sendSel.value);
+                });
+            });
+        }
+        updateComposePreview();
+    });
+
     async function draftMailboxAiReply(msgId) {
         const box = document.getElementById('mailboxReplyInput');
         const aiFlag = document.getElementById('mailboxIsAiInput');

@@ -27,8 +27,8 @@ const MailboxReplySchema = new Schema({
     },
     sentVia: {
         type: String,
-        enum: ['smtp2go', 'cloudflare-worker', 'auto-template', 'internal'],
-        default: 'smtp2go'
+        enum: ['resend', 'smtp2go', 'cloudflare-worker', 'auto-template', 'internal'],
+        default: 'resend'
     },
     messageId: {
         type: String,

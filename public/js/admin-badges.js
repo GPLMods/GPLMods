@@ -73,7 +73,15 @@
         'windows': 'platform-windows',
         'wordpress': 'platform-wordpress',
         'ios-jailed': 'platform-ios-jailed',
+        'ios jailed (ipa)': 'platform-ios-jailed',
+        'ios-ipa': 'platform-ios-jailed',
         'ios-jailbroken': 'platform-ios-jailbroken',
+        'ios jailbroken (deb)': 'platform-ios-jailbroken',
+        'ios-deb': 'platform-ios-jailbroken',
+        'ios-roothide': 'platform-ios-roothide',
+        'roothide': 'platform-ios-roothide',
+        'ios roothide (arm64e)': 'platform-ios-roothide',
+        'ios - roothide (arm64e)': 'platform-ios-roothide',
         'ipa': 'platform-ipa',
         'deb': 'platform-deb',
         'ios': 'platform-ios',
@@ -83,17 +91,29 @@
 
         // Statuses
         'live': 'status-live',
+        'live (published)': 'status-live',
+        'published': 'status-live',
+        'enabled': 'status-live',
         'approved': 'status-approved',
         'active': 'status-active',
         'pending': 'status-pending',
+        'pending review': 'status-pending',
         'in-review': 'status-pending',
+        'unread': 'status-pending',
+        'processing': 'status-processing',
+        'queued': 'status-processing',
         'draft': 'status-draft',
+        'archived': 'status-draft',
         'open': 'status-open',
         'rejected': 'status-rejected',
+        'deleted': 'status-rejected',
+        'hidden': 'status-rejected',
+        'disabled': 'status-rejected',
         'banned': 'status-banned',
         'suspended': 'status-suspended',
         'closed': 'status-closed',
         'resolved': 'status-resolved',
+        'read': 'status-resolved',
         'clean': 'status-clean',
         'suspicious': 'status-suspicious',
         'malicious': 'status-malicious',
@@ -133,12 +153,30 @@
         'failed': 'status-failed'
     };
 
-    function applyChipToCell(cell, valAttr) {
+    function applyChipToCell(cell, valAttr, forcedLabel) {
         if (!cell) return;
         if (cell.getAttribute('data-admin-enhanced') === valAttr) return;
 
-        let span = cell.querySelector('span.admin-custom-chip, span[data-badge-val], span[class*="Badge"], span[class*="Tag"], .adminjs_Badge, .adminjs_Tag, span');
+        let span = cell.querySelector('span.admin-custom-chip, span[data-badge-val], span[class*="Badge"], span[class*="Tag"], .adminjs_Badge, .adminjs_Tag');
+        if (!span) {
+            const candidateSpans = cell.querySelectorAll('span');
+            if (candidateSpans.length === 1 && !candidateSpans[0].querySelector('svg, img, button, input, select')) {
+                span = candidateSpans[0];
+            }
+        }
+        if (!span && !cell.querySelector('a, button, input, select, svg, img')) {
+            const rawText = forcedLabel || (cell.innerText || cell.textContent || '').trim();
+            if (rawText) {
+                cell.textContent = '';
+                span = document.createElement('span');
+                span.textContent = rawText;
+                cell.appendChild(span);
+            }
+        }
         if (span) {
+            if (forcedLabel && span.textContent.trim().toLowerCase() !== forcedLabel.toLowerCase()) {
+                span.textContent = forcedLabel;
+            }
             if (span.getAttribute('data-badge-val') !== valAttr) {
                 span.setAttribute('data-badge-val', valAttr);
             }
@@ -219,12 +257,15 @@
         });
 
         // F. Status
-        document.querySelectorAll('td[data-property-name="status"], td[data-css*="status-table-cell"]').forEach(cell => {
+        document.querySelectorAll('td[data-property-name="status"], td[data-css*="status-table-cell"], section[data-css*="status-show"] > div:last-child, [data-testid="property-show-status"] > div:last-child').forEach(cell => {
             const text = (cell.innerText || cell.textContent || '').trim().toLowerCase();
+            if (!text) return;
             if (text === 'draft') {
                 applyChipToCell(cell, 'status-draft', 'DRAFT');
-            } else if (text === 'live') {
+            } else if (text === 'live' || text === 'live (published)') {
                 applyChipToCell(cell, 'status-live', 'LIVE');
+            } else if (text === 'processing') {
+                applyChipToCell(cell, 'status-processing', 'PROCESSING');
             } else if (KNOWN_MAP[text]) {
                 applyChipToCell(cell, KNOWN_MAP[text], text.toUpperCase());
             }
@@ -233,11 +274,18 @@
         // G. All other key properties (role, membership, category, etc.)
         const cellSelectors = [
             'td[data-property-name="role"]',
+            'td[data-css*="role-table-cell"]',
             'td[data-property-name="membership"]',
+            'td[data-css*="membership-table-cell"]',
             'td[data-property-name="membershipPlan"]',
             'td[data-property-name="category"]',
+            'td[data-css*="category-table-cell"]',
+            'section[data-css*="category-show"] > div:last-child',
+            '[data-testid="property-show-category"] > div:last-child',
             'td[data-property-name="securityScanStatus"]',
+            'td[data-css*="securityScanStatus-table-cell"]',
             'td[data-property-name="priority"]',
+            'td[data-css*="priority-table-cell"]',
             'td[data-property-name="twoFactorEnabled"]',
             'td[data-property-name="isActive"]'
         ];
@@ -249,7 +297,13 @@
                 applyChipToCell(cell, KNOWN_MAP[text]);
                 return;
             }
-            if (text.includes('developer')) applyChipToCell(cell, 'plan-developer');
+            if (text.includes('roothide')) applyChipToCell(cell, 'platform-ios-roothide');
+            else if (text.includes('jailbroken') || text.includes('deb')) applyChipToCell(cell, 'platform-ios-jailbroken');
+            else if (text.includes('jailed') || text.includes('ipa')) applyChipToCell(cell, 'platform-ios-jailed');
+            else if (text.includes('android')) applyChipToCell(cell, 'platform-android');
+            else if (text.includes('windows')) applyChipToCell(cell, 'platform-windows');
+            else if (text.includes('wordpress')) applyChipToCell(cell, 'platform-wordpress');
+            else if (text.includes('developer')) applyChipToCell(cell, 'plan-developer');
             else if (text.includes('plus')) applyChipToCell(cell, 'plan-plus');
             else if (text.includes('lite')) applyChipToCell(cell, 'plan-lite');
             else if (text.includes('owner')) applyChipToCell(cell, 'role-owner');

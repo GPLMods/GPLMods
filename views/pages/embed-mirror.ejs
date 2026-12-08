@@ -744,8 +744,10 @@
                     }).catch(function () {});
                 }
 
-                // DevTools / Debugger Guard redirect to static lock page
-                if (sessionStorage.getItem('gpl_devtool_authorized') !== 'true' && window.DisableDevtool) {
+                // DevTools / Debugger Guard redirect to static lock page (never block verified search engine bots)
+                var uaStr = (navigator.userAgent || '').toLowerCase();
+                var isBotClient = /bot|crawler|spider|google|bing|msnbot|yandex|baidu|duckduck|applebot|slurp|lighthouse|pagespeed|inspection|headless/i.test(uaStr) || navigator.webdriver;
+                if (!isBotClient && sessionStorage.getItem('gpl_devtool_authorized') !== 'true' && window.DisableDevtool) {
                     try {
                         window.DisableDevtool({
                             ondevtoolopen: function () {

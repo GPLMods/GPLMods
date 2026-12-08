@@ -40,6 +40,9 @@
         border-radius: 16px;
         border: 1px solid rgba(255, 255, 255, 0.08);
         box-shadow: 0 20px 45px rgba(0,0,0,0.6);
+        box-sizing: border-box;
+        width: 100%;
+        overflow-x: hidden;
     }
     
     .health-header {
@@ -57,16 +60,23 @@
         display: flex;
         flex-direction: column;
         gap: 6px;
+        min-width: 0;
+        max-width: 100%;
+        flex: 1 1 auto;
     }
 
     .health-header h1 {
         color: var(--white);
         margin: 0;
-        font-size: 2rem;
+        font-size: clamp(1.3rem, 4.2vw, 2rem);
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
-        gap: 12px;
+        gap: 8px 10px;
         letter-spacing: -0.5px;
+        line-height: 1.25;
+        max-width: 100%;
+        overflow-wrap: break-word;
     }
 
     .admin-status-shortcuts {
@@ -396,18 +406,28 @@
 
     @media (max-width: 680px) {
         .health-container {
-            padding: 1.4rem;
-            margin: 2rem auto;
+            padding: 1.15rem;
+            margin: 1.5rem auto 4rem;
         }
         
         .health-header {
             flex-direction: column;
             align-items: flex-start;
-            gap: 16px;
+            gap: 14px;
         }
         
         .health-header h1 {
-            font-size: 1.6rem;
+            font-size: clamp(1.22rem, 5.2vw, 1.55rem);
+            gap: 6px 8px;
+        }
+
+        .admin-status-shortcuts {
+            gap: 6px;
+        }
+
+        .btn-stat-pill {
+            font-size: 0.78rem;
+            padding: 5px 11px;
         }
         
         .service-item {
@@ -418,6 +438,8 @@
 
         .service-details {
             padding-left: 0;
+            width: 100%;
+            overflow-wrap: anywhere;
         }
     }
 </style>

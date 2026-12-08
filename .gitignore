@@ -1,5 +1,7 @@
 # Dependency directories
 node_modules/
+scratch_edge_prof/
+scratch_edge_mb/
 
 # Environment variables file
 .env
@@ -25,5 +27,4 @@ uploads/
 .mcp.json
 scoskill-mcp-config.json
 .vscode
-cloudflare-workercloudflare-worker//
-C:\Users\bhatn\GPLMods\cloudflare-worker
+seoskill-mcp-config.json

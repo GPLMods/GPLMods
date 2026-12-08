@@ -55,8 +55,8 @@ const EmailLogSchema = new Schema({
     },
     provider: {
         type: String,
-        enum: ['smtp2go', 'cloudflare-worker', 'cloudflare-email-routing', 'improvmx', 'internal'],
-        default: 'smtp2go'
+        enum: ['resend', 'smtp2go', 'cloudflare-worker', 'cloudflare-email-routing', 'improvmx', 'internal'],
+        default: 'resend'
     },
     providerMessageId: {
         type: String,

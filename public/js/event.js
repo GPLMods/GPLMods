@@ -72,6 +72,87 @@
         return String(str || '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
     }
 
+    const NOTO_CDN_BASE = 'https://fonts.gstatic.com/s/e/notoemoji/latest/';
+    const emojiSpriteCache = new Map();
+
+    function emojiToCodepointLocal(emojiStr) {
+        if (window.GPLNotoEmoji && typeof window.GPLNotoEmoji.emojiToCodepoint === 'function') {
+            return window.GPLNotoEmoji.emojiToCodepoint(emojiStr);
+        }
+        const clean = String(emojiStr || '').trim();
+        if (!clean) return '';
+        const parts = [];
+        for (let i = 0; i < clean.length; ) {
+            const cp = clean.codePointAt(i);
+            i += cp > 0xFFFF ? 2 : 1;
+            if (cp === 0xFE0F || cp === 0xFE0E) continue;
+            parts.push(cp.toString(16).toLowerCase());
+        }
+        return parts.join('_');
+    }
+
+    function getAnimatedNotoUrl(emojiStr) {
+        if (window.GPLNotoEmoji && typeof window.GPLNotoEmoji.getAnimatedUrl === 'function') {
+            return window.GPLNotoEmoji.getAnimatedUrl(emojiStr, 'webp');
+        }
+        const cp = emojiToCodepointLocal(emojiStr);
+        return cp ? `${NOTO_CDN_BASE}${cp}/512.webp` : '';
+    }
+
+    function splitGraphemes(text) {
+        const str = String(text || '');
+        if (!str) return [];
+        if (typeof Intl !== 'undefined' && typeof Intl.Segmenter === 'function') {
+            try {
+                const seg = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+                return Array.from(seg.segment(str), s => s.segment);
+            } catch (_) {}
+        }
+        const matched = str.match(/(\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*|.)/gu);
+        return matched || [str];
+    }
+
+    function isEmojiGrapheme(g) {
+        if (!g) return false;
+        try {
+            return /\p{Extended_Pictographic}|\p{Regional_Indicator}{2}/u.test(g);
+        } catch (_) {
+            return /[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(g);
+        }
+    }
+
+    function extractEmojisFromText(text) {
+        return splitGraphemes(text).filter(isEmojiGrapheme);
+    }
+
+    function renderTextWithAnimatedNoto(rawText) {
+        const segments = splitGraphemes(rawText);
+        return segments.map(seg => {
+            if (!isEmojiGrapheme(seg)) {
+                return escapeHtml(seg);
+            }
+            const url = getAnimatedNotoUrl(seg);
+            if (!url) return escapeHtml(seg);
+            const safeAlt = escapeHtml(seg);
+            const safeUrl = escapeHtml(url);
+            return `<img src="${safeUrl}" alt="${safeAlt}" title="${safeAlt}" class="gpl-event-noto-emoji" loading="lazy" decoding="async" onerror="this.replaceWith(document.createTextNode(this.alt))">`;
+        }).join('');
+    }
+
+    function getEmojiSprite(glyph) {
+        if (!glyph) return null;
+        if (emojiSpriteCache.has(glyph)) return emojiSpriteCache.get(glyph);
+        const url = getAnimatedNotoUrl(glyph);
+        if (!url) return null;
+        const entry = { img: new Image(), loaded: false, failed: false };
+        entry.img.crossOrigin = 'anonymous';
+        entry.img.onload = () => { entry.loaded = true; };
+        entry.img.onerror = () => { entry.failed = true; };
+        entry.img.src = url;
+        emojiSpriteCache.set(glyph, entry);
+        return entry;
+    }
+
     function ensureLottieRuntimeLoaded() {
         if (window.__lottieScriptLoaded) return;
         if (typeof customElements !== 'undefined' && customElements.get('lottie-player')) {
@@ -159,10 +240,19 @@
         const fxType = eventObj.effectType;
         const primary = eventObj.logoColor || '#FFD700';
         const secondary = eventObj.accentColor || '#ff9900';
+        const customEmojis = extractEmojisFromText(`${eventObj.headerText || ''} ${eventObj.emojiDecoration || ''}`);
+        customEmojis.forEach(getEmojiSprite);
 
         const particles = [];
         for (let i = 0; i < particleCap; i++) {
             particles.push(createParticle(true));
+        }
+
+        function pickEventGlyph(defaults) {
+            const pool = customEmojis.length > 0 ? [...customEmojis, ...defaults] : defaults;
+            const g = pool[Math.floor(Math.random() * pool.length)];
+            getEmojiSprite(g);
+            return g;
         }
 
         function createParticle(randomPos = false) {
@@ -178,11 +268,11 @@
                 };
             }
             if (fxType === 'birthday') {
-                const glyph = Math.random() < 0.36 ? '🎈' : (Math.random() < 0.68 ? '🎂' : '🎉');
+                const glyph = pickEventGlyph(['🎈', '🎂', '🎉']);
                 return {
                     x,
                     y: randomPos ? Math.random() * height : height + 16,
-                    size: isMobile ? 12 : (13 + Math.random() * 6),
+                    size: isMobile ? 13 : (14 + Math.random() * 6),
                     vx: (Math.random() - 0.5) * 0.45,
                     vy: -(0.35 + Math.random() * 0.65),
                     wobble: Math.random() * Math.PI * 2,
@@ -190,11 +280,11 @@
                 };
             }
             if (fxType === 'diya') {
-                const glyph = Math.random() < 0.45 ? '🪔' : '✨';
+                const glyph = pickEventGlyph(['🪔', '✨']);
                 return {
                     x,
                     y: randomPos ? Math.random() * height : height + 14,
-                    size: glyph === '🪔' ? (isMobile ? 12 : 15) : 10,
+                    size: glyph === '🪔' ? (isMobile ? 14 : 17) : 12,
                     vx: (Math.random() - 0.5) * 0.35,
                     vy: -(0.28 + Math.random() * 0.5),
                     wobble: Math.random() * Math.PI * 2,
@@ -202,12 +292,24 @@
                 };
             }
             if (fxType === 'spooky') {
-                const glyph = Math.random() < 0.5 ? '🎃' : (Math.random() < 0.78 ? '👻' : '🕸️');
+                const glyph = pickEventGlyph(['🎃', '👻', '🕸️']);
                 return {
                     x,
                     y: randomPos ? Math.random() * height : -14,
-                    size: isMobile ? 11 : (12 + Math.random() * 6),
+                    size: isMobile ? 13 : (14 + Math.random() * 6),
                     vx: (Math.random() - 0.5) * 0.5,
+                    vy: 0.35 + Math.random() * 0.55,
+                    wobble: Math.random() * Math.PI * 2,
+                    glyph
+                };
+            }
+            if (customEmojis.length > 0 && fxType === 'sparkles') {
+                const glyph = pickEventGlyph(['✨']);
+                return {
+                    x,
+                    y: randomPos ? Math.random() * height : -12,
+                    size: isMobile ? 12 : (13 + Math.random() * 5),
+                    vx: (Math.random() - 0.5) * 0.45,
                     vy: 0.35 + Math.random() * 0.55,
                     wobble: Math.random() * Math.PI * 2,
                     glyph
@@ -267,16 +369,21 @@
                         ctx.fillStyle = `rgba(224, 242, 254, ${p.alpha})`;
                         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
                         ctx.fill();
-                    } else if (fxType === 'birthday' || fxType === 'diya' || fxType === 'spooky') {
+                    } else if (fxType === 'birthday' || fxType === 'diya' || fxType === 'spooky' || p.glyph) {
                         p.wobble += 0.035;
                         p.x += p.vx + Math.sin(p.wobble) * 0.35;
                         p.y += p.vy;
                         if ((p.vy < 0 && p.y < -18) || (p.vy > 0 && p.y > height + 18)) {
                             particles[i] = createParticle(false);
                         }
-                        ctx.font = `${Math.round(p.size)}px sans-serif`;
-                        ctx.globalAlpha = 0.85;
-                        ctx.fillText(p.glyph, p.x, p.y);
+                        const sprite = getEmojiSprite(p.glyph);
+                        ctx.globalAlpha = 0.9;
+                        if (sprite && sprite.loaded && !sprite.failed) {
+                            ctx.drawImage(sprite.img, p.x, p.y - p.size * 0.8, p.size, p.size);
+                        } else {
+                            ctx.font = `${Math.round(p.size)}px sans-serif`;
+                            ctx.fillText(p.glyph, p.x, p.y);
+                        }
                         ctx.globalAlpha = 1;
                     } else if (fxType === 'fireworks') {
                         if (p.wait > 0) {
@@ -364,7 +471,7 @@
             const lottieMarkup = lottieSrc
                 ? `<lottie-player src="${escapeHtml(lottieSrc)}" background="transparent" speed="1" class="gpl-event-lottie" loop autoplay aria-hidden="true"></lottie-player>`
                 : '';
-            suffixEl.innerHTML = `<span class="gpl-event-pill" data-event-fx="${escapeHtml(fxType)}">${lottieMarkup}<span>${escapeHtml(label)}</span></span>`;
+            suffixEl.innerHTML = `<span class="gpl-event-pill" data-event-fx="${escapeHtml(fxType)}">${lottieMarkup}<span class="gpl-event-label-text">${renderTextWithAnimatedNoto(label)}</span></span>`;
             suffixEl.style.display = 'inline-flex';
             suffixEl.style.setProperty('--event-pill-color', primary);
             suffixEl.style.setProperty('--event-pill-accent', secondary);
@@ -454,6 +561,7 @@
 
     window.GplEvents = {
         reload: loadActiveEvents,
+        renderTextWithAnimatedNoto,
         setCountry(code) {
             localStorage.setItem(COUNTRY_STORAGE_KEY, String(code || 'IN').toUpperCase());
             loadActiveEvents();
@@ -470,9 +578,34 @@
         }
     };
 
+    // Live cross-tab & socket event updates when events are saved/deleted in Admin
+    try {
+        if (typeof BroadcastChannel !== 'undefined') {
+            const evChannel = new BroadcastChannel('gpl_events_sync');
+            evChannel.onmessage = (msg) => {
+                if (msg && msg.data && msg.data.type === 'reload') loadActiveEvents();
+            };
+        }
+        window.addEventListener('storage', (e) => {
+            if (e && e.key === 'gpl_event_refresh_ping') loadActiveEvents();
+        });
+        window.addEventListener('gpl:events-updated', () => loadActiveEvents());
+    } catch (_) {}
+
+    function attachSocketEventListener() {
+        try {
+            if (window.socket && typeof window.socket.on === 'function' && !window.__gplEventSocketBound) {
+                window.__gplEventSocketBound = true;
+                window.socket.on('siteEventUpdated', () => loadActiveEvents());
+            }
+        } catch (_) {}
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
         bindEventRegionControls();
         loadActiveEvents();
+        attachSocketEventListener();
+        setTimeout(attachSocketEventListener, 1200);
         if (!rolloverTimer) {
             rolloverTimer = setInterval(() => {
                 const current = getLocalDateKey();

@@ -416,82 +416,39 @@
                             <div
                                 style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; padding: 14px; border-radius: 10px; border: 1px solid var(--border-color); background: var(--surface-secondary);">
                                 <div class="gpl-swatch-card">
-                                    <span
-                                        style="font-size:0.78rem; color:var(--text-secondary); font-weight:600;">Accent
-                                        Color</span>
-                                    <label class="gpl-swatch-trigger">
-                                        <span class="gpl-swatch-dot" id="dotAccentColor"
-                                            style="background:<%= ct.accentColor || '#FFD700' %>;"></span>
-                                        <span class="gpl-swatch-hex" id="hexAccentColor">
-                                            <%= (ct.accentColor || '#FFD700' ).toUpperCase() %>
-                                        </span>
-                                        <input type="color" id="studioAccentColor" class="gpl-swatch-input-overlay"
-                                            value="<%= ct.accentColor || '#FFD700' %>">
-                                    </label>
+                                    <span style="font-size:0.78rem; color:var(--text-secondary); font-weight:600; display:block; margin-bottom:6px;">Accent Color</span>
+                                    <input type="hidden" id="studioAccentColor" data-gpl-color-picker="true" data-default-color="#FFD700" value="<%= ct.accentColor || '#FFD700' %>">
                                 </div>
                                 <div class="gpl-swatch-card">
-                                    <span style="font-size:0.78rem; color:var(--text-secondary); font-weight:600;">Hover
-                                        Accent</span>
-                                    <label class="gpl-swatch-trigger">
-                                        <span class="gpl-swatch-dot" id="dotHoverColor"
-                                            style="background:<%= ct.accentHoverColor || '#f5b800' %>;"></span>
-                                        <span class="gpl-swatch-hex" id="hexHoverColor">
-                                            <%= (ct.accentHoverColor || '#f5b800' ).toUpperCase() %>
-                                        </span>
-                                        <input type="color" id="studioAccentHoverColor" class="gpl-swatch-input-overlay"
-                                            value="<%= ct.accentHoverColor || '#f5b800' %>">
-                                    </label>
+                                    <span style="font-size:0.78rem; color:var(--text-secondary); font-weight:600; display:block; margin-bottom:6px;">Hover Accent</span>
+                                    <input type="hidden" id="studioAccentHoverColor" data-gpl-color-picker="true" data-default-color="#F5B800" value="<%= ct.accentHoverColor || '#f5b800' %>">
                                 </div>
                                 <div class="gpl-swatch-card">
                                     <label
-                                        style="display:flex; align-items:center; justify-content:space-between; font-size:0.78rem; color:var(--text-secondary); font-weight:600; cursor:pointer;">
+                                        style="display:flex; align-items:center; justify-content:space-between; font-size:0.78rem; color:var(--text-secondary); font-weight:600; cursor:pointer; margin-bottom:6px;">
                                         <span>Page Background</span>
                                         <input type="checkbox" id="studioUseCustomBg" <%=ct.backgroundColor ? 'checked'
                                             : '' %> title="Enable custom page background color">
                                     </label>
-                                    <label class="gpl-swatch-trigger">
-                                        <span class="gpl-swatch-dot" id="dotBgColor"
-                                            style="background:<%= ct.backgroundColor || '#0a0a0a' %>;"></span>
-                                        <span class="gpl-swatch-hex" id="hexBgColor">
-                                            <%= (ct.backgroundColor || '#0a0a0a' ).toUpperCase() %>
-                                        </span>
-                                        <input type="color" id="studioBgColor" class="gpl-swatch-input-overlay"
-                                            value="<%= ct.backgroundColor || '#0a0a0a' %>">
-                                    </label>
+                                    <input type="hidden" id="studioBgColor" data-gpl-color-picker="true" data-default-color="#0A0A0A" value="<%= ct.backgroundColor || '#0a0a0a' %>">
                                 </div>
                                 <div class="gpl-swatch-card">
                                     <label
-                                        style="display:flex; align-items:center; justify-content:space-between; font-size:0.78rem; color:var(--text-secondary); font-weight:600; cursor:pointer;">
+                                        style="display:flex; align-items:center; justify-content:space-between; font-size:0.78rem; color:var(--text-secondary); font-weight:600; cursor:pointer; margin-bottom:6px;">
                                         <span>Card Surface</span>
                                         <input type="checkbox" id="studioUseCustomSurface" <%=ct.surfaceColor
                                             ? 'checked' : '' %> title="Enable custom card color">
                                     </label>
-                                    <label class="gpl-swatch-trigger">
-                                        <span class="gpl-swatch-dot" id="dotSurfaceColor"
-                                            style="background:<%= ct.surfaceColor || '#141414' %>;"></span>
-                                        <span class="gpl-swatch-hex" id="hexSurfaceColor">
-                                            <%= (ct.surfaceColor || '#141414' ).toUpperCase() %>
-                                        </span>
-                                        <input type="color" id="studioSurfaceColor" class="gpl-swatch-input-overlay"
-                                            value="<%= ct.surfaceColor || '#141414' %>">
-                                    </label>
+                                    <input type="hidden" id="studioSurfaceColor" data-gpl-color-picker="true" data-default-color="#141414" value="<%= ct.surfaceColor || '#141414' %>">
                                 </div>
                                 <div class="gpl-swatch-card">
                                     <label
-                                        style="display:flex; align-items:center; justify-content:space-between; font-size:0.78rem; color:var(--text-secondary); font-weight:600; cursor:pointer;">
+                                        style="display:flex; align-items:center; justify-content:space-between; font-size:0.78rem; color:var(--text-secondary); font-weight:600; cursor:pointer; margin-bottom:6px;">
                                         <span>Primary Text</span>
                                         <input type="checkbox" id="studioUseCustomText" <%=ct.textColor ? 'checked' : ''
                                             %> title="Enable custom text color">
                                     </label>
-                                    <label class="gpl-swatch-trigger">
-                                        <span class="gpl-swatch-dot" id="dotTextColor"
-                                            style="background:<%= ct.textColor || '#ffffff' %>;"></span>
-                                        <span class="gpl-swatch-hex" id="hexTextColor">
-                                            <%= (ct.textColor || '#ffffff' ).toUpperCase() %>
-                                        </span>
-                                        <input type="color" id="studioTextColor" class="gpl-swatch-input-overlay"
-                                            value="<%= ct.textColor || '#ffffff' %>">
-                                    </label>
+                                    <input type="hidden" id="studioTextColor" data-gpl-color-picker="true" data-default-color="#FFFFFF" value="<%= ct.textColor || '#ffffff' %>">
                                 </div>
                             </div>
 
@@ -556,6 +513,7 @@
                                 </div>
                             </div>
 
+                            <script src="/js/gpl-color-picker.js" defer></script>
                             <script>
                                 (function () {
                                     const modeEl = document.getElementById('studioColorMode');
@@ -595,19 +553,11 @@
                                     }
 
                                     function syncSwatches() {
-                                        [
-                                            [accentEl, 'dotAccentColor', 'hexAccentColor'],
-                                            [hoverEl, 'dotHoverColor', 'hexHoverColor'],
-                                            [bgColorEl, 'dotBgColor', 'hexBgColor'],
-                                            [surfColorEl, 'dotSurfaceColor', 'hexSurfaceColor'],
-                                            [textColorEl, 'dotTextColor', 'hexTextColor']
-                                        ].forEach(([inp, dotId, hexId]) => {
-                                            if (!inp) return;
-                                            const d = document.getElementById(dotId);
-                                            const h = document.getElementById(hexId);
-                                            if (d) d.style.background = inp.value;
-                                            if (h) h.textContent = String(inp.value || '').toUpperCase();
-                                        });
+                                        if (window.GPLColorPicker) {
+                                            ['studioAccentColor', 'studioAccentHoverColor', 'studioBgColor', 'studioSurfaceColor', 'studioTextColor'].forEach(function (pid) {
+                                                window.GPLColorPicker.sync(pid);
+                                            });
+                                        }
                                     }
 
                                     function previewLive() {

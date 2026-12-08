@@ -1,0 +1,109 @@
+<%
+    const archOrder = ['arm', 'arm64', 'arm64e'];
+    const archMetaMap = {
+        arm: { title: 'Download ARM (Rootful)', shortTitle: 'ARM • Rootful', accent: '#ff9800', bgGrad: 'linear-gradient(135deg, #ffa726, #f57c00)', textCol: '#111111' },
+        arm64: { title: 'Download ARM64 (Rootless)', shortTitle: 'ARM64 • Rootless', accent: '#38bdf8', bgGrad: 'linear-gradient(135deg, #38bdf8, #0284c7)', textCol: '#ffffff' },
+        arm64e: { title: 'Download ARM64e (RootHide)', shortTitle: 'ARM64e • RootHide', accent: '#fb7185', bgGrad: 'linear-gradient(135deg, #fb7185, #e11d48)', textCol: '#ffffff' }
+    };
+    const buildMap = new Map();
+    if (Array.isArray(file.debArchBuilds)) {
+        file.debArchBuilds.forEach(b => {
+            if (b && b.arch && archMetaMap[b.arch]) buildMap.set(b.arch, b);
+        });
+    }
+    const rawPrimaryArch = (file.category === 'ios-roothide')
+        ? 'arm64e'
+        : ((Array.isArray(file.architectures) && file.architectures.find(a => archOrder.includes(a))) || 'arm64');
+    if (buildMap.size > 0 && !buildMap.has(rawPrimaryArch) && (hasB2MainFile || hasExplicitExternalMain || hasCloudOnlyFallback)) {
+        buildMap.set(rawPrimaryArch, {
+            arch: rawPrimaryArch,
+            fileKey: file.fileKey || '',
+            fileSize: file.fileSize || 0,
+            originalFilename: file.originalFilename || '',
+            externalDownloadUrl: file.externalDownloadUrl || '',
+            directDownloadUrl: file.directDownloadUrl || '',
+            alternativeLinks: Array.isArray(file.alternativeLinks) ? file.alternativeLinks : [],
+            _isPrimarySynthesized: true
+        });
+    }
+    function resolveCloudSvg(providerName, url) {
+        const lower = `${providerName || ''} ${url || ''}`.toLowerCase();
+        if (lower.includes('mega')) return '/images/cloud/mega.svg';
+        if (lower.includes('drive') || lower.includes('google')) return '/images/cloud/google-drive.svg';
+        if (lower.includes('mediafire')) return '/images/cloud/mediafire.svg';
+        if (lower.includes('dropbox')) return '/images/cloud/dropbox.svg';
+        if (lower.includes('1fichier')) return '/images/cloud/1fichier.svg';
+        if (lower.includes('yandex')) return '/images/cloud/yandex.svg';
+        return '/images/cloud/cloud.svg';
+    }
+%>
+
+<div class="deb-arch-download-stack" style="display: flex; flex-direction: column; gap: 12px; width: 100%; margin-bottom: 14px;">
+    <% archOrder.forEach(archKey => {
+        const b = buildMap.get(archKey);
+        if (!b) return;
+        const meta = archMetaMap[archKey];
+        const hasArchB2 = Boolean(b.fileKey && b.fileKey !== 'external-link');
+        const hasArchExternal = Boolean(b.externalDownloadUrl && String(b.externalDownloadUrl).trim() !== '');
+        const hasArchDirect = Boolean(!hasArchB2 && b.directDownloadUrl && String(b.directDownloadUrl).trim() !== '');
+        const rawArchUrl = b.externalDownloadUrl || (hasArchDirect ? b.directDownloadUrl : '');
+
+        let archHref = `/download-file/${encodeURIComponent(String(file._id))}?arch=${encodeURIComponent(archKey)}`;
+        if (typeof createSecuredDownloadLink === 'function' && hasArchB2 && !hasArchExternal) {
+            archHref = createSecuredDownloadLink(file._id, b._isPrimarySynthesized ? {} : { arch: archKey });
+        } else if (rawArchUrl) {
+            let targetExternal = rawArchUrl;
+            if (showAds && linkvertiseEnabled && !isUploaderDistributor) {
+                targetExternal = generateAdLink(rawArchUrl);
+            }
+            archHref = (typeof createSecuredLeaveLink === 'function')
+                ? createSecuredLeaveLink(targetExternal, `${file.name} (${meta.shortTitle})`, isUploaderDistributor ? 'External Distributor Site' : '')
+                : `/leave?url=${encodeURIComponent(targetExternal)}&name=${encodeURIComponent(file.name + ' (' + meta.shortTitle + ')')}`;
+        } else if (!hasArchB2 && !rawArchUrl && (!Array.isArray(b.alternativeLinks) || b.alternativeLinks.length === 0)) {
+            return;
+        }
+    %>
+        <div class="deb-arch-dl-card" style="background: rgba(18, 20, 28, 0.92); border: 1px solid <%= meta.accent %>55; border-radius: 12px; padding: 10px; box-sizing: border-box;">
+            <% if (hasArchB2 || hasArchExternal || hasArchDirect) { %>
+                <a href="<%= archHref %>" rel="nofollow" class="download-button deb-arch-btn"
+                    style="background: <%= meta.bgGrad %>; color: <%= meta.textCol %> !important; border: none; box-shadow: 0 4px 14px <%= meta.accent %>40; text-align: center; display: block; width: 100%; box-sizing: border-box; margin: 0;">
+                    <i class="fas fa-download" style="margin-right: 8px;"></i>
+                    <%= meta.title %><%= (b.fileSize && b.fileSize > 0) ? ` (${formatBytes(b.fileSize)})` : '' %>
+                    <span style="display: block; font-size: 0.62em; font-weight: 600; opacity: 0.92; margin-top: 3px; color: <%= meta.textCol %> !important;">
+                        <% if (hasArchExternal || (hasArchDirect && isUploaderDistributor)) { %>
+                            <i class="fas fa-external-link-alt" style="margin-right: 4px;"></i><%= isUploaderDistributor ? 'External Distributor Site' : 'External Download Link' %>
+                        <% } else { %>
+                            <img src="/images/cloud/cloud.svg" alt="" style="width: 13px; height: 13px; vertical-align: -2px; margin-right: 4px;">Downloaded from <%= hasArchB2 ? 'GPLCloud • Valid 24h for your IP' : 'Cloud Mirror' %>
+                        <% } %>
+                    </span>
+                </a>
+            <% } %>
+
+            <% if (Array.isArray(b.alternativeLinks) && b.alternativeLinks.length > 0) { %>
+                <div style="margin-top: <%= (hasArchB2 || hasArchExternal || hasArchDirect) ? '8px' : '0' %>; display: flex; flex-direction: column; gap: 6px;">
+                    <span style="font-size: 0.72em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: <%= meta.accent %>;">
+                        <%= meta.shortTitle %> Cloud Mirrors
+                    </span>
+                    <% b.alternativeLinks.forEach(mirror => {
+                        let mUrl = mirror.url;
+                        if (showAds && linkvertiseEnabled && !isUploaderDistributor) {
+                            mUrl = generateAdLink(mirror.url);
+                        }
+                        const mirrorLeaveHref = (typeof createSecuredLeaveLink === 'function')
+                            ? createSecuredLeaveLink(mUrl, `${file.name} (${archKey}) - ${mirror.providerName}`, mirror.providerName)
+                            : `/leave?url=${encodeURIComponent(mUrl)}&name=${encodeURIComponent(file.name + ' - ' + mirror.providerName)}`;
+                    %>
+                        <a href="<%= mirrorLeaveHref %>" target="_blank" rel="noopener noreferrer"
+                            style="display: flex; justify-content: space-between; align-items: center; background: var(--black); padding: 8px 12px; border-radius: 6px; text-decoration: none; color: var(--white); font-size: 0.84em; border: 1px solid #333;">
+                            <span style="display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis;">
+                                <img src="<%= resolveCloudSvg(mirror.providerName, mirror.url) %>" alt="" style="width: 16px; height: 16px; object-fit: contain; flex-shrink: 0;">
+                                <span><%= mirror.providerName %> (<%= archKey %>)</span>
+                            </span>
+                            <i class="<%= showAds ? 'fas fa-ad' : 'fas fa-external-link-alt' %>" style="font-size: 0.8em; color: <%= showAds ? 'var(--silver)' : 'var(--gold)' %>;"></i>
+                        </a>
+                    <% }) %>
+                </div>
+            <% } %>
+        </div>
+    <% }) %>
+</div>

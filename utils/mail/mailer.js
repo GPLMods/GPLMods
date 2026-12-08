@@ -1,11 +1,32 @@
 const axios = require('axios');
+const mongoose = require('mongoose');
+const { Resend } = require('resend');
 const Subscriber = require('../../models/subscriber');
 const User = require('../../models/user');
 const NewsletterCampaign = require('../../models/newsletterCampaign');
 const EmailLog = require('../../models/emailLog');
+const SiteState = require('../../models/system/siteState');
 const { reserveApiQuotaSet, releaseApiQuotaSet, disableApiQuotaOnError } = require('../apiQuota');
 
+function isDbReady() {
+    return mongoose && mongoose.connection && mongoose.connection.readyState === 1;
+}
+
+async function getActiveEmailRoutingState() {
+    if (!isDbReady()) return { emailProviderMode: process.env.EMAIL_PROVIDER_MODE || 'auto', resendFromAddress: '' };
+    try {
+        const st = await SiteState.findOne({ isEnabled: true }).select('emailProviderMode resendFromAddress').lean();
+        return {
+            emailProviderMode: (st && st.emailProviderMode) || process.env.EMAIL_PROVIDER_MODE || 'auto',
+            resendFromAddress: (st && st.resendFromAddress) ? String(st.resendFromAddress).trim() : ''
+        };
+    } catch (_) {
+        return { emailProviderMode: process.env.EMAIL_PROVIDER_MODE || 'auto', resendFromAddress: '' };
+    }
+}
+
 async function recordEmailLog(entry) {
+    if (!isDbReady()) return;
     try {
         await EmailLog.create(entry);
     } catch (logErr) {
@@ -13,58 +34,204 @@ async function recordEmailLog(entry) {
     }
 }
 
-async function sendSmtpEmail(payload, meta = {}) {
-    const quota = await reserveApiQuotaSet('smtp2go', 'emails', 1, ['hourly', 'daily', 'monthly']);
-    if (!quota.allowed) {
+function normalizeEmailMode(rawMode) {
+    const clean = String(rawMode || '').toLowerCase().trim();
+    if (['auto', 'resend', 'smtp2go', 'smtp2go_primary'].includes(clean)) return clean;
+    if (clean === 'resend_only') return 'resend';
+    if (clean === 'smtp2go_only') return 'smtp2go';
+    return 'auto';
+}
+
+async function sendResendEmail(payload, meta = {}) {
+    const apiKey = String(process.env.RESEND_API_KEY || '').trim();
+    if (!apiKey) {
+        throw new Error('Resend API key is not configured (RESEND_API_KEY).');
+    }
+
+    let quota = { allowed: true, reservations: [] };
+    if (isDbReady()) {
+        quota = await reserveApiQuotaSet('resend', 'emails', 1, ['daily', 'monthly']);
+        if (!quota.allowed) {
+            await recordEmailLog({
+                direction: meta.direction || 'outbound',
+                category: meta.category || 'system',
+                to: Array.isArray(payload.to) ? payload.to : [payload.to].filter(Boolean),
+                from: meta.fromOverride || process.env.RESEND_FROM || payload.sender || 'onboarding@resend.dev',
+                subject: payload.subject || '',
+                textPreview: String(payload.text_body || '').slice(0, 300),
+                status: 'failed',
+                provider: 'resend',
+                errorMessage: `Resend quota unavailable: ${quota.reason}`,
+                triggeredBy: meta.triggeredBy || 'system',
+                relatedUser: meta.relatedUser || null,
+                metadata: meta.metadata || {}
+            });
+            throw new Error(`Resend quota unavailable: ${quota.reason}`);
+        }
+    }
+
+    const stateCfg = await getActiveEmailRoutingState();
+    const fromAddr = String(
+        meta.fromOverride ||
+        stateCfg.resendFromAddress ||
+        process.env.RESEND_FROM ||
+        'GPL Mods <onboarding@resend.dev>'
+    ).trim();
+    const replyToAddr = String(
+        meta.replyTo ||
+        payload.reply_to ||
+        process.env.EMAIL_REPLY_TO ||
+        'support@gplmods.webredirect.org'
+    ).trim();
+    const toList = Array.isArray(payload.to) ? payload.to.filter(Boolean) : [payload.to].filter(Boolean);
+
+    try {
+        const resend = new Resend(apiKey);
+        const emailBody = {
+            from: fromAddr,
+            to: toList,
+            subject: payload.subject || '(No Subject)',
+            html: payload.html_body || undefined,
+            text: payload.text_body || undefined,
+            replyTo: replyToAddr || undefined
+        };
+        const sendOptions = {};
+        if (meta.idempotencyKey) {
+            sendOptions.idempotencyKey = String(meta.idempotencyKey);
+        }
+
+        const result = await resend.emails.send(emailBody, Object.keys(sendOptions).length ? sendOptions : undefined);
+        const data = result && result.data;
+        const err = result && result.error;
+
+        if (err) {
+            const msg = err.message || JSON.stringify(err);
+            const wrapped = new Error(msg);
+            if (err.statusCode) wrapped.response = { status: err.statusCode, data: err };
+            throw wrapped;
+        }
+
+        const msgId = (data && data.id) ? String(data.id) : '';
         await recordEmailLog({
             direction: meta.direction || 'outbound',
             category: meta.category || 'system',
-            to: Array.isArray(payload.to) ? payload.to : [payload.to].filter(Boolean),
-            from: payload.sender || process.env.EMAIL_FROM || '',
+            to: toList,
+            from: fromAddr,
+            subject: payload.subject || '',
+            textPreview: String(payload.text_body || '').slice(0, 300),
+            status: 'sent',
+            provider: 'resend',
+            providerMessageId: msgId,
+            triggeredBy: meta.triggeredBy || 'system',
+            relatedUser: meta.relatedUser || null,
+            metadata: {
+                ...(meta.metadata || {}),
+                replyTo: replyToAddr,
+                fallbackUsed: Boolean(meta._isFallback)
+            }
+        });
+
+        return { success: true, provider: 'resend', messageId: msgId, data };
+    } catch (error) {
+        if (isDbReady() && quota.reservations && quota.reservations.length) {
+            await releaseApiQuotaSet(quota.reservations);
+            const errStatus = error && error.response && error.response.status;
+            if (errStatus === 429 || errStatus === 402) {
+                await Promise.all([
+                    disableApiQuotaOnError('resend', 'daily', error, 'emails'),
+                    disableApiQuotaOnError('resend', 'monthly', error, 'emails')
+                ]);
+            }
+        }
+        await recordEmailLog({
+            direction: meta.direction || 'outbound',
+            category: meta.category || 'system',
+            to: toList,
+            from: fromAddr,
             subject: payload.subject || '',
             textPreview: String(payload.text_body || '').slice(0, 300),
             status: 'failed',
-            provider: 'smtp2go',
-            errorMessage: `SMTP2GO quota unavailable: ${quota.reason}`,
+            provider: 'resend',
+            errorMessage: String(error.message || error).slice(0, 300),
             triggeredBy: meta.triggeredBy || 'system',
             relatedUser: meta.relatedUser || null,
             metadata: meta.metadata || {}
         });
-        throw new Error(`SMTP2GO quota unavailable: ${quota.reason}`);
+        throw error;
+    }
+}
+
+async function sendSmtp2GoDirect(payload, meta = {}) {
+    const smtpApiKey = String(payload.api_key || process.env.SMTP2GO_API_KEY || '').trim();
+    if (!smtpApiKey) {
+        throw new Error('SMTP2GO API key is not configured (SMTP2GO_API_KEY).');
     }
 
+    let quota = { allowed: true, reservations: [] };
+    if (isDbReady()) {
+        quota = await reserveApiQuotaSet('smtp2go', 'emails', 1, ['hourly', 'daily', 'monthly']);
+        if (!quota.allowed) {
+            await recordEmailLog({
+                direction: meta.direction || 'outbound',
+                category: meta.category || 'system',
+                to: Array.isArray(payload.to) ? payload.to : [payload.to].filter(Boolean),
+                from: payload.sender || process.env.EMAIL_FROM || '',
+                subject: payload.subject || '',
+                textPreview: String(payload.text_body || '').slice(0, 300),
+                status: 'failed',
+                provider: 'smtp2go',
+                errorMessage: `SMTP2GO quota unavailable: ${quota.reason}`,
+                triggeredBy: meta.triggeredBy || 'system',
+                relatedUser: meta.relatedUser || null,
+                metadata: meta.metadata || {}
+            });
+            throw new Error(`SMTP2GO quota unavailable: ${quota.reason}`);
+        }
+    }
+
+    const finalPayload = {
+        ...payload,
+        api_key: smtpApiKey,
+        sender: meta.fromOverride || payload.sender || process.env.EMAIL_FROM || 'support@gplmods.webredirect.org'
+    };
+
     try {
-        const resp = await axios.post('https://api.smtp2go.com/v3/email/send', payload);
+        const resp = await axios.post('https://api.smtp2go.com/v3/email/send', finalPayload);
         const msgId = resp?.data?.data?.email_id || resp?.data?.request_id || '';
         await recordEmailLog({
             direction: meta.direction || 'outbound',
             category: meta.category || 'system',
-            to: Array.isArray(payload.to) ? payload.to : [payload.to].filter(Boolean),
-            from: payload.sender || process.env.EMAIL_FROM || '',
-            subject: payload.subject || '',
-            textPreview: String(payload.text_body || '').slice(0, 300),
+            to: Array.isArray(finalPayload.to) ? finalPayload.to : [finalPayload.to].filter(Boolean),
+            from: finalPayload.sender || '',
+            subject: finalPayload.subject || '',
+            textPreview: String(finalPayload.text_body || '').slice(0, 300),
             status: 'sent',
             provider: 'smtp2go',
             providerMessageId: String(msgId),
             triggeredBy: meta.triggeredBy || 'system',
             relatedUser: meta.relatedUser || null,
-            metadata: meta.metadata || {}
+            metadata: {
+                ...(meta.metadata || {}),
+                fallbackUsed: Boolean(meta._isFallback)
+            }
         });
-        return resp;
+        return { success: true, provider: 'smtp2go', messageId: String(msgId), resp };
     } catch (error) {
-        await releaseApiQuotaSet(quota.reservations);
-        await Promise.all([
-            disableApiQuotaOnError('smtp2go', 'hourly', error, 'emails'),
-            disableApiQuotaOnError('smtp2go', 'daily', error, 'emails'),
-            disableApiQuotaOnError('smtp2go', 'monthly', error, 'emails')
-        ]);
+        if (isDbReady() && quota.reservations && quota.reservations.length) {
+            await releaseApiQuotaSet(quota.reservations);
+            await Promise.all([
+                disableApiQuotaOnError('smtp2go', 'hourly', error, 'emails'),
+                disableApiQuotaOnError('smtp2go', 'daily', error, 'emails'),
+                disableApiQuotaOnError('smtp2go', 'monthly', error, 'emails')
+            ]);
+        }
         await recordEmailLog({
             direction: meta.direction || 'outbound',
             category: meta.category || 'system',
-            to: Array.isArray(payload.to) ? payload.to : [payload.to].filter(Boolean),
-            from: payload.sender || process.env.EMAIL_FROM || '',
-            subject: payload.subject || '',
-            textPreview: String(payload.text_body || '').slice(0, 300),
+            to: Array.isArray(finalPayload.to) ? finalPayload.to : [finalPayload.to].filter(Boolean),
+            from: finalPayload.sender || '',
+            subject: finalPayload.subject || '',
+            textPreview: String(finalPayload.text_body || '').slice(0, 300),
             status: 'failed',
             provider: 'smtp2go',
             errorMessage: error.response ? JSON.stringify(error.response.data).slice(0, 300) : error.message,
@@ -74,6 +241,60 @@ async function sendSmtpEmail(payload, meta = {}) {
         });
         throw error;
     }
+}
+
+async function sendSmtpEmail(payload, meta = {}) {
+    const stateCfg = await getActiveEmailRoutingState();
+    const mode = normalizeEmailMode(meta.providerPreference || stateCfg.emailProviderMode);
+
+    let chain = ['resend', 'smtp2go'];
+    if (mode === 'resend') chain = ['resend'];
+    else if (mode === 'smtp2go') chain = ['smtp2go'];
+    else if (mode === 'smtp2go_primary') chain = ['smtp2go', 'resend'];
+
+    let lastError = null;
+    const errors = [];
+
+    for (let i = 0; i < chain.length; i++) {
+        const providerName = chain[i];
+        const attemptMeta = {
+            ...meta,
+            _isFallback: i > 0,
+            metadata: {
+                ...(meta.metadata || {}),
+                providerMode: mode,
+                attemptedProviders: chain.slice(0, i + 1)
+            }
+        };
+        try {
+            if (providerName === 'resend') {
+                const res = await sendResendEmail(payload, attemptMeta);
+                return { ...res, fallbackUsed: i > 0, primaryError: errors[0] || null };
+            }
+            const smtpRes = await sendSmtp2GoDirect(payload, attemptMeta);
+            return { ...smtpRes, fallbackUsed: i > 0, primaryError: errors[0] || null };
+        } catch (err) {
+            lastError = err;
+            const msg = `${providerName}: ${err.message || err}`;
+            errors.push(msg);
+            if (i < chain.length - 1) {
+                console.warn(`[Email Failover] Primary ${providerName} failed (${err.message}). Falling back to ${chain[i + 1]}...`);
+            }
+        }
+    }
+
+    const combinedErr = new Error(errors.join(' | ') || (lastError && lastError.message) || 'Email delivery failed');
+    throw combinedErr;
+}
+
+function getEmailProviderStatus() {
+    return {
+        resendConfigured: Boolean(String(process.env.RESEND_API_KEY || '').trim()),
+        smtp2goConfigured: Boolean(String(process.env.SMTP2GO_API_KEY || '').trim()),
+        resendFrom: process.env.RESEND_FROM || 'GPL Mods <onboarding@resend.dev>',
+        smtp2goFrom: process.env.EMAIL_FROM || 'support@gplmods.webredirect.org',
+        defaultMode: normalizeEmailMode(process.env.EMAIL_PROVIDER_MODE || 'auto')
+    };
 }
 
 const getBrandedEmailHtml = (content) => `
@@ -138,7 +359,7 @@ const getBrandedEmailHtml = (content) => `
 </html>
 `;
 
-exports.sendVerificationEmail = async (user) => {
+exports.sendVerificationEmail = async (user, options = {}) => {
     try {
         const otpCode = user.verificationOtp;
         const emailContent = `
@@ -165,15 +386,21 @@ exports.sendVerificationEmail = async (user) => {
             html_body: getBrandedEmailHtml(emailContent)
         };
 
-        await sendSmtpEmail(payload, {
+        const sendRes = await sendSmtpEmail(payload, {
             direction: 'verification',
             category: 'verification',
             triggeredBy: 'registration-verification',
-            relatedUser: user._id || null
+            relatedUser: user._id || null,
+            idempotencyKey: `verify-${user._id || user.email}-${otpCode}`,
+            providerPreference: options.providerPreference,
+            fromOverride: options.fromOverride,
+            replyTo: options.replyTo
         });
-        console.log(`OTP email sent successfully to ${user.email}`);
+        console.log(`OTP email sent successfully to ${user.email} via ${sendRes.provider}`);
+        return sendRes;
     } catch (error) {
-        console.error("SMTP2GO Verification Error:", error.response ? error.response.data : error.message);
+        console.error("Verification Email Error:", error.response ? error.response.data : error.message);
+        return { success: false, error: error.message };
     }
 };
 
@@ -684,6 +911,9 @@ exports.sendMailboxReplyEmail = async ({
     subject,
     replyText,
     fromEmail = process.env.EMAIL_FROM,
+    fromOverride = '',
+    replyTo = '',
+    providerPreference = '',
     isAiGenerated = false,
     triggeredBy = 'staff-mailbox',
     category = 'admin-reply',
@@ -707,25 +937,38 @@ exports.sendMailboxReplyEmail = async ({
     const payload = {
         api_key: process.env.SMTP2GO_API_KEY,
         to: [toEmail],
-        sender: fromEmail || process.env.EMAIL_FROM || 'support@gplmods.webredirect.org',
+        sender: fromOverride || fromEmail || process.env.EMAIL_FROM || 'support@gplmods.webredirect.org',
         subject: subject || 'Re: GPL Mods Support',
         text_body: replyText,
         html_body: getBrandedEmailHtml(emailContent)
     };
 
     try {
-        await sendSmtpEmail(payload, {
+        const res = await sendSmtpEmail(payload, {
             direction: category === 'auto-reply' ? 'auto-reply' : 'outbound',
             category: isAiGenerated ? 'ai-reply' : category,
             triggeredBy,
-            relatedUser
+            relatedUser,
+            providerPreference,
+            fromOverride,
+            replyTo
         });
-        return { success: true };
+        return {
+            success: true,
+            provider: res.provider,
+            messageId: res.messageId || '',
+            fallbackUsed: Boolean(res.fallbackUsed),
+            primaryError: res.primaryError || null
+        };
     } catch (err) {
         return { success: false, error: err.message };
     }
 };
 
+exports.sendResendEmail = sendResendEmail;
+exports.sendSmtp2GoDirect = sendSmtp2GoDirect;
+exports.sendEmailWithFallback = sendSmtpEmail;
+exports.getEmailProviderStatus = getEmailProviderStatus;
 exports.recordEmailLog = recordEmailLog;
 exports.getBrandedEmailHtml = getBrandedEmailHtml;
 

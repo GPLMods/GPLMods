@@ -193,14 +193,27 @@ const fmtDate = (d) => {
   return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
-/* ─── Status badge color ─── */
+/* ─── Status & Platform badge colors (Machined Texture) ─── */
 const statusColor = (s) => {
   if (!s) return C.textDim;
-  const lower = s.toLowerCase();
-  if (lower === 'approved' || lower === 'active') return C.green;
-  if (lower === 'pending') return C.orange;
-  if (lower === 'rejected') return C.red;
+  const lower = String(s).toLowerCase();
+  if (lower === 'live' || lower === 'approved' || lower === 'active' || lower === 'resolved') return C.green;
+  if (lower === 'processing' || lower === 'queued') return '#38bdf8';
+  if (lower === 'pending' || lower === 'open' || lower === 'in-review') return C.orange;
+  if (lower === 'rejected' || lower === 'deleted' || lower === 'closed' || lower === 'banned') return C.red;
+  if (lower === 'draft') return '#94a3b8';
   return C.textMuted;
+};
+
+const platformColor = (cat) => {
+  const c = String(cat || '').toLowerCase();
+  if (c === 'android') return '#A4C639';
+  if (c === 'windows') return '#38bdf8';
+  if (c === 'wordpress') return '#22d3ee';
+  if (c === 'ios-jailed' || c === 'ipa') return '#e2e8f0';
+  if (c === 'ios-jailbroken' || c === 'deb') return '#fb923c';
+  if (c === 'ios-roothide' || c === 'roothide') return '#fb7185';
+  return C.blue;
 };
 
 /* ================================================
@@ -502,18 +515,21 @@ const CustomDashboard = () => {
                   </tr>
                 </thead>
                 <tbody>
-                  {recentMods.map((m, i) => (
+                  {recentMods.map((m, i) => {
+                    const pColor = platformColor(m.category);
+                    const sColor = statusColor(m.status);
+                    return (
                     <tr key={i} style={{ borderBottom: `1px solid ${C.border}` }}>
                       <td style={{ padding: '10px 0', color: C.text, fontSize: '13px', fontWeight: 500, maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name}</td>
                       <td style={{ padding: '10px 0' }}>
-                        <span style={{ fontSize: '11px', padding: '3px 8px', borderRadius: '6px', backgroundColor: `${C.blue}20`, color: C.blue, fontWeight: 600, textTransform: 'uppercase' }}>{m.category || '—'}</span>
+                        <span style={{ fontSize: '10.5px', padding: '3px 9px', borderRadius: '20px', backgroundColor: `${pColor}22`, border: `1px solid ${pColor}88`, color: pColor, fontWeight: 700, textTransform: 'uppercase', boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.2), inset 0 -1px 2px rgba(0,0,0,0.75)' }}>{m.category || '—'}</span>
                       </td>
                       <td style={{ padding: '10px 0' }}>
-                        <span style={{ fontSize: '11px', padding: '3px 8px', borderRadius: '6px', backgroundColor: `${statusColor(m.status)}20`, color: statusColor(m.status), fontWeight: 600, textTransform: 'capitalize' }}>{m.status || '—'}</span>
+                        <span style={{ fontSize: '10.5px', padding: '3px 9px', borderRadius: '20px', backgroundColor: `${sColor}22`, border: `1px solid ${sColor}88`, color: sColor, fontWeight: 700, textTransform: 'uppercase', boxShadow: 'inset 0 1px 1px rgba(255,255,255,0.2), inset 0 -1px 2px rgba(0,0,0,0.75)' }}>{m.status || '—'}</span>
                       </td>
                       <td style={{ padding: '10px 0', color: C.textMuted, fontSize: '12px', textAlign: 'right' }}>{fmtDate(m.date)}</td>
                     </tr>
-                  ))}
+                  );})}
                 </tbody>
               </table>
             </div>

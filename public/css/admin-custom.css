@@ -193,63 +193,81 @@ span[class*="Badge"][title*="lite" i],
     box-shadow: 0 0 10px rgba(224, 64, 251, 0.3) !important;
 }
 
-/* --- 5. PLATFORMS & CATEGORIES --- */
+/* --- 5. PLATFORMS & CATEGORIES (MACHINED TEXTURE) --- */
 /* Android (Lime Green) */
 [data-badge-val="platform-android"],
 span[class*="Badge"][title*="android" i] {
-    background-color: rgba(164, 198, 57, 0.2) !important;
+    background: linear-gradient(145deg, rgba(164, 198, 57, 0.28) 0%, rgba(85, 110, 20, 0.24) 100%) !important;
     color: #c6e377 !important;
-    border-color: rgba(164, 198, 57, 0.55) !important;
+    border-color: rgba(164, 198, 57, 0.65) !important;
+    box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.2), inset 0 -1.5px 2px rgba(0, 0, 0, 0.8), 0 0 8px rgba(164, 198, 57, 0.22) !important;
 }
 
 /* Windows (Azure Blue) */
 [data-badge-val="platform-windows"],
 span[class*="Badge"][title*="windows" i] {
-    background-color: rgba(0, 164, 239, 0.2) !important;
+    background: linear-gradient(145deg, rgba(0, 164, 239, 0.28) 0%, rgba(12, 74, 110, 0.28) 100%) !important;
     color: #40c4ff !important;
-    border-color: rgba(0, 164, 239, 0.55) !important;
+    border-color: rgba(0, 164, 239, 0.65) !important;
+    box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.2), inset 0 -1.5px 2px rgba(0, 0, 0, 0.8), 0 0 8px rgba(0, 164, 239, 0.24) !important;
 }
 
 /* WordPress (WP Blue) */
 [data-badge-val="platform-wordpress"],
 span[class*="Badge"][title*="wordpress" i] {
-    background-color: rgba(33, 117, 155, 0.25) !important;
+    background: linear-gradient(145deg, rgba(33, 117, 155, 0.32) 0%, rgba(14, 58, 82, 0.34) 100%) !important;
     color: #4dd0e1 !important;
-    border-color: rgba(33, 117, 155, 0.6) !important;
+    border-color: rgba(56, 189, 248, 0.6) !important;
+    box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.2), inset 0 -1.5px 2px rgba(0, 0, 0, 0.8), 0 0 8px rgba(33, 117, 155, 0.26) !important;
 }
 
 /* iOS / IPA (Clean Apple Silver/White) */
 [data-badge-val="platform-ios-jailed"],
 [data-badge-val="platform-ipa"],
 [data-badge-val="platform-ios"],
-span[class*="Badge"]:is([title*="ios" i], [title*="ipa" i]) {
-    background-color: rgba(255, 255, 255, 0.15) !important;
+span[class*="Badge"]:is([title*="ios" i], [title*="ipa" i]):not([title*="jailbroken" i]):not([title*="roothide" i]):not([title*="deb" i]) {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.2) 0%, rgba(148, 163, 184, 0.16) 100%) !important;
     color: #ffffff !important;
-    border-color: rgba(255, 255, 255, 0.5) !important;
+    border-color: rgba(226, 232, 240, 0.58) !important;
     text-shadow: 0 0 6px rgba(255, 255, 255, 0.35) !important;
+    box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.25), inset 0 -1.5px 2px rgba(0, 0, 0, 0.8), 0 0 8px rgba(255, 255, 255, 0.16) !important;
 }
 
 /* iOS Jailbroken / DEB (Tangerine Orange) */
 [data-badge-val="platform-ios-jailbroken"],
-[data-badge-val="platform-deb"] {
-    background-color: rgba(255, 145, 0, 0.2) !important;
-    color: #ffab40 !important;
-    border-color: rgba(255, 145, 0, 0.55) !important;
+[data-badge-val="platform-deb"],
+span[class*="Badge"]:is([title*="jailbroken" i], [title*="deb" i]) {
+    background: linear-gradient(145deg, rgba(255, 152, 0, 0.28) 0%, rgba(180, 83, 9, 0.26) 100%) !important;
+    color: #ffb74d !important;
+    border-color: rgba(255, 152, 0, 0.68) !important;
+    box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.22), inset 0 -1.5px 2px rgba(0, 0, 0, 0.8), 0 0 10px rgba(255, 152, 0, 0.28) !important;
+    text-shadow: 0 0 6px rgba(255, 152, 0, 0.4) !important;
+}
+
+/* iOS RootHide ARM64e (Crimson Rose Glow) */
+[data-badge-val="platform-ios-roothide"],
+[data-badge-val="platform-roothide"],
+span[class*="Badge"]:is([title*="roothide" i], [title*="arm64e" i]) {
+    background: linear-gradient(145deg, rgba(244, 63, 94, 0.3) 0%, rgba(136, 19, 55, 0.32) 100%) !important;
+    color: #fda4af !important;
+    border-color: rgba(251, 113, 133, 0.72) !important;
+    box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.24), inset 0 -1.5px 2px rgba(0, 0, 0, 0.8), 0 0 10px rgba(244, 63, 94, 0.32) !important;
+    text-shadow: 0 0 6px rgba(251, 113, 133, 0.45) !important;
 }
 
 /* Mac & Linux */
 [data-badge-val="platform-mac"] {
-    background-color: rgba(179, 136, 255, 0.2) !important;
+    background: linear-gradient(145deg, rgba(179, 136, 255, 0.24) 0%, rgba(74, 20, 140, 0.24) 100%) !important;
     color: #d1c4e9 !important;
-    border-color: rgba(179, 136, 255, 0.5) !important;
+    border-color: rgba(179, 136, 255, 0.55) !important;
 }
 [data-badge-val="platform-linux"] {
-    background-color: rgba(255, 193, 7, 0.2) !important;
+    background: linear-gradient(145deg, rgba(255, 193, 7, 0.24) 0%, rgba(120, 80, 10, 0.24) 100%) !important;
     color: #ffe082 !important;
-    border-color: rgba(255, 193, 7, 0.5) !important;
+    border-color: rgba(255, 193, 7, 0.55) !important;
 }
 
-/* --- 6. STATUS BADGES --- */
+/* --- 6. STATUS BADGES (MACHINED TEXTURE) --- */
 /* Green Status: Live, Approved, Active, Resolved, Clean */
 [data-badge-val="status-live"],
 [data-badge-val="status-approved"],
@@ -257,18 +275,32 @@ span[class*="Badge"]:is([title*="ios" i], [title*="ipa" i]) {
 [data-badge-val="status-resolved"],
 [data-badge-val="status-clean"],
 span[class*="Badge"][data-variant="success"] {
-    background-color: rgba(67, 160, 71, 0.2) !important;
-    color: #66bb6a !important;
-    border-color: rgba(67, 160, 71, 0.55) !important;
+    background: linear-gradient(145deg, rgba(34, 197, 94, 0.26) 0%, rgba(20, 83, 45, 0.28) 100%) !important;
+    color: #4ade80 !important;
+    border-color: rgba(74, 222, 128, 0.65) !important;
+    box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.22), inset 0 -1.5px 2px rgba(0, 0, 0, 0.8), 0 0 10px rgba(34, 197, 94, 0.26) !important;
+    text-shadow: 0 0 6px rgba(74, 222, 128, 0.4) !important;
+}
+
+/* Cyan / Blue Status: Processing, Queued */
+[data-badge-val="status-processing"],
+span[class*="Badge"][title*="processing" i] {
+    background: linear-gradient(145deg, rgba(56, 189, 248, 0.26) 0%, rgba(12, 74, 110, 0.3) 100%) !important;
+    color: #38bdf8 !important;
+    border-color: rgba(56, 189, 248, 0.65) !important;
+    box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.22), inset 0 -1.5px 2px rgba(0, 0, 0, 0.8), 0 0 10px rgba(56, 189, 248, 0.28) !important;
+    text-shadow: 0 0 6px rgba(56, 189, 248, 0.4) !important;
 }
 
 /* Amber/Orange Status: Pending, In-Review, Open */
 [data-badge-val="status-pending"],
 [data-badge-val="status-open"],
 span[class*="Badge"][data-variant="warning"] {
-    background-color: rgba(255, 152, 0, 0.2) !important;
-    color: #ffa726 !important;
-    border-color: rgba(255, 152, 0, 0.55) !important;
+    background: linear-gradient(145deg, rgba(255, 152, 0, 0.26) 0%, rgba(120, 60, 10, 0.28) 100%) !important;
+    color: #ffb74d !important;
+    border-color: rgba(255, 152, 0, 0.65) !important;
+    box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.2), inset 0 -1.5px 2px rgba(0, 0, 0, 0.8), 0 0 10px rgba(255, 152, 0, 0.26) !important;
+    text-shadow: 0 0 6px rgba(255, 152, 0, 0.35) !important;
 }
 
 /* Red Status: Rejected, Banned, Deleted, Hidden, Closed, Malicious */
@@ -279,9 +311,11 @@ span[class*="Badge"][data-variant="warning"] {
 [data-badge-val="status-suspended"],
 span[class*="Badge"][data-variant="danger"],
 span[class*="Badge"][data-variant="error"] {
-    background-color: rgba(229, 57, 53, 0.2) !important;
-    color: #ef5350 !important;
-    border-color: rgba(229, 57, 53, 0.55) !important;
+    background: linear-gradient(145deg, rgba(239, 68, 68, 0.28) 0%, rgba(127, 29, 29, 0.32) 100%) !important;
+    color: #f87171 !important;
+    border-color: rgba(239, 68, 68, 0.68) !important;
+    box-shadow: inset 0 1px 1.5px rgba(255, 255, 255, 0.22), inset 0 -1.5px 2px rgba(0, 0, 0, 0.8), 0 0 10px rgba(239, 68, 68, 0.28) !important;
+    text-shadow: 0 0 6px rgba(239, 68, 68, 0.4) !important;
 }
 
 /* --- 6b. NEW EXTENDED USER & MOD TAG COLOURS --- */

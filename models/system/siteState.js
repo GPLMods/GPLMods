@@ -226,6 +226,17 @@ const SiteStateSchema = new Schema({
             enabled: { type: Boolean, default: true }
         }]
     },
+    // Email Provider Routing (Resend primary + SMTP2GO backup)
+    emailProviderMode: {
+        type: String,
+        enum: ['auto', 'resend', 'smtp2go', 'smtp2go_primary'],
+        default: 'auto'
+    },
+    resendFromAddress: {
+        type: String,
+        default: '',
+        trim: true
+    }
 }, { timestamps: true });
 
 // Ensure ONLY ONE SiteState profile can have isEnabled = true at any time.
