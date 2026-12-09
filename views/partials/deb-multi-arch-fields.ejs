@@ -5,7 +5,7 @@
         { key: 'arm64e', title: 'ARM64e (RootHide)', subtitle: 'Anti-JB Detection RootHide Environment', accent: '#fb7185', icon: 'fas fa-user-secret' }
     ];
     const existingDebBuilds = Array.isArray(file && file.debArchBuilds) ? file.debArchBuilds : [];
-    const showDebArchPanel = Boolean(file && ['ios-jailbroken', 'ios-roothide'].includes(file.category));
+    const showDebArchPanel = Boolean(file && file.category === 'ios-jailbroken');
     function getDebCloudIcon(providerName, url) {
         const str = `${providerName || ''} ${url || ''}`.toLowerCase();
         if (str.includes('mega')) return '/images/cloud/mega.svg';
@@ -176,7 +176,7 @@
         var panel = document.getElementById('deb-multi-arch-panel');
         if (!panel) return;
         var p = String(platform || '').toLowerCase().trim();
-        panel.style.display = (p === 'ios-jailbroken' || p === 'ios-roothide') ? 'block' : 'none';
+        panel.style.display = (p === 'ios-jailbroken') ? 'block' : 'none';
     };
 })();
 </script>

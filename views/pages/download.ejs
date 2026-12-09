@@ -60,6 +60,13 @@
                                             </div>
                                             <% } %>
 
+                                                <% if (file.isRootHideCompatible) { %>
+                                                    <div
+                                                        style="display: inline-flex; align-items: center; gap: 5px; background: rgba(244, 63, 94, 0.16); color: #fb7185; border: 1px solid rgba(244, 63, 94, 0.42); padding: 4px 10px; border-radius: 6px; font-size: 0.8rem; font-weight: 700;">
+                                                        <i class="fas fa-user-secret"></i> RootHide Compatible (arm64e)
+                                                    </div>
+                                                    <% } %>
+
                                                 <% if (file.isTweakConvertible) { %>
                                                     <div
                                                         style="display: inline-flex; align-items: center; gap: 5px; background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.4); padding: 4px 10px; border-radius: 6px; font-size: 0.8rem; font-weight: 700;">
@@ -168,7 +175,7 @@
                                                 userAge=Math.abs(age_dt.getUTCFullYear() - 1970); } %>
 
                                                 <%
-                                                    const hasDebArchBuilds = Boolean(['ios-jailbroken', 'ios-roothide'].includes(file.category) && Array.isArray(file.debArchBuilds) && file.debArchBuilds.length > 0);
+                                                    const hasDebArchBuilds = Boolean(file.category === 'ios-jailbroken' && Array.isArray(file.debArchBuilds) && file.debArchBuilds.length > 0);
                                                     const hasB2MainFile = Boolean(file.fileKey && file.fileKey !== 'external-link');
                                                     const hasExplicitExternalMain = Boolean(file.externalDownloadUrl && String(file.externalDownloadUrl).trim() !== '');
                                                     const hasCloudOnlyFallback = Boolean(!hasB2MainFile && ((file.directDownloadUrl && String(file.directDownloadUrl).trim() !== '') || file.fileKey === 'external-link'));
@@ -515,8 +522,7 @@
                                                                     <% } %>
                                                                         <% const
                                                                             isIosDirect=(file.category==='ios-jailed' ||
-                                                                            file.category==='ios-jailbroken' ||
-                                                                            file.category==='ios-roothide' ); const
+                                                                            file.category==='ios-jailbroken' ); const
                                                                             hasDirectLink=!!file.directDownloadUrl; let
                                                                             hasSideloadPermission=false; if (user &&
                                                                             (user.membership==='premium' ||
@@ -619,7 +625,7 @@
                                                                                                 </a>
 
                                                                                                 <% } else if
-                                                                                                    (file.category==='ios-jailbroken' || file.category==='ios-roothide'
+                                                                                                    (file.category==='ios-jailbroken'
                                                                                                     ) { %>
                                                                                                     <!-- JAILBROKEN REPO / DEB APPS -->
                                                                                                     <% const
@@ -1190,10 +1196,21 @@
                                                                                                                     </span>
                                                                                                                 </li>
                                                                                                                 <% } %>
+                                                                                                                    <% if (file.isRootHideCompatible) { %>
+                                                                                                                        <li>
+                                                                                                                            <span>RootHide:</span>
+                                                                                                                            <span class="meta-value" style="color: #fb7185; font-weight: 600;">
+                                                                                                                                <i class="fas fa-user-secret" style="margin-right: 4px;"></i>
+                                                                                                                                Compatible (arm64e)
+                                                                                                                            </span>
+                                                                                                                        </li>
+                                                                                                                    <% } %>
                                                                                                                     <% if
-                                                                                                                        (file.isTweakConvertible)
+                                                                                                                        (file.isTweakConvertible || file.isRootHideCompatible)
                                                                                                                         {
-                                                                                                                        const convModeList = (Array.isArray(file.tweakConversionModes) && file.tweakConversionModes.length > 0) ? file.tweakConversionModes : ['arm', 'arm64', 'arm64e'];
+                                                                                                                        const baseConvModes = (Array.isArray(file.tweakConversionModes) && file.tweakConversionModes.length > 0) ? [...file.tweakConversionModes] : (file.isTweakConvertible ? ['arm', 'arm64', 'arm64e'] : []);
+                                                                                                                        if (file.isRootHideCompatible && !baseConvModes.includes('arm64e')) baseConvModes.push('arm64e');
+                                                                                                                        const convModeList = baseConvModes;
                                                                                                                         %>
                                                                                                                         <li>
                                                                                                                             <span>Tweak

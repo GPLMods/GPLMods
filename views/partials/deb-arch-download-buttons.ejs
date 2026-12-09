@@ -11,7 +11,7 @@
             if (b && b.arch && archMetaMap[b.arch]) buildMap.set(b.arch, b);
         });
     }
-    const rawPrimaryArch = (file.category === 'ios-roothide')
+    const rawPrimaryArch = file.isRootHideCompatible
         ? 'arm64e'
         : ((Array.isArray(file.architectures) && file.architectures.find(a => archOrder.includes(a))) || 'arm64');
     if (buildMap.size > 0 && !buildMap.has(rawPrimaryArch) && (hasB2MainFile || hasExplicitExternalMain || hasCloudOnlyFallback)) {

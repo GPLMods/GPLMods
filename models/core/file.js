@@ -76,7 +76,7 @@ const FileSchema = new Schema({
         default: 'Extract all parts into the same folder and run the installer.'
     },
 
-    category: { type: String, required: function() { return !this.isVariant && this.status !== 'processing' && this.status !== 'draft'; }, enum:['windows', 'android', 'ios-jailed', 'ios-jailbroken', 'ios-roothide', 'wordpress', 'n/a'] },
+    category: { type: String, required: function() { return !this.isVariant && this.status !== 'processing' && this.status !== 'draft'; }, enum:['windows', 'android', 'ios-jailed', 'ios-jailbroken', 'wordpress', 'n/a'] },
     license: {
         type: Schema.Types.ObjectId,
         ref: 'License',
@@ -102,6 +102,7 @@ const FileSchema = new Schema({
     requiresDevMode: { type: Boolean, default: false },
     isTweakConvertible: { type: Boolean, default: false },
     tweakConversionModes: { type: [String], default: [] },
+    isRootHideCompatible: { type: Boolean, default: false },
     requiresDependencies: { type: Boolean, default: false },
     requiresDisableAntivirus: { type: Boolean, default: false },
 

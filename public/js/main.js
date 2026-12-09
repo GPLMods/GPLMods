@@ -752,9 +752,6 @@ function getClientSuggestionPlatformBadge(mod) {
     if (cat === 'ios-jailed' || cat === 'ios-ipa' || cat === 'ipa' || platArr.some(p => p.includes('ipa') || p.includes('jailed'))) {
         return { label: 'iOS (IPA)', color: '#60a5fa', bg: 'rgba(0, 122, 255, 0.15)', border: 'rgba(0, 122, 255, 0.35)' };
     }
-    if (cat === 'ios-roothide' || cat === 'roothide' || platArr.some(p => p.includes('roothide'))) {
-        return { label: 'RootHide (arm64e)', color: '#fb7185', bg: 'rgba(244, 63, 94, 0.16)', border: 'rgba(244, 63, 94, 0.38)' };
-    }
     if (cat === 'ios-jailbroken' || cat === 'ios-deb' || cat === 'deb' || platArr.some(p => p.includes('deb') || p.includes('jailbroken'))) {
         return { label: 'iOS (DEB)', color: '#fb923c', bg: 'rgba(251, 146, 60, 0.15)', border: 'rgba(251, 146, 60, 0.35)' };
     }

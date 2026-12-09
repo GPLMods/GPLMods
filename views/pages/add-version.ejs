@@ -257,7 +257,6 @@
                     'windows': ['x64', 'x86', 'arm64', 'universal'],
                     'ios-jailed': ['arm64', 'arm64e', 'armv7 / armv7s', 'Apple Silicon Mac (arm64)', 'Intel Mac (x86-64)', 'universal'],
                     'ios-jailbroken': ['arm', 'arm64', 'arm64e', 'armv7 / armv7s', 'universal'],
-                    'ios-roothide': ['arm64e', 'arm64', 'arm', 'universal'],
                     'wordpress': ['universal']
                 };
                 const availableArchs = archMap[parentFile.category] || ['universal'];
@@ -293,12 +292,16 @@
                         </label>
                     </div>
                 </div>
-            <% } else if (parentFile.category === 'ios-jailbroken' || parentFile.category === 'ios-roothide') { %>
+            <% } else if (parentFile.category === 'ios-jailbroken') { %>
                 <div class="form-group" style="background: rgba(255, 152, 0, 0.06); padding: 18px; border-radius: 8px; border: 1px solid rgba(255, 152, 0, 0.25);">
                     <h4 style="color: #ff9800; font-size: 0.95em; margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
                         <i class="fas fa-terminal"></i> Jailbreak Compatibility &amp; Conversion
                     </h4>
                     <div style="display: flex; flex-direction: column; gap: 10px;">
+                        <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--white); font-weight: normal; margin-bottom: 0;">
+                            <input type="checkbox" name="isRootHideCompatible" id="isRootHideCompatible" value="true" <%= parentFile.isRootHideCompatible ? 'checked' : '' %> style="accent-color: #fb7185; width: 18px; height: 18px; cursor: pointer;">
+                            <span><strong style="color: #fb7185;">RootHide Compatible (arm64e)</strong> <span style="color: var(--silver); font-size: 0.88em;">(Supports RootHide jailbreak detection bypass and adds convertible arm64e target)</span></span>
+                        </label>
                         <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--white); font-weight: normal; margin-bottom: 0;">
                             <input type="checkbox" name="isTweakConvertible" id="isTweakConvertible" value="true" <%= parentFile.isTweakConvertible ? 'checked' : '' %> style="accent-color: var(--gold); width: 18px; height: 18px; cursor: pointer;">
                             <span><strong>Convertible Tweak</strong> <span style="color: var(--silver); font-size: 0.88em;">(Can be converted between arm / arm64 / arm64e via Derootifier, RootHidePatcher, or Xinam1neAIO)</span></span>
@@ -313,9 +316,24 @@
                                 <input type="checkbox" name="tweakConversionModes" value="arm64" <%= verConvModes.includes('arm64') ? 'checked' : '' %> style="accent-color: var(--gold);"> Rootless (arm64)
                             </label>
                             <label style="display: inline-flex; align-items: center; gap: 5px; cursor: pointer; margin: 0; color: var(--white);">
-                                <input type="checkbox" name="tweakConversionModes" value="arm64e" <%= verConvModes.includes('arm64e') ? 'checked' : '' %> style="accent-color: var(--gold);"> RootHide (arm64e)
+                                <input type="checkbox" name="tweakConversionModes" value="arm64e" <%= (verConvModes.includes('arm64e') || parentFile.isRootHideCompatible) ? 'checked' : '' %> style="accent-color: var(--gold);"> RootHide (arm64e)
                             </label>
                         </div>
+                        <script>
+                            document.addEventListener('DOMContentLoaded', function () {
+                                var rhCheck = document.getElementById('isRootHideCompatible');
+                                var convCheck = document.getElementById('isTweakConvertible');
+                                var arm64eConv = document.querySelector('input[name="tweakConversionModes"][value="arm64e"]');
+                                if (rhCheck) {
+                                    rhCheck.addEventListener('change', function () {
+                                        if (this.checked) {
+                                            if (convCheck) convCheck.checked = true;
+                                            if (arm64eConv) arm64eConv.checked = true;
+                                        }
+                                    });
+                                }
+                            });
+                        </script>
                         <label style="display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--white); font-weight: normal; margin-bottom: 0;">
                             <input type="checkbox" name="requiresDependencies" id="requiresDependencies" value="true" <%= parentFile.requiresDependencies ? 'checked' : '' %> style="accent-color: var(--gold); width: 18px; height: 18px; cursor: pointer;">
                             <span><strong>Requires Dependencies</strong> <span style="color: var(--silver); font-size: 0.88em;">(Requires external tweak dependencies/libraries like Cephei, preferenceloader, etc. to be installed first)</span></span>

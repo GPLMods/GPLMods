@@ -640,7 +640,7 @@
             <% } %>
 
             <!-- 1-Click iOS Installers Preview (If iOS Category) -->
-            <% const isIosCategory = (file.category === 'ios-jailed' || file.category === 'ios-jailbroken' || file.category === 'ios-roothide'); %>
+            <% const isIosCategory = (file.category === 'ios-jailed' || file.category === 'ios-jailbroken'); %>
             <% if (isIosCategory && file.directDownloadUrl) { %>
                 <div class="install-panel" style="background-color: var(--black); border: 1px solid #333; border-radius: 12px; padding: 18px; margin-bottom: 20px; text-align: left;">
                     <h3 style="color: var(--white); font-size: 1.05em; margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
@@ -715,8 +715,17 @@
                         </span>
                     </li>
                 <% } %>
-                <% if (file.isTweakConvertible) {
-                    const prevConvModes = (Array.isArray(file.tweakConversionModes) && file.tweakConversionModes.length > 0) ? file.tweakConversionModes : ['arm', 'arm64', 'arm64e'];
+                <% if (file.isRootHideCompatible) { %>
+                    <li>
+                        <span>RootHide:</span>
+                        <span class="meta-value" style="color: #fb7185; font-weight: 600;">
+                            <i class="fas fa-user-secret" style="margin-right: 4px;"></i> Compatible (arm64e)
+                        </span>
+                    </li>
+                <% } %>
+                <% if (file.isTweakConvertible || file.isRootHideCompatible) {
+                    const prevConvModes = (Array.isArray(file.tweakConversionModes) && file.tweakConversionModes.length > 0) ? [...file.tweakConversionModes] : (file.isTweakConvertible ? ['arm', 'arm64', 'arm64e'] : []);
+                    if (file.isRootHideCompatible && !prevConvModes.includes('arm64e')) prevConvModes.push('arm64e');
                 %>
                     <li>
                         <span>Tweak Conversion:</span>

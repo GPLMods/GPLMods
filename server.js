@@ -3599,7 +3599,7 @@ const renderHomepage = async (req, res) => {
 
         const [androidCouncilRaw, iosCouncilRaw, wpCouncilRaw, winCouncilRaw] = await Promise.all([
             File.find({ ...findQuery, isEditorsChoice: true, category: 'android' }).sort({ updatedAt: -1 }).limit(10),
-            File.find({ ...findQuery, isEditorsChoice: true, category: { $in: ['ios-jailed', 'ios-jailbroken', 'ios-roothide'] } }).sort({ updatedAt: -1 }).limit(10),
+            File.find({ ...findQuery, isEditorsChoice: true, category: { $in: ['ios-jailed', 'ios-jailbroken'] } }).sort({ updatedAt: -1 }).limit(10),
             File.find({ ...findQuery, isEditorsChoice: true, category: 'wordpress' }).sort({ updatedAt: -1 }).limit(10),
             File.find({ ...findQuery, isEditorsChoice: true, category: 'windows' }).sort({ updatedAt: -1 }).limit(10)
         ]);
@@ -3620,7 +3620,7 @@ const renderHomepage = async (req, res) => {
         const editorsChoiceMods = [...androidCouncil, ...iosCouncil, ...wpCouncil, ...winCouncil];
         // --------------------------------------------------------------------------
 
-        const categories = ['android', 'ios-jailed', 'ios-jailbroken', 'ios-roothide', 'wordpress', 'windows'];
+        const categories = ['android', 'ios-jailed', 'ios-jailbroken', 'wordpress', 'windows'];
         const filesByCategory = {};
 
         await Promise.all(categories.map(async (cat) => {
@@ -4695,7 +4695,7 @@ app.get('/admin/editors-choice', ensureAdmin, async (req, res) => {
 
         const [androidRaw, iosRaw, wpRaw, winRaw] = await Promise.all([
             File.find({ ...findQuery, category: 'android' }).sort({ updatedAt: -1 }).lean(),
-            File.find({ ...findQuery, category: { $in: ['ios-jailed', 'ios-jailbroken', 'ios-roothide'] } }).sort({ updatedAt: -1 }).lean(),
+            File.find({ ...findQuery, category: { $in: ['ios-jailed', 'ios-jailbroken'] } }).sort({ updatedAt: -1 }).lean(),
             File.find({ ...findQuery, category: 'wordpress' }).sort({ updatedAt: -1 }).lean(),
             File.find({ ...findQuery, category: 'windows' }).sort({ updatedAt: -1 }).lean()
         ]);
@@ -4743,7 +4743,7 @@ app.get('/api/admin/editors-choice/search', ensureAdmin, async (req, res) => {
         if (platform === 'android') {
             query.category = 'android';
         } else if (platform === 'ios') {
-            query.category = { $in: ['ios-jailed', 'ios-jailbroken', 'ios-roothide'] };
+            query.category = { $in: ['ios-jailed', 'ios-jailbroken'] };
         } else if (platform === 'wordpress') {
             query.category = 'wordpress';
         } else if (platform === 'windows') {
@@ -5202,8 +5202,8 @@ const handleCategoryPage = async (req, res, next) => {
             queryFilter.category = 'android';
             editorCategoryFilter = 'android';
         } else if (rawPlatform === 'ios' || rawPlatform === 'ios-all') {
-            queryFilter.category = { $in: ['ios-jailed', 'ios-jailbroken', 'ios-roothide'] };
-            editorCategoryFilter = { $in: ['ios-jailed', 'ios-jailbroken', 'ios-roothide'] };
+            queryFilter.category = { $in: ['ios-jailed', 'ios-jailbroken'] };
+            editorCategoryFilter = { $in: ['ios-jailed', 'ios-jailbroken'] };
         } else if (rawPlatform === 'ios-jailed' || rawPlatform === 'ipa') {
             queryFilter.category = 'ios-jailed';
             editorCategoryFilter = 'ios-jailed';
@@ -5211,12 +5211,13 @@ const handleCategoryPage = async (req, res, next) => {
             queryFilter.category = 'ios-jailbroken';
             editorCategoryFilter = 'ios-jailbroken';
         } else if (rawPlatform === 'ios-roothide' || rawPlatform === 'roothide' || rawPlatform === 'arm64e') {
+            queryFilter.category = 'ios-jailbroken';
             queryFilter.$or = [
-                { category: 'ios-roothide' },
-                { category: 'ios-jailbroken', architectures: { $in: ['arm64e', 'roothide'] } },
-                { category: 'ios-jailbroken', 'debArchBuilds.arch': 'arm64e' }
+                { isRootHideCompatible: true },
+                { architectures: { $in: ['arm64e', 'roothide'] } },
+                { 'debArchBuilds.arch': 'arm64e' }
             ];
-            editorCategoryFilter = { $in: ['ios-roothide', 'ios-jailbroken'] };
+            editorCategoryFilter = 'ios-jailbroken';
         } else if (rawPlatform === 'wordpress' || rawPlatform === 'wp') {
             queryFilter.category = 'wordpress';
             editorCategoryFilter = 'wordpress';
@@ -7288,9 +7289,9 @@ function getRepoBaseUrl(req) {
 // --- 1. Jailbreak Repo Hub Route ---
 app.get('/jailbreak-repos', async (req, res) => {
     try {
-        // Fetch all live Jailbreak & RootHide tweaks
+        // Fetch all live Jailbreak tweaks
         const jbMods = await File.find({
-            category: { $in: ['ios-jailbroken', 'ios-roothide'] },
+            category: 'ios-jailbroken',
             status: 'live',
             isLatestVersion: true,
             showInRepo: { $ne: false } // Only show mods allowed in repo
@@ -7313,7 +7314,7 @@ app.get('/jailbreak-repos', async (req, res) => {
             const fileObj = { ...file.toObject(), iconUrl };
 
             let placed = false;
-            if (file.category === 'ios-roothide' || allArchs.has('arm64e') || subcat.includes('Roothide') || subcat.includes('RootHide')) {
+            if (file.isRootHideCompatible || allArchs.has('arm64e') || subcat.includes('Roothide') || subcat.includes('RootHide')) {
                 roothide.push(fileObj);
                 placed = true;
             }
@@ -7554,18 +7555,23 @@ app.post('/mods/:id/add-version', ensureAuthenticated, upload.single('modFile'),
         let newRequiresRoot = previousVersion.requiresRoot || false;
         let newRequiresDevMode = previousVersion.requiresDevMode || false;
         let newIsTweakConvertible = previousVersion.isTweakConvertible || false;
+        let newIsRootHideCompatible = previousVersion.isRootHideCompatible || false;
         let newRequiresDependencies = previousVersion.requiresDependencies || false;
         let newRequiresDisableAntivirus = previousVersion.requiresDisableAntivirus || false;
 
-        let newTweakConversionModes = Array.isArray(previousVersion.tweakConversionModes) ? previousVersion.tweakConversionModes : [];
+        let newTweakConversionModes = Array.isArray(previousVersion.tweakConversionModes) ? [...previousVersion.tweakConversionModes] : [];
         if (previousVersion.category === 'android') {
             if (formData.requiresRoot !== undefined) newRequiresRoot = (formData.requiresRoot === 'true' || formData.requiresRoot === true || formData.requiresRoot === 'on');
             if (formData.requiresDevMode !== undefined) newRequiresDevMode = (formData.requiresDevMode === 'true' || formData.requiresDevMode === true || formData.requiresDevMode === 'on');
-        } else if (previousVersion.category === 'ios-jailbroken' || previousVersion.category === 'ios-roothide') {
+        } else if (previousVersion.category === 'ios-jailbroken') {
             if (formData.isTweakConvertible !== undefined) newIsTweakConvertible = (formData.isTweakConvertible === 'true' || formData.isTweakConvertible === true || formData.isTweakConvertible === 'on');
+            if (formData.isRootHideCompatible !== undefined) newIsRootHideCompatible = (formData.isRootHideCompatible === 'true' || formData.isRootHideCompatible === true || formData.isRootHideCompatible === 'on');
             if (formData.tweakConversionModes !== undefined) {
                 const rawConv = formData.tweakConversionModes;
                 newTweakConversionModes = (Array.isArray(rawConv) ? rawConv : [rawConv]).map(v => String(v).trim()).filter(v => ['arm', 'arm64', 'arm64e'].includes(v));
+            }
+            if (newIsRootHideCompatible && newIsTweakConvertible && !newTweakConversionModes.includes('arm64e')) {
+                newTweakConversionModes.push('arm64e');
             }
             if (formData.requiresDependencies !== undefined) newRequiresDependencies = (formData.requiresDependencies === 'true' || formData.requiresDependencies === true || formData.requiresDependencies === 'on');
         } else if (previousVersion.category === 'windows') {
@@ -7635,6 +7641,7 @@ app.post('/mods/:id/add-version', ensureAuthenticated, upload.single('modFile'),
             previousVersion.requiresRoot = newRequiresRoot;
             previousVersion.requiresDevMode = newRequiresDevMode;
             previousVersion.isTweakConvertible = newIsTweakConvertible;
+            previousVersion.isRootHideCompatible = newIsRootHideCompatible;
             previousVersion.tweakConversionModes = newTweakConversionModes;
             previousVersion.requiresDependencies = newRequiresDependencies;
             previousVersion.requiresDisableAntivirus = newRequiresDisableAntivirus;
@@ -7678,6 +7685,7 @@ app.post('/mods/:id/add-version', ensureAuthenticated, upload.single('modFile'),
             requiresRoot: newRequiresRoot,
             requiresDevMode: newRequiresDevMode,
             isTweakConvertible: newIsTweakConvertible,
+            isRootHideCompatible: newIsRootHideCompatible,
             tweakConversionModes: newTweakConversionModes,
             requiresDependencies: newRequiresDependencies,
             requiresDisableAntivirus: newRequiresDisableAntivirus,
@@ -11970,7 +11978,7 @@ app.get('/mods/:id/edit', ensureAuthenticated, async (req, res) => {
 
 async function parseAndUploadDebArchBuilds(req, existingDoc, activeCategory) {
     const cleanCat = String(activeCategory || '').toLowerCase().trim();
-    if (!['ios-jailbroken', 'ios-roothide'].includes(cleanCat)) {
+    if (cleanCat !== 'ios-jailbroken') {
         return Array.isArray(existingDoc && existingDoc.debArchBuilds) ? existingDoc.debArchBuilds : [];
     }
 
@@ -12245,12 +12253,16 @@ app.post('/mods/:id/edit', ensureAuthenticated, upload.fields([
         if (activePlatform === 'android') {
             file.requiresRoot = (formData.requiresRoot === 'true' || formData.requiresRoot === true || formData.requiresRoot === 'on');
             file.requiresDevMode = (formData.requiresDevMode === 'true' || formData.requiresDevMode === true || formData.requiresDevMode === 'on');
-        } else if (activePlatform === 'ios-jailbroken' || activePlatform === 'ios-roothide') {
+        } else if (activePlatform === 'ios-jailbroken') {
             file.isTweakConvertible = (formData.isTweakConvertible === 'true' || formData.isTweakConvertible === true || formData.isTweakConvertible === 'on');
+            file.isRootHideCompatible = (formData.isRootHideCompatible === 'true' || formData.isRootHideCompatible === true || formData.isRootHideCompatible === 'on');
             const rawConv = formData.tweakConversionModes;
             file.tweakConversionModes = rawConv
                 ? (Array.isArray(rawConv) ? rawConv : [rawConv]).map(v => String(v).trim()).filter(v => ['arm', 'arm64', 'arm64e'].includes(v))
                 : [];
+            if (file.isRootHideCompatible && file.isTweakConvertible && !file.tweakConversionModes.includes('arm64e')) {
+                file.tweakConversionModes.push('arm64e');
+            }
             file.requiresDependencies = (formData.requiresDependencies === 'true' || formData.requiresDependencies === true || formData.requiresDependencies === 'on');
             file.debArchBuilds = await parseAndUploadDebArchBuilds(req, file, activePlatform);
             if (Array.isArray(file.debArchBuilds) && file.debArchBuilds.length > 0) {
@@ -12737,6 +12749,7 @@ app.post('/upload-finalize/:fileId', ensureAuthenticated, upload.fields([
         let requiresRoot = false;
         let requiresDevMode = false;
         let isTweakConvertible = false;
+        let isRootHideCompatible = false;
         let tweakConversionModes = [];
         let requiresDependencies = false;
         let requiresDisableAntivirus = false;
@@ -12746,12 +12759,16 @@ app.post('/upload-finalize/:fileId', ensureAuthenticated, upload.fields([
         if (effectivePlatform === 'android') {
             requiresRoot = (formData.requiresRoot === 'true' || formData.requiresRoot === true || formData.requiresRoot === 'on');
             requiresDevMode = (formData.requiresDevMode === 'true' || formData.requiresDevMode === true || formData.requiresDevMode === 'on');
-        } else if (effectivePlatform === 'ios-jailbroken' || effectivePlatform === 'ios-roothide') {
+        } else if (effectivePlatform === 'ios-jailbroken') {
             isTweakConvertible = (formData.isTweakConvertible === 'true' || formData.isTweakConvertible === true || formData.isTweakConvertible === 'on');
+            isRootHideCompatible = (formData.isRootHideCompatible === 'true' || formData.isRootHideCompatible === true || formData.isRootHideCompatible === 'on');
             const rawConv = formData.tweakConversionModes;
             tweakConversionModes = rawConv
                 ? (Array.isArray(rawConv) ? rawConv : [rawConv]).map(v => String(v).trim()).filter(v => ['arm', 'arm64', 'arm64e'].includes(v))
                 : [];
+            if (isRootHideCompatible && isTweakConvertible && !tweakConversionModes.includes('arm64e')) {
+                tweakConversionModes.push('arm64e');
+            }
             requiresDependencies = (formData.requiresDependencies === 'true' || formData.requiresDependencies === true || formData.requiresDependencies === 'on');
             debArchBuilds = await parseAndUploadDebArchBuilds(req, fileToUpdate, effectivePlatform);
             if (Array.isArray(debArchBuilds) && debArchBuilds.length > 0) {
@@ -12793,6 +12810,7 @@ app.post('/upload-finalize/:fileId', ensureAuthenticated, upload.fields([
             requiresRoot,
             requiresDevMode,
             isTweakConvertible,
+            isRootHideCompatible,
             tweakConversionModes,
             requiresDependencies,
             requiresDisableAntivirus,
@@ -13735,15 +13753,6 @@ function getSuggestionPlatformBadge(category, platforms) {
             color: '#60a5fa',
             bg: 'rgba(0, 122, 255, 0.15)',
             border: 'rgba(0, 122, 255, 0.35)'
-        };
-    }
-    if (cat === 'ios-roothide' || cat === 'roothide' || platArr.some(p => p.includes('roothide'))) {
-        return {
-            label: 'RootHide (arm64e)',
-            className: 'platform-ios-roothide',
-            color: '#fb7185',
-            bg: 'rgba(244, 63, 94, 0.16)',
-            border: 'rgba(244, 63, 94, 0.38)'
         };
     }
     if (cat === 'ios-jailbroken' || cat === 'ios-deb' || cat === 'deb' || platArr.some(p => p.includes('deb') || p.includes('jailbroken'))) {
@@ -20312,15 +20321,15 @@ app.get('/ios-repo/Icon.png', (req, res) => res.redirect('/images/icon-512x512.p
 async function generateIosPackages(req) {
     const repoBaseUrl = getRepoBaseUrl(req);
 
-    // Fetch ALL live versions of iOS jailbroken & RootHide mods
+    // Fetch ALL live versions of iOS jailbroken mods
     const allJbMods = await File.find({
-        category: { $in: ['ios-jailbroken', 'ios-roothide'] },
+        category: 'ios-jailbroken',
         status: 'live',
         showInRepo: { $ne: false }
     }).sort({ createdAt: -1 });
 
-    const toAptArch = (archStr, category) => {
-        if (archStr === 'arm64e' || category === 'ios-roothide') return 'iphoneos-arm64e';
+    const toAptArch = (archStr, isRootHide) => {
+        if (archStr === 'arm64e' || isRootHide) return 'iphoneos-arm64e';
         if (archStr === 'arm64') return 'iphoneos-arm64';
         return 'iphoneos-arm';
     };
@@ -20341,7 +20350,7 @@ async function generateIosPackages(req) {
                 packagesText += `Package: ${bundleId}\n`;
                 packagesText += `Name: ${mod.name}\n`;
                 packagesText += `Version: ${mod.version}\n`;
-                packagesText += `Architecture: ${toAptArch(b.arch, mod.category)}\n`;
+                packagesText += `Architecture: ${toAptArch(b.arch, mod.isRootHideCompatible)}\n`;
                 packagesText += `Maintainer: ${mod.developer || 'GPL Mods Team'} <admin@gplmods.webredirect.org>\n`;
                 packagesText += `Author: ${mod.uploader}\n`;
                 packagesText += `Section: Tweaks\n`;
@@ -20358,7 +20367,7 @@ async function generateIosPackages(req) {
         const downloadUrl = mod.externalDownloadUrl || (mod.fileKey ? `${repoBaseUrl}/download-file/${mod._id}` : null);
         if (!downloadUrl) continue;
 
-        let aptArch = mod.category === 'ios-roothide' ? 'iphoneos-arm64e' : 'iphoneos-arm';
+        let aptArch = mod.isRootHideCompatible ? 'iphoneos-arm64e' : 'iphoneos-arm';
         if (mod.architectures && mod.architectures.includes('arm64e')) aptArch = 'iphoneos-arm64e';
         else if (mod.architectures && mod.architectures.includes('arm64')) aptArch = 'iphoneos-arm64';
 
@@ -20410,7 +20419,7 @@ app.get('/ios-repo/sileo-info.json', async (req, res) => {
         // 1. Fetch data to populate the home screen
         // Get Editors Choice for the Featured Banner
         const featuredMods = await File.find({
-            category: { $in: ['ios-jailbroken', 'ios-roothide'] },
+            category: 'ios-jailbroken',
             status: 'live',
             isLatestVersion: true,
             isEditorsChoice: true
@@ -20418,7 +20427,7 @@ app.get('/ios-repo/sileo-info.json', async (req, res) => {
 
         // Get Most Downloaded for "Hot Right Now"
         const hotMods = await File.find({
-            category: { $in: ['ios-jailbroken', 'ios-roothide'] },
+            category: 'ios-jailbroken',
             status: 'live',
             isLatestVersion: true
         }).sort({ downloads: -1 }).limit(6);
@@ -21415,7 +21424,7 @@ async function resolveGplModsUrl(rawUrl) {
 
         if (slug) {
             const query = { isVariant: { $ne: true } };
-            if (cat && ['android', 'windows', 'ios-jailed', 'ios-jailbroken', 'ios-roothide', 'wordpress'].includes(cat.toLowerCase())) {
+            if (cat && ['android', 'windows', 'ios-jailed', 'ios-jailbroken', 'wordpress'].includes(cat.toLowerCase())) {
                 query.category = cat.toLowerCase();
             }
             query.slug = slug.toLowerCase();
