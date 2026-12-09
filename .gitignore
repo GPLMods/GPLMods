@@ -2,7 +2,7 @@
 node_modules/
 scratch_edge_prof/
 scratch_edge_mb/
-
+GPLMODS ROW/
 # Environment variables file
 .env
 .env.txt
