@@ -7566,6 +7566,8 @@ app.post('/mods/:id/add-version', ensureAuthenticated, upload.single('modFile'),
         } else if (previousVersion.category === 'ios-jailbroken') {
             if (formData.isTweakConvertible !== undefined) newIsTweakConvertible = (formData.isTweakConvertible === 'true' || formData.isTweakConvertible === true || formData.isTweakConvertible === 'on');
             if (formData.isRootHideCompatible !== undefined) newIsRootHideCompatible = (formData.isRootHideCompatible === 'true' || formData.isRootHideCompatible === true || formData.isRootHideCompatible === 'on');
+            const submittedArchs = formData.architectures ? (Array.isArray(formData.architectures) ? formData.architectures : [formData.architectures]) : (previousVersion.architectures || []);
+            if (submittedArchs.includes('arm64e')) newIsRootHideCompatible = true;
             if (formData.tweakConversionModes !== undefined) {
                 const rawConv = formData.tweakConversionModes;
                 newTweakConversionModes = (Array.isArray(rawConv) ? rawConv : [rawConv]).map(v => String(v).trim()).filter(v => ['arm', 'arm64', 'arm64e'].includes(v));
@@ -11985,17 +11987,21 @@ async function parseAndUploadDebArchBuilds(req, existingDoc, activeCategory) {
     const formData = req.body || {};
     const filesObj = req.files || {};
     const existingList = Array.isArray(existingDoc && existingDoc.debArchBuilds) ? existingDoc.debArchBuilds : [];
+    const primaryDebArch = ['arm', 'arm64', 'arm64e'].includes(String(formData.primaryDebArch || '').trim())
+        ? String(formData.primaryDebArch).trim()
+        : (['arm', 'arm64', 'arm64e'].includes(String(existingDoc && existingDoc.primaryDebArch || '').trim()) ? existingDoc.primaryDebArch : '');
     const archDefs = [
-        { key: 'arm', label: 'ARM (Rootful)' },
-        { key: 'arm64', label: 'ARM64 (Rootless)' },
-        { key: 'arm64e', label: 'ARM64e (RootHide)' }
+        { key: 'arm', label: 'arm (Rootful)' },
+        { key: 'arm64', label: 'arm64 (Rootless)' },
+        { key: 'arm64e', label: 'arm64e (RootHide)' }
     ];
     const nextBuilds = [];
 
     for (const def of archDefs) {
         const arch = def.key;
         const prev = existingList.find(b => b && b.arch === arch) || null;
-        const uploadedArr = filesObj[`debFile_${arch}`];
+        const isPrimaryArchCard = Boolean(primaryDebArch && arch === primaryDebArch && existingDoc && existingDoc.fileKey && existingDoc.fileKey !== 'external-link');
+        const uploadedArr = isPrimaryArchCard ? null : filesObj[`debFile_${arch}`];
         const uploadedFile = Array.isArray(uploadedArr) && uploadedArr.length > 0 ? uploadedArr[0] : null;
         const removeFile = formData[`debRemoveFile_${arch}`] === 'true';
         const extUrl = normalizeSingleValue(formData[`debExternalUrl_${arch}`]) || '';
@@ -12256,19 +12262,24 @@ app.post('/mods/:id/edit', ensureAuthenticated, upload.fields([
         } else if (activePlatform === 'ios-jailbroken') {
             file.isTweakConvertible = (formData.isTweakConvertible === 'true' || formData.isTweakConvertible === true || formData.isTweakConvertible === 'on');
             file.isRootHideCompatible = (formData.isRootHideCompatible === 'true' || formData.isRootHideCompatible === true || formData.isRootHideCompatible === 'on');
+            const cleanPrimaryDeb = ['arm', 'arm64', 'arm64e'].includes(String(formData.primaryDebArch || '').trim()) ? String(formData.primaryDebArch).trim() : '';
+            if (cleanPrimaryDeb) file.primaryDebArch = cleanPrimaryDeb;
             const rawConv = formData.tweakConversionModes;
             file.tweakConversionModes = rawConv
                 ? (Array.isArray(rawConv) ? rawConv : [rawConv]).map(v => String(v).trim()).filter(v => ['arm', 'arm64', 'arm64e'].includes(v))
                 : [];
-            if (file.isRootHideCompatible && file.isTweakConvertible && !file.tweakConversionModes.includes('arm64e')) {
-                file.tweakConversionModes.push('arm64e');
-            }
             file.requiresDependencies = (formData.requiresDependencies === 'true' || formData.requiresDependencies === true || formData.requiresDependencies === 'on');
             file.debArchBuilds = await parseAndUploadDebArchBuilds(req, file, activePlatform);
             if (Array.isArray(file.debArchBuilds) && file.debArchBuilds.length > 0) {
                 const archSet = new Set(Array.isArray(file.architectures) ? file.architectures : []);
                 file.debArchBuilds.forEach(b => archSet.add(b.arch));
                 file.architectures = Array.from(archSet);
+            }
+            if ((Array.isArray(file.architectures) && file.architectures.includes('arm64e')) || file.primaryDebArch === 'arm64e') {
+                file.isRootHideCompatible = true;
+            }
+            if (file.isRootHideCompatible && file.isTweakConvertible && !file.tweakConversionModes.includes('arm64e')) {
+                file.tweakConversionModes.push('arm64e');
             }
         } else if (activePlatform === 'windows') {
             file.requiresDisableAntivirus = (formData.requiresDisableAntivirus === 'true' || formData.requiresDisableAntivirus === true || formData.requiresDisableAntivirus === 'on');
@@ -12750,6 +12761,9 @@ app.post('/upload-finalize/:fileId', ensureAuthenticated, upload.fields([
         let requiresDevMode = false;
         let isTweakConvertible = false;
         let isRootHideCompatible = false;
+        let primaryDebArch = ['arm', 'arm64', 'arm64e'].includes(String(formData.primaryDebArch || '').trim())
+            ? String(formData.primaryDebArch).trim()
+            : (fileToUpdate.primaryDebArch || '');
         let tweakConversionModes = [];
         let requiresDependencies = false;
         let requiresDisableAntivirus = false;
@@ -12766,9 +12780,6 @@ app.post('/upload-finalize/:fileId', ensureAuthenticated, upload.fields([
             tweakConversionModes = rawConv
                 ? (Array.isArray(rawConv) ? rawConv : [rawConv]).map(v => String(v).trim()).filter(v => ['arm', 'arm64', 'arm64e'].includes(v))
                 : [];
-            if (isRootHideCompatible && isTweakConvertible && !tweakConversionModes.includes('arm64e')) {
-                tweakConversionModes.push('arm64e');
-            }
             requiresDependencies = (formData.requiresDependencies === 'true' || formData.requiresDependencies === true || formData.requiresDependencies === 'on');
             debArchBuilds = await parseAndUploadDebArchBuilds(req, fileToUpdate, effectivePlatform);
             if (Array.isArray(debArchBuilds) && debArchBuilds.length > 0) {
@@ -12776,6 +12787,12 @@ app.post('/upload-finalize/:fileId', ensureAuthenticated, upload.fields([
                 debArchBuilds.forEach(b => archSet.add(b.arch));
                 archData.length = 0;
                 archData.push(...archSet);
+            }
+            if ((Array.isArray(archData) && archData.includes('arm64e')) || primaryDebArch === 'arm64e') {
+                isRootHideCompatible = true;
+            }
+            if (isRootHideCompatible && isTweakConvertible && !tweakConversionModes.includes('arm64e')) {
+                tweakConversionModes.push('arm64e');
             }
         } else if (effectivePlatform === 'windows') {
             requiresDisableAntivirus = (formData.requiresDisableAntivirus === 'true' || formData.requiresDisableAntivirus === true || formData.requiresDisableAntivirus === 'on');
@@ -12811,6 +12828,7 @@ app.post('/upload-finalize/:fileId', ensureAuthenticated, upload.fields([
             requiresDevMode,
             isTweakConvertible,
             isRootHideCompatible,
+            primaryDebArch,
             tweakConversionModes,
             requiresDependencies,
             requiresDisableAntivirus,
@@ -20333,28 +20351,58 @@ async function generateIosPackages(req) {
         if (archStr === 'arm64') return 'iphoneos-arm64';
         return 'iphoneos-arm';
     };
+    const toArchEnvSuffix = (aptOrShortArch) => {
+        if (aptOrShortArch === 'arm64e' || aptOrShortArch === 'iphoneos-arm64e') return 'arm64e (RootHide)';
+        if (aptOrShortArch === 'arm64' || aptOrShortArch === 'iphoneos-arm64') return 'arm64 (Rootless)';
+        return 'arm (Rootful)';
+    };
+    const toIdToken = (archStr) => {
+        if (archStr === 'arm64e' || archStr === 'iphoneos-arm64e') return 'arm64e-roothide';
+        if (archStr === 'arm64' || archStr === 'iphoneos-arm64') return 'arm64-rootless';
+        return 'arm-rootful';
+    };
 
     let packagesText = '';
 
     for (const mod of allJbMods) {
         const parentDoc = (!mod.isLatestVersion && mod.parentFile) ? await File.findById(mod.parentFile) : null;
         const baseModName = (parentDoc && parentDoc.name) ? parentDoc.name : mod.name;
-        const bundleId = `com.gplmods.${(mod.slug || baseModName).toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+        const rawPkgBase = (mod.iosPackageId && String(mod.iosPackageId).trim())
+            ? String(mod.iosPackageId).trim().toLowerCase().replace(/[^a-z0-9+.-]/g, '')
+            : `com.gplmods.${(mod.slug || baseModName).toLowerCase().replace(/[^a-z0-9]/g, '')}`;
         const cleanDesc = (mod.modDescription || 'No description').replace(/<[^>]*>?/gm, '').substring(0, 150).replace(/\n/g, ' ');
 
-        const multiBuilds = Array.isArray(mod.debArchBuilds) ? mod.debArchBuilds.filter(b => b && (b.fileKey || b.externalDownloadUrl)) : [];
+        const multiBuilds = Array.isArray(mod.debArchBuilds) ? mod.debArchBuilds.filter(b => b && (b.fileKey || b.externalDownloadUrl || b.directDownloadUrl)) : [];
+        const hasMainFileSource = Boolean(mod.externalDownloadUrl || (mod.fileKey && mod.fileKey !== 'external-link'));
+        const effectivePrimaryArch = ['arm', 'arm64', 'arm64e'].includes(mod.primaryDebArch)
+            ? mod.primaryDebArch
+            : (mod.isRootHideCompatible ? 'arm64e' : ((Array.isArray(mod.architectures) && mod.architectures.find(a => ['arm', 'arm64', 'arm64e'].includes(a))) || 'arm64'));
+
         if (multiBuilds.length > 0) {
-            for (const b of multiBuilds) {
-                const buildUrl = b.externalDownloadUrl || (b.fileKey ? `${repoBaseUrl}/download-file/${mod._id}?arch=${encodeURIComponent(b.arch)}` : null);
+            const repoEntries = [...multiBuilds];
+            if (hasMainFileSource && !repoEntries.some(b => b.arch === effectivePrimaryArch)) {
+                repoEntries.push({
+                    arch: effectivePrimaryArch,
+                    fileKey: mod.fileKey,
+                    fileSize: mod.fileSize,
+                    externalDownloadUrl: mod.externalDownloadUrl || mod.directDownloadUrl || '',
+                    _isPrimary: true
+                });
+            }
+            for (const b of repoEntries) {
+                const buildUrl = b.externalDownloadUrl || (b.fileKey ? `${repoBaseUrl}/download-file/${mod._id}${b._isPrimary ? '' : `?arch=${encodeURIComponent(b.arch)}`}` : null);
                 if (!buildUrl) continue;
-                packagesText += `Package: ${bundleId}\n`;
-                packagesText += `Name: ${mod.name}\n`;
+                const aptArch = toAptArch(b.arch, b.arch === 'arm64e');
+                const envSuffix = toArchEnvSuffix(b.arch);
+                const pkgId = `${rawPkgBase}.${toIdToken(b.arch)}`;
+                packagesText += `Package: ${pkgId}\n`;
+                packagesText += `Name: ${mod.name} [${envSuffix}]\n`;
                 packagesText += `Version: ${mod.version}\n`;
-                packagesText += `Architecture: ${toAptArch(b.arch, mod.isRootHideCompatible)}\n`;
+                packagesText += `Architecture: ${aptArch}\n`;
                 packagesText += `Maintainer: ${mod.developer || 'GPL Mods Team'} <admin@gplmods.webredirect.org>\n`;
                 packagesText += `Author: ${mod.uploader}\n`;
                 packagesText += `Section: Tweaks\n`;
-                packagesText += `Description: ${cleanDesc}...\n`;
+                packagesText += `Description: [${envSuffix}] ${cleanDesc}...\n`;
                 packagesText += `Icon: ${repoBaseUrl}/api/icon/${mod._id}\n`;
                 packagesText += `Depiction: ${repoBaseUrl}/${mod.category}/${mod.slug || mod._id}\n`;
                 packagesText += `SileoDepiction: ${repoBaseUrl}/ios-repo/depiction/${mod._id}.json\n`;
@@ -20367,18 +20415,20 @@ async function generateIosPackages(req) {
         const downloadUrl = mod.externalDownloadUrl || (mod.fileKey ? `${repoBaseUrl}/download-file/${mod._id}` : null);
         if (!downloadUrl) continue;
 
-        let aptArch = mod.isRootHideCompatible ? 'iphoneos-arm64e' : 'iphoneos-arm';
+        let aptArch = toAptArch(effectivePrimaryArch, mod.isRootHideCompatible);
         if (mod.architectures && mod.architectures.includes('arm64e')) aptArch = 'iphoneos-arm64e';
-        else if (mod.architectures && mod.architectures.includes('arm64')) aptArch = 'iphoneos-arm64';
+        else if (mod.architectures && mod.architectures.includes('arm64') && !mod.isRootHideCompatible) aptArch = 'iphoneos-arm64';
+        else if (mod.architectures && mod.architectures.includes('arm') && !mod.architectures.includes('arm64') && !mod.isRootHideCompatible) aptArch = 'iphoneos-arm';
+        const singleEnvSuffix = toArchEnvSuffix(aptArch);
 
-        packagesText += `Package: ${bundleId}\n`;
-        packagesText += `Name: ${mod.name}\n`;
+        packagesText += `Package: ${rawPkgBase}.${toIdToken(aptArch)}\n`;
+        packagesText += `Name: ${mod.name} [${singleEnvSuffix}]\n`;
         packagesText += `Version: ${mod.version}\n`;
         packagesText += `Architecture: ${aptArch}\n`;
         packagesText += `Maintainer: ${mod.developer || 'GPL Mods Team'} <admin@gplmods.webredirect.org>\n`;
         packagesText += `Author: ${mod.uploader}\n`;
         packagesText += `Section: Tweaks\n`;
-        packagesText += `Description: ${cleanDesc}...\n`;
+        packagesText += `Description: [${singleEnvSuffix}] ${cleanDesc}...\n`;
         packagesText += `Icon: ${repoBaseUrl}/api/icon/${mod._id}\n`;
         // Point depictions to the specific version ID
         packagesText += `Depiction: ${repoBaseUrl}/${mod.category}/${mod.slug || mod._id}\n`;

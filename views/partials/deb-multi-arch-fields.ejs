@@ -1,40 +1,77 @@
 <%
     const debArchDefs = [
-        { key: 'arm', title: 'ARM (Rootful)', subtitle: 'Legacy & Rootful Jailbreaks (/)', accent: '#ff9800', icon: 'fas fa-hdd' },
-        { key: 'arm64', title: 'ARM64 (Rootless)', subtitle: 'Modern Rootless Jailbreaks (/var/jb)', accent: '#38bdf8', icon: 'fas fa-shield-alt' },
-        { key: 'arm64e', title: 'ARM64e (RootHide)', subtitle: 'Anti-JB Detection RootHide Environment', accent: '#fb7185', icon: 'fas fa-user-secret' }
+        { key: 'arm', title: 'arm (Rootful)', subtitle: 'Rootful tweak — Legacy & Rootful Jailbreaks (/)', accent: '#ff9800', icon: 'fas fa-hdd' },
+        { key: 'arm64', title: 'arm64 (Rootless)', subtitle: 'Rootless tweak — Dopamine / Palera1n (/var/jb) • Most convertible to Rootful', accent: '#38bdf8', icon: 'fas fa-shield-alt' },
+        { key: 'arm64e', title: 'arm64e (RootHide)', subtitle: 'RootHide by default — Anti-JB detection (arm64e structure only)', accent: '#fb7185', icon: 'fas fa-user-secret' }
     ];
     const existingDebBuilds = Array.isArray(file && file.debArchBuilds) ? file.debArchBuilds : [];
     const showDebArchPanel = Boolean(file && file.category === 'ios-jailbroken');
+    const hasPrimaryB2File = Boolean(file && file.fileKey && file.fileKey !== 'external-link');
+    const validDebArches = ['arm', 'arm64', 'arm64e'];
+    const rawPrimaryName = String((file && file.originalFilename) || '').toLowerCase();
+    let initialPrimaryDebArch = (file && validDebArches.includes(file.primaryDebArch)) ? file.primaryDebArch : '';
+    if (!initialPrimaryDebArch && hasPrimaryB2File) {
+        if (/arm64e|roothide/.test(rawPrimaryName)) initialPrimaryDebArch = 'arm64e';
+        else if (/arm64|rootless/.test(rawPrimaryName)) initialPrimaryDebArch = 'arm64';
+        else if (/iphoneos-arm(?![0-9])|rootful|[_.-]arm(?:\.|$)/.test(rawPrimaryName)) initialPrimaryDebArch = 'arm';
+        else if (file && file.isRootHideCompatible) initialPrimaryDebArch = 'arm64e';
+        else if (file && Array.isArray(file.architectures)) {
+            const foundArch = file.architectures.find(a => validDebArches.includes(a));
+            if (foundArch) initialPrimaryDebArch = foundArch;
+        }
+        if (!initialPrimaryDebArch) initialPrimaryDebArch = 'arm64';
+    }
     function getDebCloudIcon(providerName, url) {
         const str = `${providerName || ''} ${url || ''}`.toLowerCase();
+        if (str.includes('proton')) return '/images/cloud/proton-drive.svg';
+        if (str.includes('onedrive') || str.includes('1drv.ms')) return '/images/cloud/onedrive.svg';
+        if (str.includes('dropbox')) return '/images/cloud/dropbox.svg';
+        if (/(?:^|\/\/|\.)box\.com/i.test(str) || /\bbox\b/.test(str)) return '/images/cloud/box.svg';
         if (str.includes('mega')) return '/images/cloud/mega.svg';
         if (str.includes('drive') || str.includes('google')) return '/images/cloud/google-drive.svg';
         if (str.includes('mediafire')) return '/images/cloud/mediafire.svg';
         if (str.includes('dropbox')) return '/images/cloud/dropbox.svg';
-        if (str.includes('1fichier')) return '/images/cloud/1fichier.svg';
-        if (str.includes('yandex')) return '/images/cloud/yandex.svg';
-        return '/images/cloud/cloud.svg';
+        return '';
     }
 %>
 
 <div class="form-group" id="deb-multi-arch-panel"
+    data-has-primary-b2="<%= hasPrimaryB2File ? 'true' : 'false' %>"
     style="display: <%= showDebArchPanel ? 'block' : 'none' %>; background: rgba(255, 152, 0, 0.06); padding: 20px; border-radius: 12px; border: 1px solid rgba(255, 152, 0, 0.35); margin-bottom: 25px; width: 100%; box-sizing: border-box;">
     <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px;">
         <h3 style="margin: 0; color: var(--white); font-size: 1.05em; display: flex; align-items: center; gap: 8px;">
-            <img src="/images/cloud/cloud.svg" alt="Cloud" style="width: 18px; height: 18px;">
-            Multi-Architecture iOS DEB Builds (ARM / ARM64 / ARM64e)
+            <i class="fas fa-microchip" style="color: #ff9800;"></i>
+            Multi-Architecture iOS DEB Builds (arm Rootful / arm64 Rootless / arm64e RootHide)
         </h3>
         <span style="font-size: 0.78em; color: var(--gold); background: rgba(255, 215, 0, 0.1); border: 1px solid rgba(255, 215, 0, 0.35); padding: 3px 10px; border-radius: 999px; font-weight: 600;">Optional Multi-Arch</span>
     </div>
-    <p style="font-size: 0.85em; color: var(--silver); margin: 0 0 16px; line-height: 1.5;">
-        Upload or attach dedicated <strong style="color: var(--white);">.deb</strong> files and cloud mirrors per jailbreak architecture. Enabled architectures render up to <strong style="color: var(--gold);">3 separate download buttons</strong> on the mod page with their own cloud mirror links.
+    <p style="font-size: 0.85em; color: var(--silver); margin: 0 0 14px; line-height: 1.5;">
+        <strong style="color: #fb7185;">arm64e</strong> tweaks are RootHide by default, <strong style="color: #38bdf8;">arm64</strong> tweaks are Rootless (most convertible to Rootful), and <strong style="color: #ff9800;">arm</strong> tweaks are Rootful. Each enabled architecture shows its own dedicated download button &amp; repo entry.
     </p>
+
+    <% if (hasPrimaryB2File) { %>
+        <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.35); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px;">
+            <div style="font-size: 0.84em; color: #86efac; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <i class="fas fa-check-circle"></i>
+                <span>Primary .deb Already Uploaded: <strong style="color: var(--white);"><%= file.originalFilename || file.fileKey %></strong></span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+                <label for="primaryDebArch" style="font-size: 0.8em; color: var(--silver); margin: 0; white-space: nowrap;">Uploaded File Arch:</label>
+                <select id="primaryDebArch" name="primaryDebArch" style="background: rgba(12, 13, 18, 0.95); color: var(--white); border: 1px solid rgba(34, 197, 94, 0.45); border-radius: 6px; padding: 5px 10px; font-size: 0.82em; width: auto; margin: 0;">
+                    <option value="arm" <%= initialPrimaryDebArch === 'arm' ? 'selected' : '' %>>arm (Rootful)</option>
+                    <option value="arm64" <%= initialPrimaryDebArch === 'arm64' ? 'selected' : '' %>>arm64 (Rootless)</option>
+                    <option value="arm64e" <%= initialPrimaryDebArch === 'arm64e' ? 'selected' : '' %>>arm64e (RootHide)</option>
+                </select>
+            </div>
+        </div>
+    <% } %>
 
     <div style="display: flex; flex-direction: column; gap: 14px;">
         <% debArchDefs.forEach(def => {
             const matchedBuild = existingDebBuilds.find(b => b && b.arch === def.key) || null;
-            const isEnabled = Boolean(matchedBuild && (matchedBuild.fileKey || matchedBuild.externalDownloadUrl || matchedBuild.directDownloadUrl || (matchedBuild.alternativeLinks && matchedBuild.alternativeLinks.length > 0)));
+            const isPrimaryArchCard = Boolean(hasPrimaryB2File && initialPrimaryDebArch === def.key);
+            const hasStoredBuildFile = Boolean(matchedBuild && matchedBuild.fileKey);
+            const isEnabled = Boolean(isPrimaryArchCard || (matchedBuild && (matchedBuild.fileKey || matchedBuild.externalDownloadUrl || matchedBuild.directDownloadUrl || (matchedBuild.alternativeLinks && matchedBuild.alternativeLinks.length > 0))));
             const altMirrors = (matchedBuild && Array.isArray(matchedBuild.alternativeLinks)) ? matchedBuild.alternativeLinks : [];
         %>
             <div class="deb-arch-card" id="deb-arch-card-<%= def.key %>" style="background: rgba(12, 13, 18, 0.88); border: 1px solid <%= def.accent %>55; border-left: 4px solid <%= def.accent %>; border-radius: 10px; padding: 14px 16px;">
@@ -50,36 +87,51 @@
                             <span style="display: block; font-size: 0.8em; color: var(--silver);"><%= def.subtitle %></span>
                         </span>
                     </span>
-                    <span style="font-size: 0.74em; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: <%= def.accent %>22; color: <%= def.accent %>; border: 1px solid <%= def.accent %>66; flex-shrink: 0;">
-                        <%= def.key.toUpperCase() %>
+                    <span style="display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                        <span class="deb-already-uploaded-pill" id="deb-uploaded-pill-<%= def.key %>" style="display: <%= (isPrimaryArchCard || hasStoredBuildFile) ? 'inline-flex' : 'none' %>; align-items: center; gap: 4px; font-size: 0.72em; font-weight: 700; padding: 3px 8px; border-radius: 999px; background: rgba(34, 197, 94, 0.16); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.4);">
+                            <i class="fas fa-check"></i> Uploaded
+                        </span>
+                        <span style="font-size: 0.74em; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: <%= def.accent %>22; color: <%= def.accent %>; border: 1px solid <%= def.accent %>66;">
+                            <%= def.key %>
+                        </span>
                     </span>
                 </label>
 
                 <div class="deb-arch-body" id="deb-arch-body-<%= def.key %>" style="display: <%= isEnabled ? 'block' : 'none' %>; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,0.08);">
-                    <% if (matchedBuild && matchedBuild.fileKey) { %>
-                        <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.35); border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; font-size: 0.82em;">
+                    <% if (hasPrimaryB2File) { %>
+                        <div class="deb-primary-arch-banner" id="deb-primary-banner-<%= def.key %>"
+                            style="display: <%= isPrimaryArchCard ? 'flex' : 'none' %>; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; background: rgba(34, 197, 94, 0.12); border: 1px solid rgba(34, 197, 94, 0.4); border-radius: 8px; padding: 10px 12px; margin-bottom: 10px; font-size: 0.83em;">
+                            <span style="color: #86efac; display: inline-flex; align-items: center; gap: 7px;">
+                                <i class="fas fa-check-circle"></i>
+                                <span><strong><%= def.title %></strong> is already satisfied by your primary uploaded .deb (<strong><%= file.originalFilename || file.fileKey %></strong><%= file.fileSize ? ` • ${(file.fileSize / (1024 * 1024)).toFixed(2)} MB` : '' %>). No re-upload needed.</span>
+                            </span>
+                        </div>
+                    <% } %>
+
+                    <% if (hasStoredBuildFile) { %>
+                        <div class="deb-stored-file-banner" id="deb-stored-banner-<%= def.key %>" style="display: <%= isPrimaryArchCard ? 'none' : 'flex' %>; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.35); border-radius: 8px; padding: 8px 12px; margin-bottom: 10px; font-size: 0.82em;">
                             <span style="color: #86efac; display: inline-flex; align-items: center; gap: 6px;">
-                                <img src="/images/cloud/cloud.svg" alt="GPLCloud" style="width: 15px; height: 15px;">
-                                Stored <%= def.key.toUpperCase() %> File: <strong><%= matchedBuild.originalFilename || matchedBuild.fileKey %></strong>
+                                <i class="fas fa-check-circle"></i>
+                                Stored <%= def.key %> File: <strong><%= matchedBuild.originalFilename || matchedBuild.fileKey %></strong>
                                 <% if (matchedBuild.fileSize) { %> (<%= (matchedBuild.fileSize / (1024 * 1024)).toFixed(2) %> MB)<% } %>
                             </span>
                             <label style="display: inline-flex; align-items: center; gap: 5px; color: #fca5a5; cursor: pointer; margin: 0; font-size: 0.9em;">
-                                <input type="checkbox" name="debRemoveFile_<%= def.key %>" value="true" style="accent-color: #ef4444;"> Remove uploaded file
+                                <input type="checkbox" class="deb-remove-file-cb" data-arch="<%= def.key %>" name="debRemoveFile_<%= def.key %>" value="true" style="accent-color: #ef4444;"> Remove uploaded file
                             </label>
                         </div>
                     <% } %>
 
                     <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 12px;">
-                        <div>
+                        <div class="deb-file-upload-box" id="deb-file-upload-box-<%= def.key %>" data-has-stored="<%= hasStoredBuildFile ? 'true' : 'false' %>" style="display: <%= (isPrimaryArchCard || hasStoredBuildFile) ? 'none' : 'block' %>;">
                             <label for="debFile_<%= def.key %>" style="font-size: 0.82em; color: var(--silver); display: flex; align-items: center; gap: 6px; margin-bottom: 5px;">
-                                <img src="/images/cloud/cloud.svg" alt="" style="width: 14px; height: 14px;"> Upload <%= def.key.toUpperCase() %> .deb File (Optional)
+                                <i class="fas fa-file-upload" style="color: <%= def.accent %>;"></i> Upload <%= def.key %> .deb File (Optional)
                             </label>
                             <input type="file" id="debFile_<%= def.key %>" name="debFile_<%= def.key %>" accept=".deb,.zip,.tar.gz,.ipa"
                                 style="width: 100%; padding: 8px; border-radius: 8px; border: 1px dashed rgba(255,255,255,0.2); background: rgba(0,0,0,0.35); color: var(--silver); font-size: 0.82em;">
                         </div>
                         <div>
                             <label for="debExternalUrl_<%= def.key %>" style="font-size: 0.82em; color: var(--silver); display: flex; align-items: center; gap: 6px; margin-bottom: 5px;">
-                                <i class="fas fa-link" style="color: <%= def.accent %>;"></i> Main / Direct URL for <%= def.key.toUpperCase() %> (Optional)
+                                <i class="fas fa-link" style="color: <%= def.accent %>;"></i> Main / Direct URL for <%= def.key %> (Optional)
                             </label>
                             <input type="url" id="debExternalUrl_<%= def.key %>" name="debExternalUrl_<%= def.key %>"
                                 placeholder="https://mega.nz/... or direct .deb URL"
@@ -90,7 +142,7 @@
                     <div>
                         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
                             <span style="font-size: 0.82em; font-weight: 600; color: var(--silver); display: inline-flex; align-items: center; gap: 6px;">
-                                <img src="/images/cloud/cloud.svg" alt="" style="width: 15px; height: 15px;"> Cloud Alternative Links (<%= def.key.toUpperCase() %>)
+                                <i class="fas fa-cloud" style="color: var(--gold);"></i> Cloud Alternative Links (<%= def.key %>)
                             </span>
                             <button type="button" class="btn btn-secondary deb-add-mirror-btn" data-arch="<%= def.key %>"
                                 style="padding: 4px 10px; font-size: 0.76em; border-radius: 6px;">
@@ -98,10 +150,13 @@
                             </button>
                         </div>
                         <div class="deb-arch-mirrors-list" id="deb-mirrors-<%= def.key %>" style="display: flex; flex-direction: column; gap: 8px;">
-                            <% altMirrors.forEach(m => { %>
+                            <% altMirrors.forEach(m => {
+                                const mSvg = getDebCloudIcon(m.providerName, m.url);
+                            %>
                                 <div class="deb-mirror-row" style="display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: rgba(255,255,255,0.03); padding: 8px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08);">
-                                    <img class="deb-mirror-cloud-icon" src="<%= getDebCloudIcon(m.providerName, m.url) %>" alt="Cloud" style="width: 18px; height: 18px; object-fit: contain; flex-shrink: 0;">
-                                    <input type="text" name="debAltProvider_<%= def.key %>" value="<%= m.providerName || '' %>" placeholder="Provider (Mega, Drive, Dropbox...)" style="flex: 1; min-width: 130px; margin: 0;">
+                                    <img class="deb-mirror-cloud-icon" src="<%= mSvg || '' %>" alt="Cloud" style="width: 18px; height: 18px; object-fit: contain; flex-shrink: 0; display: <%= mSvg ? 'inline-block' : 'none' %>;">
+                                    <i class="fas fa-cloud deb-mirror-cloud-fa" style="width: 18px; text-align: center; color: var(--gold); flex-shrink: 0; display: <%= mSvg ? 'none' : 'inline-block' %>;"></i>
+                                    <input type="text" name="debAltProvider_<%= def.key %>" value="<%= m.providerName || '' %>" placeholder="Provider (Dropbox, Drive, Mega, Box, OneDrive, Proton...)" style="flex: 1; min-width: 130px; margin: 0;">
                                     <input type="url" name="debAltUrl_<%= def.key %>" value="<%= m.url || '' %>" placeholder="https://..." style="flex: 2; min-width: 190px; margin: 0;">
                                     <button type="button" class="btn btn-secondary deb-remove-mirror-btn" style="padding: 6px 10px; color: #f87171; border-color: rgba(239,68,68,0.4);" title="Remove mirror"><i class="fas fa-times"></i></button>
                                 </div>
@@ -118,13 +173,14 @@
 (function () {
     function resolveDebCloudIcon(text) {
         var s = String(text || '').toLowerCase();
+        if (s.includes('proton')) return '/images/cloud/proton-drive.svg';
+        if (s.includes('onedrive') || s.includes('1drv.ms')) return '/images/cloud/onedrive.svg';
+        if (s.includes('dropbox')) return '/images/cloud/dropbox.svg';
+        if (/(?:^|\/\/|\.)box\.com/i.test(s) || /\bbox\b/.test(s)) return '/images/cloud/box.svg';
         if (s.includes('mega')) return '/images/cloud/mega.svg';
         if (s.includes('drive') || s.includes('google')) return '/images/cloud/google-drive.svg';
         if (s.includes('mediafire')) return '/images/cloud/mediafire.svg';
-        if (s.includes('dropbox')) return '/images/cloud/dropbox.svg';
-        if (s.includes('1fichier')) return '/images/cloud/1fichier.svg';
-        if (s.includes('yandex')) return '/images/cloud/yandex.svg';
-        return '/images/cloud/cloud.svg';
+        return '';
     }
 
     function bindDebMirrorRow(row) {
@@ -132,19 +188,94 @@
         var prov = row.querySelector('input[name^="debAltProvider_"]');
         var url = row.querySelector('input[name^="debAltUrl_"]');
         var img = row.querySelector('.deb-mirror-cloud-icon');
+        var faIcon = row.querySelector('.deb-mirror-cloud-fa');
         var rmBtn = row.querySelector('.deb-remove-mirror-btn');
         function refreshIcon() {
-            if (img) img.src = resolveDebCloudIcon((prov ? prov.value : '') + ' ' + (url ? url.value : ''));
+            var resolved = resolveDebCloudIcon((prov ? prov.value : '') + ' ' + (url ? url.value : ''));
+            if (img) {
+                if (resolved) {
+                    img.src = resolved;
+                    img.style.display = 'inline-block';
+                    if (faIcon) faIcon.style.display = 'none';
+                } else {
+                    img.style.display = 'none';
+                    if (faIcon) faIcon.style.display = 'inline-block';
+                }
+            }
         }
         if (prov) prov.addEventListener('input', refreshIcon);
         if (url) url.addEventListener('input', refreshIcon);
         if (rmBtn) rmBtn.addEventListener('click', function () { row.remove(); });
     }
 
+    function refreshPrimaryDebArchState() {
+        var panel = document.getElementById('deb-multi-arch-panel');
+        if (!panel || panel.dataset.hasPrimaryB2 !== 'true') return;
+        var sel = document.getElementById('primaryDebArch');
+        var primaryArch = sel ? sel.value : '';
+        ['arm', 'arm64', 'arm64e'].forEach(function (arch) {
+            var isPrimary = (arch === primaryArch);
+            var banner = document.getElementById('deb-primary-banner-' + arch);
+            var storedBanner = document.getElementById('deb-stored-banner-' + arch);
+            var uploadBox = document.getElementById('deb-file-upload-box-' + arch);
+            var removeCb = document.querySelector('.deb-remove-file-cb[data-arch="' + arch + '"]');
+            var pill = document.getElementById('deb-uploaded-pill-' + arch);
+            var enableCb = document.getElementById('debArchEnabled_' + arch);
+            var hasStored = uploadBox && uploadBox.dataset.hasStored === 'true';
+            var removedStored = removeCb ? removeCb.checked : false;
+            var hideUpload = isPrimary || (hasStored && !removedStored);
+
+            if (banner) banner.style.display = isPrimary ? 'flex' : 'none';
+            if (storedBanner) storedBanner.style.display = (!isPrimary && hasStored) ? 'flex' : 'none';
+            if (uploadBox) {
+                uploadBox.style.display = hideUpload ? 'none' : 'block';
+                var fileInput = uploadBox.querySelector('input[type="file"]');
+                if (fileInput) {
+                    fileInput.disabled = hideUpload;
+                    if (hideUpload) fileInput.value = '';
+                }
+            }
+            if (pill) pill.style.display = hideUpload ? 'inline-flex' : 'none';
+            if (isPrimary && enableCb && !enableCb.checked) {
+                enableCb.checked = true;
+                enableCb.dispatchEvent(new Event('change'));
+            }
+        });
+    }
+
+    var primarySel = document.getElementById('primaryDebArch');
+    if (primarySel) {
+        primarySel.addEventListener('change', refreshPrimaryDebArchState);
+    }
+
+    document.querySelectorAll('.deb-remove-file-cb').forEach(function (cb) {
+        cb.addEventListener('change', function () {
+            var arch = cb.dataset.arch;
+            var uploadBox = document.getElementById('deb-file-upload-box-' + arch);
+            var pill = document.getElementById('deb-uploaded-pill-' + arch);
+            var primaryVal = primarySel ? primarySel.value : '';
+            if (primaryVal === arch) return;
+            var showUpload = cb.checked;
+            if (uploadBox) {
+                uploadBox.style.display = showUpload ? 'block' : 'none';
+                var fileInput = uploadBox.querySelector('input[type="file"]');
+                if (fileInput) fileInput.disabled = !showUpload;
+            }
+            if (pill) pill.style.display = showUpload ? 'none' : 'inline-flex';
+        });
+    });
+
     document.querySelectorAll('.deb-arch-enable-cb').forEach(function (cb) {
         cb.addEventListener('change', function () {
             var body = document.getElementById('deb-arch-body-' + cb.dataset.arch);
             if (body) body.style.display = cb.checked ? 'block' : 'none';
+            if (cb.checked && cb.dataset.arch === 'arm64e') {
+                var rhCheck = document.getElementById('isRootHideCompatible');
+                if (rhCheck && !rhCheck.checked) {
+                    rhCheck.checked = true;
+                    rhCheck.dispatchEvent(new Event('change'));
+                }
+            }
         });
     });
 
@@ -163,8 +294,9 @@
             var row = document.createElement('div');
             row.className = 'deb-mirror-row';
             row.style.cssText = 'display:flex; flex-wrap:wrap; gap:8px; align-items:center; background:rgba(255,255,255,0.03); padding:8px; border-radius:8px; border:1px solid rgba(255,255,255,0.08);';
-            row.innerHTML = '<img class="deb-mirror-cloud-icon" src="/images/cloud/cloud.svg" alt="Cloud" style="width:18px; height:18px; object-fit:contain; flex-shrink:0;">' +
-                '<input type="text" name="debAltProvider_' + arch + '" placeholder="Provider (Mega, Drive, Dropbox...)" style="flex:1; min-width:130px; margin:0;">' +
+            row.innerHTML = '<img class="deb-mirror-cloud-icon" src="" alt="Cloud" style="width:18px; height:18px; object-fit:contain; flex-shrink:0; display:none;">' +
+                '<i class="fas fa-cloud deb-mirror-cloud-fa" style="width:18px; text-align:center; color:var(--gold); flex-shrink:0; display:inline-block;"></i>' +
+                '<input type="text" name="debAltProvider_' + arch + '" placeholder="Provider (Dropbox, Drive, Mega, Box, OneDrive, Proton...)" style="flex:1; min-width:130px; margin:0;">' +
                 '<input type="url" name="debAltUrl_' + arch + '" placeholder="https://..." style="flex:2; min-width:190px; margin:0;">' +
                 '<button type="button" class="btn btn-secondary deb-remove-mirror-btn" style="padding:6px 10px; color:#f87171; border-color:rgba(239,68,68,0.4);" title="Remove mirror"><i class="fas fa-times"></i></button>';
             list.appendChild(row);
@@ -172,11 +304,24 @@
         });
     });
 
+    window.syncPrimaryDebArchFromSelections = function (checkedArches) {
+        refreshPrimaryDebArchState();
+        if (!primarySel || !Array.isArray(checkedArches)) return;
+        var valid = checkedArches.filter(function (a) { return a === 'arm' || a === 'arm64' || a === 'arm64e'; });
+        if (valid.length === 1 && primarySel.value !== valid[0]) {
+            primarySel.value = valid[0];
+            refreshPrimaryDebArchState();
+        }
+    };
+
     window.updateDebMultiArchPanelVisibility = function (platform) {
         var panel = document.getElementById('deb-multi-arch-panel');
         if (!panel) return;
         var p = String(platform || '').toLowerCase().trim();
         panel.style.display = (p === 'ios-jailbroken') ? 'block' : 'none';
+        refreshPrimaryDebArchState();
     };
+
+    refreshPrimaryDebArchState();
 })();
 </script>

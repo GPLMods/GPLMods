@@ -103,6 +103,7 @@ const FileSchema = new Schema({
     isTweakConvertible: { type: Boolean, default: false },
     tweakConversionModes: { type: [String], default: [] },
     isRootHideCompatible: { type: Boolean, default: false },
+    primaryDebArch: { type: String, enum: ['', 'arm', 'arm64', 'arm64e'], default: '' },
     requiresDependencies: { type: Boolean, default: false },
     requiresDisableAntivirus: { type: Boolean, default: false },
 

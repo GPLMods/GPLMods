@@ -1,9 +1,9 @@
 <%
     const archOrder = ['arm', 'arm64', 'arm64e'];
     const archMetaMap = {
-        arm: { title: 'Download ARM (Rootful)', shortTitle: 'ARM • Rootful', accent: '#ff9800', bgGrad: 'linear-gradient(135deg, #ffa726, #f57c00)', textCol: '#111111' },
-        arm64: { title: 'Download ARM64 (Rootless)', shortTitle: 'ARM64 • Rootless', accent: '#38bdf8', bgGrad: 'linear-gradient(135deg, #38bdf8, #0284c7)', textCol: '#ffffff' },
-        arm64e: { title: 'Download ARM64e (RootHide)', shortTitle: 'ARM64e • RootHide', accent: '#fb7185', bgGrad: 'linear-gradient(135deg, #fb7185, #e11d48)', textCol: '#ffffff' }
+        arm: { title: 'Download arm (Rootful)', shortTitle: 'arm (Rootful)', accent: '#ff9800', bgGrad: 'linear-gradient(135deg, #ffa726, #f57c00)', textCol: '#111111' },
+        arm64: { title: 'Download arm64 (Rootless)', shortTitle: 'arm64 (Rootless)', accent: '#38bdf8', bgGrad: 'linear-gradient(135deg, #38bdf8, #0284c7)', textCol: '#ffffff' },
+        arm64e: { title: 'Download arm64e (RootHide)', shortTitle: 'arm64e (RootHide)', accent: '#fb7185', bgGrad: 'linear-gradient(135deg, #fb7185, #e11d48)', textCol: '#ffffff' }
     };
     const buildMap = new Map();
     if (Array.isArray(file.debArchBuilds)) {
@@ -11,9 +11,11 @@
             if (b && b.arch && archMetaMap[b.arch]) buildMap.set(b.arch, b);
         });
     }
-    const rawPrimaryArch = file.isRootHideCompatible
-        ? 'arm64e'
-        : ((Array.isArray(file.architectures) && file.architectures.find(a => archOrder.includes(a))) || 'arm64');
+    const rawPrimaryArch = archMetaMap[file.primaryDebArch]
+        ? file.primaryDebArch
+        : (file.isRootHideCompatible
+            ? 'arm64e'
+            : ((Array.isArray(file.architectures) && file.architectures.find(a => archOrder.includes(a))) || 'arm64'));
     if (buildMap.size > 0 && !buildMap.has(rawPrimaryArch) && (hasB2MainFile || hasExplicitExternalMain || hasCloudOnlyFallback)) {
         buildMap.set(rawPrimaryArch, {
             arch: rawPrimaryArch,
@@ -28,13 +30,14 @@
     }
     function resolveCloudSvg(providerName, url) {
         const lower = `${providerName || ''} ${url || ''}`.toLowerCase();
+        if (lower.includes('proton')) return '/images/cloud/proton-drive.svg';
+        if (lower.includes('onedrive') || lower.includes('1drv.ms')) return '/images/cloud/onedrive.svg';
+        if (lower.includes('dropbox')) return '/images/cloud/dropbox.svg';
+        if (/(?:^|\/\/|\.)box\.com/i.test(lower) || /\bbox\b/.test(lower)) return '/images/cloud/box.svg';
         if (lower.includes('mega')) return '/images/cloud/mega.svg';
         if (lower.includes('drive') || lower.includes('google')) return '/images/cloud/google-drive.svg';
         if (lower.includes('mediafire')) return '/images/cloud/mediafire.svg';
-        if (lower.includes('dropbox')) return '/images/cloud/dropbox.svg';
-        if (lower.includes('1fichier')) return '/images/cloud/1fichier.svg';
-        if (lower.includes('yandex')) return '/images/cloud/yandex.svg';
-        return '/images/cloud/cloud.svg';
+        return '';
     }
 %>
 
@@ -73,7 +76,7 @@
                         <% if (hasArchExternal || (hasArchDirect && isUploaderDistributor)) { %>
                             <i class="fas fa-external-link-alt" style="margin-right: 4px;"></i><%= isUploaderDistributor ? 'External Distributor Site' : 'External Download Link' %>
                         <% } else { %>
-                            <img src="/images/cloud/cloud.svg" alt="" style="width: 13px; height: 13px; vertical-align: -2px; margin-right: 4px;">Downloaded from <%= hasArchB2 ? 'GPLCloud • Valid 24h for your IP' : 'Cloud Mirror' %>
+                            <i class="fas fa-cloud" style="margin-right: 4px;"></i>Downloaded from <%= hasArchB2 ? 'GPLCloud • Valid 24h for your IP' : 'Cloud Mirror' %>
                         <% } %>
                     </span>
                 </a>
@@ -90,14 +93,19 @@
                             mUrl = generateAdLink(mirror.url);
                         }
                         const mirrorLeaveHref = (typeof createSecuredLeaveLink === 'function')
-                            ? createSecuredLeaveLink(mUrl, `${file.name} (${archKey}) - ${mirror.providerName}`, mirror.providerName)
-                            : `/leave?url=${encodeURIComponent(mUrl)}&name=${encodeURIComponent(file.name + ' - ' + mirror.providerName)}`;
+                            ? createSecuredLeaveLink(mUrl, `${file.name} (${meta.shortTitle}) - ${mirror.providerName}`, mirror.providerName)
+                            : `/leave?url=${encodeURIComponent(mUrl)}&name=${encodeURIComponent(file.name + ' (' + meta.shortTitle + ') - ' + mirror.providerName)}`;
+                        const mirrorSvg = resolveCloudSvg(mirror.providerName, mirror.url);
                     %>
                         <a href="<%= mirrorLeaveHref %>" target="_blank" rel="noopener noreferrer"
                             style="display: flex; justify-content: space-between; align-items: center; background: var(--black); padding: 8px 12px; border-radius: 6px; text-decoration: none; color: var(--white); font-size: 0.84em; border: 1px solid #333;">
                             <span style="display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis;">
-                                <img src="<%= resolveCloudSvg(mirror.providerName, mirror.url) %>" alt="" style="width: 16px; height: 16px; object-fit: contain; flex-shrink: 0;">
-                                <span><%= mirror.providerName %> (<%= archKey %>)</span>
+                                <% if (mirrorSvg) { %>
+                                    <img src="<%= mirrorSvg %>" alt="" style="width: 16px; height: 16px; object-fit: contain; flex-shrink: 0;">
+                                <% } else { %>
+                                    <i class="fas fa-cloud" style="color: var(--gold); flex-shrink: 0;"></i>
+                                <% } %>
+                                <span><%= mirror.providerName %> (<%= meta.shortTitle %>)</span>
                             </span>
                             <i class="<%= showAds ? 'fas fa-ad' : 'fas fa-external-link-alt' %>" style="font-size: 0.8em; color: <%= showAds ? 'var(--silver)' : 'var(--gold)' %>;"></i>
                         </a>

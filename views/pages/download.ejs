@@ -60,7 +60,10 @@
                                             </div>
                                             <% } %>
 
-                                                <% if (file.isRootHideCompatible) { %>
+                                                <%
+                                                    const isRootHideByArch = Boolean(file.category === 'ios-jailbroken' && (file.isRootHideCompatible || (Array.isArray(file.architectures) && file.architectures.includes('arm64e')) || (Array.isArray(file.debArchBuilds) && file.debArchBuilds.some(b => b && b.arch === 'arm64e'))));
+                                                %>
+                                                <% if (isRootHideByArch) { %>
                                                     <div
                                                         style="display: inline-flex; align-items: center; gap: 5px; background: rgba(244, 63, 94, 0.16); color: #fb7185; border: 1px solid rgba(244, 63, 94, 0.42); padding: 4px 10px; border-radius: 6px; font-size: 0.8rem; font-weight: 700;">
                                                         <i class="fas fa-user-secret"></i> RootHide Compatible (arm64e)
@@ -207,6 +210,15 @@
                                                             ? createSecuredLeaveLink(finalCloudUrl, file.name, isUploaderDistributor ? 'External Distributor Site' : '')
                                                             : `/leave?url=${encodeURIComponent(finalCloudUrl)}&name=${encodeURIComponent(file.name)}`;
                                                     }
+                                                    let debSingleArchSuffix = '';
+                                                    if (file.category === 'ios-jailbroken') {
+                                                        const pArch = ['arm', 'arm64', 'arm64e'].includes(file.primaryDebArch)
+                                                            ? file.primaryDebArch
+                                                            : (isRootHideByArch ? 'arm64e' : ((Array.isArray(file.architectures) && file.architectures.find(a => ['arm', 'arm64', 'arm64e'].includes(a))) || 'arm64'));
+                                                        if (pArch === 'arm64e') debSingleArchSuffix = 'arm64e (RootHide)';
+                                                        else if (pArch === 'arm64') debSingleArchSuffix = 'arm64 (Rootless)';
+                                                        else debSingleArchSuffix = 'arm (Rootful)';
+                                                    }
                                                 %>
 
                                                     <% if (typeof isCrawler !=='undefined' && isCrawler) { %>
@@ -266,7 +278,7 @@
                                                                                             style="text-align: center;">
                                                                                             <i class="fas fa-download"
                                                                                                 style="margin-right: 10px;"></i>
-                                                                                            Download (<%=
+                                                                                            Download<%= debSingleArchSuffix ? ` ${debSingleArchSuffix}` : '' %> (<%=
                                                                                                 formatBytes(file.fileSize)
                                                                                                 %>)
                                                                                             <span style="display: block; font-size: 0.58em; font-weight: 600; opacity: 0.9; margin-top: 3px;">
@@ -378,7 +390,7 @@
                                                                                                                             style="text-align: center;">
                                                                                                                             <i class="fas fa-download"
                                                                                                                                 style="margin-right: 10px;"></i>
-                                                                                                                            Download
+                                                                                                                            Download<%= debSingleArchSuffix ? ` ${debSingleArchSuffix}` : '' %>
                                                                                                                             (
                                                                                                                             <%= formatBytes(file.fileSize)
                                                                                                                                 %>
@@ -414,7 +426,7 @@
                                                                                                                 <% } else { %>
                                                                                                                     <a href="<%= mainDownloadUrl %>" rel="nofollow" class="download-button" style="text-align: center;">
                                                                                                                         <i class="fas fa-download" style="margin-right: 10px;"></i>
-                                                                                                                        Download (<%= formatBytes(file.fileSize) %>)
+                                                                                                                        Download<%= debSingleArchSuffix ? ` ${debSingleArchSuffix}` : '' %> (<%= formatBytes(file.fileSize) %>)
                                                                                                                         <span style="display: block; font-size: 0.58em; font-weight: 600; opacity: 0.9; margin-top: 3px;">
                                                                                                                             <i class="fas fa-cloud" style="margin-right: 4px;"></i><%= hasB2MainFile ? 'Downloaded from GPLCloud • Valid 24h for your IP' : 'Cloud Mirror' %>
                                                                                                                         </span>
@@ -461,39 +473,31 @@
                                                                                     <span
                                                                                         style="display: inline-flex; align-items: center; gap: 8px;">
                                                                                         <% const
-                                                                                            lowerName=mirror.providerName.toLowerCase();
-                                                                                            let
-                                                                                            cloudSvg='/images/cloud/cloud.svg'
-                                                                                            ; if
-                                                                                            (lowerName.includes('mega'))
-                                                                                            {
-                                                                                            cloudSvg='/images/cloud/mega.svg'
-                                                                                            ; } else if
-                                                                                            (lowerName.includes('drive')
-                                                                                            ||
-                                                                                            lowerName.includes('google'))
-                                                                                            {
-                                                                                            cloudSvg='/images/cloud/google-drive.svg'
-                                                                                            ; } else if
-                                                                                            (lowerName.includes('mediafire'))
-                                                                                            {
-                                                                                            cloudSvg='/images/cloud/mediafire.svg'
-                                                                                            ; } else if
-                                                                                            (lowerName.includes('dropbox'))
-                                                                                            {
-                                                                                            cloudSvg='/images/cloud/dropbox.svg'
-                                                                                            ; } else if
-                                                                                            (lowerName.includes('1fichier'))
-                                                                                            {
-                                                                                            cloudSvg='/images/cloud/1fichier.svg'
-                                                                                            ; } else if
-                                                                                            (lowerName.includes('yandex'))
-                                                                                            {
-                                                                                            cloudSvg='/images/cloud/yandex.svg'
-                                                                                            ; } %>
-                                                                                            <img src="<%= cloudSvg %>"
-                                                                                                alt=""
-                                                                                                style="width: 18px; height: 18px; object-fit: contain; vertical-align: middle; flex-shrink: 0;">
+                                                                                            lowerName = `${mirror.providerName || ''} ${mirror.url || ''}`.toLowerCase();
+                                                                                            let cloudSvg = null;
+                                                                                            if (lowerName.includes('proton')) {
+                                                                                                cloudSvg = '/images/cloud/proton-drive.svg';
+                                                                                            } else if (lowerName.includes('onedrive') || lowerName.includes('1drv.ms')) {
+                                                                                                cloudSvg = '/images/cloud/onedrive.svg';
+                                                                                            } else if (lowerName.includes('dropbox')) {
+                                                                                                cloudSvg = '/images/cloud/dropbox.svg';
+                                                                                            } else if (/(?:^|\/\/|\.)box\.com/i.test(lowerName) || /\bbox\b/.test(lowerName)) {
+                                                                                                cloudSvg = '/images/cloud/box.svg';
+                                                                                            } else if (lowerName.includes('mega')) {
+                                                                                                cloudSvg = '/images/cloud/mega.svg';
+                                                                                            } else if (lowerName.includes('drive') || lowerName.includes('google')) {
+                                                                                                cloudSvg = '/images/cloud/google-drive.svg';
+                                                                                            } else if (lowerName.includes('mediafire')) {
+                                                                                                cloudSvg = '/images/cloud/mediafire.svg';
+                                                                                            }
+                                                                                        %>
+                                                                                            <% if (cloudSvg) { %>
+                                                                                                <img src="<%= cloudSvg %>"
+                                                                                                    alt=""
+                                                                                                    style="width: 18px; height: 18px; object-fit: contain; vertical-align: middle; flex-shrink: 0;">
+                                                                                            <% } else { %>
+                                                                                                <i class="fas fa-cloud" style="color: var(--gold); font-size: 1em; flex-shrink: 0;"></i>
+                                                                                            <% } %>
                                                                                             <span>
                                                                                                 <%= mirror.providerName
                                                                                                     %>
@@ -1156,10 +1160,16 @@
                                                                                                         <%
                                                                                                             file.architectures.forEach(arch=>
                                                                                                             {
+                                                                                                            let archBadgeLabel = arch;
+                                                                                                            if (file.category === 'ios-jailbroken') {
+                                                                                                                if (arch === 'arm') archBadgeLabel = 'arm (Rootful)';
+                                                                                                                else if (arch === 'arm64') archBadgeLabel = 'arm64 (Rootless)';
+                                                                                                                else if (arch === 'arm64e') archBadgeLabel = 'arm64e (RootHide)';
+                                                                                                            }
                                                                                                             %>
                                                                                                             <span
                                                                                                                 style="background: #222; border: 1px solid #444; padding: 2px 8px; border-radius: 4px; font-size: 0.85em; color: var(--silver);">
-                                                                                                                <%= arch
+                                                                                                                <%= archBadgeLabel
                                                                                                                     %>
                                                                                                             </span>
                                                                                                             <% }) %>
@@ -1196,7 +1206,7 @@
                                                                                                                     </span>
                                                                                                                 </li>
                                                                                                                 <% } %>
-                                                                                                                    <% if (file.isRootHideCompatible) { %>
+                                                                                                                    <% if (file.isRootHideCompatible || (Array.isArray(file.architectures) && file.architectures.includes('arm64e'))) { %>
                                                                                                                         <li>
                                                                                                                             <span>RootHide:</span>
                                                                                                                             <span class="meta-value" style="color: #fb7185; font-weight: 600;">
@@ -1205,11 +1215,11 @@
                                                                                                                             </span>
                                                                                                                         </li>
                                                                                                                     <% } %>
-                                                                                                                    <% if
-                                                                                                                        (file.isTweakConvertible || file.isRootHideCompatible)
+                                                                                                                    <% const isDebRootHideAuto = Boolean(file.isRootHideCompatible || (Array.isArray(file.architectures) && file.architectures.includes('arm64e')));
+                                                                                                                        if (file.isTweakConvertible || isDebRootHideAuto)
                                                                                                                         {
                                                                                                                         const baseConvModes = (Array.isArray(file.tweakConversionModes) && file.tweakConversionModes.length > 0) ? [...file.tweakConversionModes] : (file.isTweakConvertible ? ['arm', 'arm64', 'arm64e'] : []);
-                                                                                                                        if (file.isRootHideCompatible && !baseConvModes.includes('arm64e')) baseConvModes.push('arm64e');
+                                                                                                                        if (isDebRootHideAuto && !baseConvModes.includes('arm64e')) baseConvModes.push('arm64e');
                                                                                                                         const convModeList = baseConvModes;
                                                                                                                         %>
                                                                                                                         <li>
@@ -1953,6 +1963,12 @@
                                                                                                     alt=""
                                                                                                     style="width: 14px; height: 14px; object-fit: contain;">
                                                                                                 MediaFire</span>
+                                                                                            <% } else if (version.directDownloadUrl && /drive\.proton\.me|proton\.me\/drive/i.test(version.directDownloadUrl)) { %>
+                                                                                                <span style="color: #a78bfa; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;"><img src="/images/cloud/proton-drive.svg" alt="" style="width: 14px; height: 14px; object-fit: contain;"> Proton Drive</span>
+                                                                                            <% } else if (version.directDownloadUrl && /onedrive\.live\.com|1drv\.ms/i.test(version.directDownloadUrl)) { %>
+                                                                                                <span style="color: #38bdf8; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;"><img src="/images/cloud/onedrive.svg" alt="" style="width: 14px; height: 14px; object-fit: contain;"> OneDrive</span>
+                                                                                            <% } else if (version.directDownloadUrl && /(?:^|\/\/|\.)box\.com/i.test(version.directDownloadUrl)) { %>
+                                                                                                <span style="color: #60a5fa; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;"><img src="/images/cloud/box.svg" alt="" style="width: 14px; height: 14px; object-fit: contain;"> Box</span>
                                                                                             <% } else if
                                                                                                 (version.directDownloadUrl
                                                                                                 ||
@@ -1961,10 +1977,7 @@
                                                                                                 version.fileKey==='external-link'
                                                                                                 ) { %>
                                                                                                 <span
-                                                                                                    style="color: #38bdf8; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;"><img
-                                                                                                        src="/images/cloud/cloud.svg"
-                                                                                                        alt=""
-                                                                                                        style="width: 14px; height: 14px; object-fit: contain;">
+                                                                                                    style="color: #38bdf8; font-size: 0.82rem; font-weight: 600; display: inline-flex; align-items: center; gap: 5px;"><i class="fas fa-cloud"></i>
                                                                                                     Cloud Link</span>
                                                                                                 <% } else { %>
                                                                                                     <%= formatBytes(version.fileSize)

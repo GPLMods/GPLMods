@@ -269,7 +269,7 @@
                     <% availableArchs.forEach(arch => { %>
                         <label style="display: flex; align-items: center; gap: 8px; cursor: pointer; color: var(--white); font-weight: normal; margin-bottom: 0;">
                             <input type="checkbox" name="architectures" value="<%= arch %>" class="arch-checkbox" <%= parentArchs.includes(arch) ? 'checked' : '' %> style="accent-color: var(--gold); width: 16px; height: 16px; cursor: pointer;">
-                            <span><%= arch %></span>
+                            <span><%= parentFile.category === 'ios-jailbroken' ? (arch === 'arm' ? 'arm (Rootful)' : arch === 'arm64' ? 'arm64 (Rootless • convertible to Rootful)' : arch === 'arm64e' ? 'arm64e (RootHide by default)' : arch) : arch %></span>
                         </label>
                     <% }); %>
                 </div>

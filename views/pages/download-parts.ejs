@@ -293,39 +293,41 @@
 
                                         <!-- Optional Mirror 1 -->
                                         <% if (part.mirror1Url) { 
-                                            const m1Lower = (part.mirror1Provider || '').toLowerCase();
-                                            let m1Svg = '/images/cloud/cloud.svg';
-                                            if (m1Lower.includes('mega')) m1Svg = '/images/cloud/mega.svg';
+                                            const m1Lower = `${part.mirror1Provider || ''} ${part.mirror1Url || ''}`.toLowerCase();
+                                            let m1Svg = null;
+                                            if (m1Lower.includes('proton')) m1Svg = '/images/cloud/proton-drive.svg';
+                                            else if (m1Lower.includes('onedrive') || m1Lower.includes('1drv.ms')) m1Svg = '/images/cloud/onedrive.svg';
+                                            else if (m1Lower.includes('dropbox')) m1Svg = '/images/cloud/dropbox.svg';
+                                            else if (/(?:^|\/\/|\.)box\.com/i.test(m1Lower) || /\bbox\b/.test(m1Lower)) m1Svg = '/images/cloud/box.svg';
+                                            else if (m1Lower.includes('mega')) m1Svg = '/images/cloud/mega.svg';
                                             else if (m1Lower.includes('drive') || m1Lower.includes('google')) m1Svg = '/images/cloud/google-drive.svg';
                                             else if (m1Lower.includes('mediafire')) m1Svg = '/images/cloud/mediafire.svg';
-                                            else if (m1Lower.includes('dropbox')) m1Svg = '/images/cloud/dropbox.svg';
-                                            else if (m1Lower.includes('1fichier')) m1Svg = '/images/cloud/1fichier.svg';
-                                            else if (m1Lower.includes('yandex')) m1Svg = '/images/cloud/yandex.svg';
                                         %>
                                             <a href="<%= getMirrorWarningUrl(part.mirror1Url, part.mirror1Provider || 'Mirror 1') %>"
                                                 target="_blank" rel="noopener noreferrer" class="btn btn-secondary"
                                                 style="padding: 8px 15px; border-radius: 20px; font-size: 0.85em; border-color: #555; color: var(--silver); display: inline-flex; align-items: center; gap: 6px;">
-                                                <img src="<%= m1Svg %>" alt="" style="width: 14px; height: 14px; object-fit: contain;">
+                                                <% if (m1Svg) { %><img src="<%= m1Svg %>" alt="" style="width: 14px; height: 14px; object-fit: contain;"><% } else { %><i class="fas fa-cloud"></i><% } %>
                                                 <%= part.mirror1Provider || 'Mirror 1' %>
                                             </a>
                                             <% } %>
 
                                                 <!-- Optional Mirror 2 -->
                                                 <% if (part.mirror2Url) { 
-                                                    const m2Lower = (part.mirror2Provider || '').toLowerCase();
-                                                    let m2Svg = '/images/cloud/cloud.svg';
-                                                    if (m2Lower.includes('mega')) m2Svg = '/images/cloud/mega.svg';
+                                                    const m2Lower = `${part.mirror2Provider || ''} ${part.mirror2Url || ''}`.toLowerCase();
+                                                    let m2Svg = null;
+                                                    if (m2Lower.includes('proton')) m2Svg = '/images/cloud/proton-drive.svg';
+                                                    else if (m2Lower.includes('onedrive') || m2Lower.includes('1drv.ms')) m2Svg = '/images/cloud/onedrive.svg';
+                                                    else if (m2Lower.includes('dropbox')) m2Svg = '/images/cloud/dropbox.svg';
+                                                    else if (/(?:^|\/\/|\.)box\.com/i.test(m2Lower) || /\bbox\b/.test(m2Lower)) m2Svg = '/images/cloud/box.svg';
+                                                    else if (m2Lower.includes('mega')) m2Svg = '/images/cloud/mega.svg';
                                                     else if (m2Lower.includes('drive') || m2Lower.includes('google')) m2Svg = '/images/cloud/google-drive.svg';
                                                     else if (m2Lower.includes('mediafire')) m2Svg = '/images/cloud/mediafire.svg';
-                                                    else if (m2Lower.includes('dropbox')) m2Svg = '/images/cloud/dropbox.svg';
-                                                    else if (m2Lower.includes('1fichier')) m2Svg = '/images/cloud/1fichier.svg';
-                                                    else if (m2Lower.includes('yandex')) m2Svg = '/images/cloud/yandex.svg';
                                                 %>
                                                     <a href="<%= getMirrorWarningUrl(part.mirror2Url, part.mirror2Provider || 'Mirror 2') %>"
                                                         target="_blank" rel="noopener noreferrer"
                                                         class="btn btn-secondary"
                                                         style="padding: 8px 15px; border-radius: 20px; font-size: 0.85em; border-color: #555; color: var(--silver); display: inline-flex; align-items: center; gap: 6px;">
-                                                        <img src="<%= m2Svg %>" alt="" style="width: 14px; height: 14px; object-fit: contain;">
+                                                        <% if (m2Svg) { %><img src="<%= m2Svg %>" alt="" style="width: 14px; height: 14px; object-fit: contain;"><% } else { %><i class="fas fa-cloud"></i><% } %>
                                                         <%= part.mirror2Provider || 'Mirror 2' %>
                                                     </a>
                                                     <% } %>

@@ -488,6 +488,124 @@
         .preview-part-item { flex-direction: column; gap: 12px; text-align: center; }
         .preview-part-btn { width: 100%; }
     }
+
+    /* Preview Working Vote Buttons, Installer Icons & Review Sandbox */
+    .preview-install-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr));
+        gap: 10px;
+    }
+    .preview-install-grid .install-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid #333;
+        border-radius: 9px;
+        color: var(--white);
+        font-weight: 600;
+        font-size: 0.88em;
+        padding: 10px 12px;
+        cursor: pointer;
+        transition: all 0.2s ease;
+    }
+    .preview-install-grid .install-btn:hover {
+        border-color: var(--gold);
+        background: rgba(255, 215, 0, 0.1);
+        transform: translateY(-1px);
+    }
+    .preview-install-grid .repo-icon-small {
+        width: 20px;
+        height: 20px;
+        object-fit: contain;
+        border-radius: 5px;
+        flex-shrink: 0;
+    }
+    .preview-vote-row {
+        display: flex;
+        gap: 6px;
+        margin-top: 6px;
+        justify-content: flex-end;
+        flex-wrap: wrap;
+    }
+    .preview-vote-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 4px 10px;
+        border-radius: 8px;
+        font-size: 0.78em;
+        font-weight: 700;
+        cursor: pointer;
+        border: 1px solid #444;
+        background: rgba(255,255,255,0.04);
+        color: var(--silver);
+        transition: all 0.2s ease;
+    }
+    .preview-vote-btn.working:hover,
+    .preview-vote-btn.working.active {
+        background: rgba(46, 204, 113, 0.18);
+        color: #4ade80;
+        border-color: rgba(46, 204, 113, 0.55);
+    }
+    .preview-vote-btn.broken:hover,
+    .preview-vote-btn.broken.active {
+        background: rgba(239, 68, 68, 0.18);
+        color: #f87171;
+        border-color: rgba(239, 68, 68, 0.55);
+    }
+    .preview-rank-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 0.72em;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 999px;
+        text-transform: uppercase;
+        letter-spacing: 0.4px;
+    }
+    .preview-rank-owner { background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.45); }
+    .preview-rank-admin { background: rgba(59, 130, 246, 0.16); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.45); }
+    .preview-rank-support { background: rgba(34, 197, 94, 0.16); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.45); }
+    .preview-rank-gpl-lite { background: rgba(192, 192, 192, 0.18); color: #e2e8f0; border: 1px solid rgba(192, 192, 192, 0.45); }
+    .preview-rank-gpl-pro { background: rgba(255, 215, 0, 0.18); color: #ffd700; border: 1px solid rgba(255, 215, 0, 0.45); }
+    .preview-rank-developer { background: rgba(34, 211, 238, 0.18); color: #67e8f9; border: 1px solid rgba(34, 211, 238, 0.45); }
+    .preview-rank-distributor { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; border: 1px solid rgba(168, 85, 247, 0.45); }
+    .preview-rank-contributor { background: rgba(249, 115, 22, 0.18); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.45); }
+    .preview-rank-member { background: rgba(148, 163, 184, 0.12); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3); }
+    .sandbox-controls-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        gap: 10px;
+        margin-bottom: 12px;
+    }
+    .sandbox-controls-grid input,
+    .sandbox-controls-grid select {
+        width: 100%;
+        padding: 9px 12px;
+        background: var(--black);
+        color: var(--white);
+        border: 1px solid #333;
+        border-radius: 8px;
+        font-size: 0.9em;
+    }
+    .preview-reply-card {
+        margin-top: 12px;
+        margin-left: 18px;
+        padding: 12px 14px;
+        background: rgba(10, 10, 14, 0.9);
+        border-left: 3px solid var(--gold);
+        border-radius: 0 8px 8px 0;
+    }
+    .preview-reply-form {
+        margin-top: 12px;
+        padding: 12px;
+        background: rgba(12, 13, 18, 0.92);
+        border: 1px dashed rgba(56, 189, 248, 0.45);
+        border-radius: 8px;
+    }
 </style>
 
 <main class="container preview-page-container">
@@ -521,12 +639,28 @@
 
             <div class="rating">
                 <div class="stars-outer">
-                    <div class="stars-inner" style="width: 100%;"></div>
+                    <div class="stars-inner" id="preview-header-stars-inner" style="width: 100%;"></div>
                 </div>
-                <span class="rating-text">5.0 (Draft Preview)</span>
+                <span class="rating-text" id="preview-header-rating-text">5.0 (2 demo reviews)</span>
             </div>
 
             <h1><%= file.name || 'Untitled Mod' %></h1>
+
+            <%
+                const previewIsRootHide = Boolean(file.category === 'ios-jailbroken' && (file.isRootHideCompatible || (Array.isArray(file.architectures) && file.architectures.includes('arm64e')) || (Array.isArray(file.debArchBuilds) && file.debArchBuilds.some(b => b && b.arch === 'arm64e'))));
+            %>
+            <div style="display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; justify-content: center;">
+                <% if (previewIsRootHide) { %>
+                    <span style="display: inline-flex; align-items: center; gap: 5px; background: rgba(244, 63, 94, 0.16); color: #fb7185; border: 1px solid rgba(244, 63, 94, 0.42); padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; font-weight: 700;">
+                        <i class="fas fa-user-secret"></i> RootHide Compatible (arm64e)
+                    </span>
+                <% } %>
+                <% if (file.isTweakConvertible) { %>
+                    <span style="display: inline-flex; align-items: center; gap: 5px; background: rgba(16, 185, 129, 0.15); color: #10b981; border: 1px solid rgba(16, 185, 129, 0.4); padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; font-weight: 700;">
+                        <i class="fas fa-sync-alt"></i> Convertible Tweak
+                    </span>
+                <% } %>
+            </div>
 
             <% if (file.certification === 'certified') { %>
                 <div class="safety-badge certification-badge">
@@ -560,14 +694,48 @@
                     <strong style="color: var(--blue);"><i class="fas fa-file-alt"></i> Draft Preview</strong>
                 </div>
                 <div class="working-summary">
-                    <span>Working Rate</span>
+                    <span>Working Rate (Demo Vote)</span>
                     <div class="working-summary-value">
-                        <strong style="color: var(--green);">100% (Simulation)</strong>
+                        <strong id="preview-working-rate" style="color: var(--green);">100% (1 / 1)</strong>
+                        <div class="preview-vote-row">
+                            <button type="button" class="preview-vote-btn working" id="btn-demo-working">
+                                <i class="fas fa-thumbs-up"></i> Working (<span id="demo-working-count">1</span>)
+                            </button>
+                            <button type="button" class="preview-vote-btn broken" id="btn-demo-broken">
+                                <i class="fas fa-thumbs-down"></i> Not Working (<span id="demo-broken-count">0</span>)
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
 
             <!-- ======== DYNAMIC DUMMY DOWNLOAD BUTTONS ======== -->
+            <%
+                const previewDebBuilds = (file.category === 'ios-jailbroken' && Array.isArray(file.debArchBuilds)) ? file.debArchBuilds : [];
+                const previewDebArchOrder = ['arm', 'arm64', 'arm64e'];
+                const previewDebMeta = {
+                    arm: { title: 'Download arm (Rootful)', bg: 'linear-gradient(135deg, #ffa726, #f57c00)', col: '#111111' },
+                    arm64: { title: 'Download arm64 (Rootless)', bg: 'linear-gradient(135deg, #38bdf8, #0284c7)', col: '#ffffff' },
+                    arm64e: { title: 'Download arm64e (RootHide)', bg: 'linear-gradient(135deg, #fb7185, #e11d48)', col: '#ffffff' }
+                };
+                let previewDebSingleLabel = '';
+                if (file.category === 'ios-jailbroken') {
+                    const pArch = ['arm', 'arm64', 'arm64e'].includes(file.primaryDebArch)
+                        ? file.primaryDebArch
+                        : (previewIsRootHide ? 'arm64e' : ((Array.isArray(file.architectures) && file.architectures.find(a => previewDebArchOrder.includes(a))) || 'arm64'));
+                    if (pArch === 'arm64e') previewDebSingleLabel = 'arm64e (RootHide)';
+                    else if (pArch === 'arm64') previewDebSingleLabel = 'arm64 (Rootless)';
+                    else previewDebSingleLabel = 'arm (Rootful)';
+                }
+                const previewBuildMap = new Map();
+                previewDebBuilds.forEach(b => { if (b && b.arch && previewDebMeta[b.arch]) previewBuildMap.set(b.arch, b); });
+                if (previewBuildMap.size > 0) {
+                    const pPrimary = ['arm', 'arm64', 'arm64e'].includes(file.primaryDebArch) ? file.primaryDebArch : (previewIsRootHide ? 'arm64e' : 'arm64');
+                    if (!previewBuildMap.has(pPrimary) && (file.fileKey || file.externalDownloadUrl || file.directDownloadUrl)) {
+                        previewBuildMap.set(pPrimary, { arch: pPrimary, fileSize: file.fileSize || 0 });
+                    }
+                }
+            %>
             <div class="download-area" style="margin-bottom: 20px;">
                 <% if (file.isMultiPart && file.downloadParts && file.downloadParts.length > 0) { %>
                     <!-- MULTI-PART MOD DUMMY BUTTON -->
@@ -580,20 +748,36 @@
                             (File is split into <%= file.downloadParts.length %> parts)
                         </span>
                     </button>
+                <% } else if (previewBuildMap.size > 0) { %>
+                    <div style="display: flex; flex-direction: column; gap: 10px;">
+                        <% previewDebArchOrder.forEach(aKey => {
+                            const pb = previewBuildMap.get(aKey);
+                            if (!pb) return;
+                            const pMeta = previewDebMeta[aKey];
+                        %>
+                            <button type="button" class="dummy-download-btn dummy-action-trigger"
+                                style="background: <%= pMeta.bg %>; color: <%= pMeta.col %> !important; margin: 0;"
+                                data-action-name="<%= pMeta.title %>"
+                                data-action-info="Simulates downloading the <%= aKey %> DEB build (<%= formatBytes(pb.fileSize || file.fileSize || 0) %>).">
+                                <i class="fas fa-download" style="margin-right: 8px;"></i> <%= pMeta.title %><%= (pb.fileSize && pb.fileSize > 0) ? ` (${formatBytes(pb.fileSize)})` : '' %>
+                                <span class="preview-pill">Preview</span>
+                            </button>
+                        <% }) %>
+                    </div>
                 <% } else if (file.externalDownloadUrl) { %>
                     <!-- EXTERNAL DOWNLOAD DUMMY BUTTON -->
                     <button type="button" class="dummy-download-btn dummy-action-trigger"
                         data-action-name="External Download"
                         data-action-info="In production, this directs users to your external download source: <%= file.externalDownloadUrl %>">
-                        <i class="fas fa-external-link-alt" style="margin-right: 10px;"></i> External Download
+                        <i class="fas fa-external-link-alt" style="margin-right: 10px;"></i> External Download<%= previewDebSingleLabel ? ` ${previewDebSingleLabel}` : '' %>
                         <span class="preview-pill">Preview</span>
                     </button>
                 <% } else { %>
                     <!-- STANDARD DIRECT DOWNLOAD DUMMY BUTTON -->
                     <button type="button" class="dummy-download-btn dummy-action-trigger"
-                        data-action-name="Download <%= file.name %>"
-                        data-action-info="In production, users get direct high-speed download from Backblaze B2 (<%= formatBytes(file.fileSize || 0) %>).">
-                        <i class="fas fa-download" style="margin-right: 10px;"></i> Download (<%= formatBytes(file.fileSize || 0) %>)
+                        data-action-name="Download <%= file.name %> <%= previewDebSingleLabel %>"
+                        data-action-info="In production, users get direct high-speed download from GPLCloud (<%= formatBytes(file.fileSize || 0) %>).">
+                        <i class="fas fa-download" style="margin-right: 10px;"></i> Download<%= previewDebSingleLabel ? ` ${previewDebSingleLabel}` : '' %> (<%= formatBytes(file.fileSize || 0) %>)
                         <span class="preview-pill">Preview</span>
                     </button>
                 <% } %>
@@ -615,21 +799,26 @@
                     </span>
                     <div style="display: flex; flex-direction: column; gap: 8px;">
                         <% file.alternativeLinks.forEach(mirror => { 
-                            const mLower = (mirror.providerName || '').toLowerCase();
-                            let mSvg = '/images/cloud/cloud.svg';
-                            if (mLower.includes('mega')) mSvg = '/images/cloud/mega.svg';
+                            const mLower = `${mirror.providerName || ''} ${mirror.url || ''}`.toLowerCase();
+                            let mSvg = '';
+                            if (mLower.includes('proton')) mSvg = '/images/cloud/proton-drive.svg';
+                            else if (mLower.includes('onedrive') || mLower.includes('1drv.ms')) mSvg = '/images/cloud/onedrive.svg';
+                            else if (mLower.includes('dropbox')) mSvg = '/images/cloud/dropbox.svg';
+                            else if (/(?:^|\/\/|\.)box\.com/i.test(mLower) || /\bbox\b/.test(mLower)) mSvg = '/images/cloud/box.svg';
+                            else if (mLower.includes('mega')) mSvg = '/images/cloud/mega.svg';
                             else if (mLower.includes('drive') || mLower.includes('google')) mSvg = '/images/cloud/google-drive.svg';
                             else if (mLower.includes('mediafire')) mSvg = '/images/cloud/mediafire.svg';
-                            else if (mLower.includes('dropbox')) mSvg = '/images/cloud/dropbox.svg';
-                            else if (mLower.includes('1fichier')) mSvg = '/images/cloud/1fichier.svg';
-                            else if (mLower.includes('yandex')) mSvg = '/images/cloud/yandex.svg';
                         %>
                             <button type="button" class="dummy-action-trigger"
                                 data-action-name="Mirror: <%= mirror.providerName %>"
                                 data-action-info="Target URL: <%= mirror.url %>"
                                 style="display: flex; justify-content: space-between; align-items: center; background: var(--black); padding: 10px 15px; border-radius: 6px; color: var(--white); font-size: 0.9em; border: 1px solid #333; cursor: pointer;">
                                 <span style="display: inline-flex; align-items: center; gap: 8px;">
-                                    <img src="<%= mSvg %>" alt="" style="width: 16px; height: 16px; object-fit: contain;">
+                                    <% if (mSvg) { %>
+                                        <img src="<%= mSvg %>" alt="" style="width: 16px; height: 16px; object-fit: contain;">
+                                    <% } else { %>
+                                        <i class="fas fa-cloud" style="color: var(--gold);"></i>
+                                    <% } %>
                                     <%= mirror.providerName %>
                                 </span>
                                 <i class="fas fa-external-link-alt" style="font-size: 0.8em; color: var(--gold);"></i>
@@ -639,18 +828,74 @@
                 </div>
             <% } %>
 
-            <!-- 1-Click iOS Installers Preview (If iOS Category) -->
+            <!-- 1-Click iOS Installers Preview (Matches Download Page: Sideloading Tools for IPA, Package Managers for DEB) -->
             <% const isIosCategory = (file.category === 'ios-jailed' || file.category === 'ios-jailbroken'); %>
-            <% if (isIosCategory && file.directDownloadUrl) { %>
+            <% if (isIosCategory) { %>
                 <div class="install-panel" style="background-color: var(--black); border: 1px solid #333; border-radius: 12px; padding: 18px; margin-bottom: 20px; text-align: left;">
-                    <h3 style="color: var(--white); font-size: 1.05em; margin-bottom: 10px; display: flex; align-items: center; gap: 8px;">
+                    <h3 style="color: var(--white); font-size: 1.05em; margin-bottom: 6px; display: flex; align-items: center; gap: 8px;">
                         <i class="fab fa-apple"></i> 1-Click Direct Install (Preview)
                     </h3>
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)); gap: 8px;">
-                        <button type="button" class="install-btn dummy-action-trigger" data-action-name="TrollStore Sideload" data-action-info="Triggers 1-click install via apple-magnifier protocol.">TrollStore</button>
-                        <button type="button" class="install-btn dummy-action-trigger" data-action-name="SideStore Sideload" data-action-info="Triggers 1-click install via SideStore protocol.">SideStore</button>
-                        <button type="button" class="install-btn dummy-action-trigger" data-action-name="AltStore Sideload" data-action-info="Triggers 1-click install via AltStore protocol.">AltStore</button>
-                        <button type="button" class="install-btn dummy-action-trigger" data-action-name="E-Sign Import" data-action-info="Triggers 1-click import into E-Sign.">E-Sign</button>
+                    <p style="color: var(--silver); font-size: 0.82em; margin-bottom: 12px;">
+                        <% if (file.category === 'ios-jailbroken') { %>
+                            Send tweak directly to your jailbreak package manager or add our APT repo.
+                        <% } else { %>
+                            Send IPA directly to your device's sideloading tool<%= !file.directDownloadUrl ? ' (Add Direct Cloud Link to activate in live mode)' : '' %>.
+                        <% } %>
+                    </p>
+                    <div class="preview-install-grid">
+                        <% if (file.category === 'ios-jailed') { %>
+                            <button type="button" class="install-btn dummy-action-trigger" data-action-name="TrollStore Sideload" data-action-info="Triggers 1-click IPA install via apple-magnifier://install">
+                                <img src="<%= cdnUrl %>/images/icons/trollstore.png" alt="TrollStore" class="repo-icon-small"> TrollStore
+                            </button>
+                            <button type="button" class="install-btn dummy-action-trigger" data-action-name="SideStore Sideload" data-action-info="Triggers 1-click IPA install via sidestore://install">
+                                <img src="<%= cdnUrl %>/images/icons/sidestore.png" alt="SideStore" class="repo-icon-small"> SideStore
+                            </button>
+                            <button type="button" class="install-btn dummy-action-trigger" data-action-name="AltStore Sideload" data-action-info="Triggers 1-click IPA install via altstore://install">
+                                <img src="<%= cdnUrl %>/images/icons/altstore.png" alt="AltStore" class="repo-icon-small"> AltStore
+                            </button>
+                            <button type="button" class="install-btn dummy-action-trigger" data-action-name="E-Sign Import" data-action-info="Triggers 1-click import via esign://import">
+                                <img src="<%= cdnUrl %>/images/icons/esign.png" alt="E-Sign" class="repo-icon-small"> E-Sign
+                            </button>
+                            <button type="button" class="install-btn dummy-action-trigger" data-action-name="Feather Import" data-action-info="Triggers 1-click import via feather://import">
+                                <img src="<%= cdnUrl %>/images/icons/feather.png" alt="Feather" class="repo-icon-small"> Feather
+                            </button>
+                            <button type="button" class="install-btn dummy-action-trigger" data-action-name="Scarlet Install" data-action-info="Triggers 1-click install via scarlet://install">
+                                <img src="<%= cdnUrl %>/images/icons/scarlet.png" alt="Scarlet" class="repo-icon-small"> Scarlet
+                            </button>
+                            <button type="button" class="install-btn dummy-action-trigger" data-action-name="PurePKG Install" data-action-info="Triggers 1-click install via purepkg://install">
+                                <img src="<%= cdnUrl %>/images/icons/purepkg.png" alt="PurePKG" class="repo-icon-small"> PurePKG
+                            </button>
+                            <button type="button" class="install-btn dummy-action-trigger" data-action-name="LiveContainer Install" data-action-info="Triggers 1-click install via livecontainer://install-ipa">
+                                <img src="<%= cdnUrl %>/images/icons/livecontainer.png" alt="LiveContainer" class="repo-icon-small"> LiveContainer
+                            </button>
+                            <button type="button" class="install-btn dummy-action-trigger" style="grid-column: 1 / -1;" data-action-name="Ksign Import" data-action-info="Triggers 1-click import via ksign://import">
+                                <img src="<%= cdnUrl %>/images/icons/ksign.png" alt="Ksign" class="repo-icon-small"> Ksign
+                            </button>
+                        <% } else { %>
+                            <% const previewPkgId = file.iosPackageId || `com.gplmods.${(file.slug || file.name || 'tweak').toLowerCase().replace(/[^a-z0-9]/g, '')}`; %>
+                            <button type="button" class="install-btn dummy-action-trigger" data-action-name="Open in Sileo" data-action-info="Opens sileo://package/<%= previewPkgId %> (or adds https://gplmods.webredirect.org/ios-repo)">
+                                <img src="<%= cdnUrl %>/images/icons/sileo.png" alt="Sileo" class="repo-icon-small"> Sileo
+                            </button>
+                            <button type="button" class="install-btn dummy-action-trigger" data-action-name="Open in Zebra" data-action-info="Opens zbra://package/<%= previewPkgId %>?source=https://gplmods.webredirect.org/ios-repo">
+                                <img src="<%= cdnUrl %>/images/icons/zebra.png" alt="Zebra" class="repo-icon-small"> Zebra
+                            </button>
+                            <button type="button" class="install-btn dummy-action-trigger" data-action-name="Open in Saily" data-action-info="Opens saily://package/<%= previewPkgId %>">
+                                <img src="<%= cdnUrl %>/images/icons/saily.png" alt="Saily" class="repo-icon-small"> Saily
+                            </button>
+                            <button type="button" class="install-btn dummy-action-trigger" data-action-name="Open in Cydia" data-action-info="Opens cydia://package/<%= previewPkgId %>">
+                                <img src="<%= cdnUrl %>/images/icons/cydia.png" alt="Cydia" class="repo-icon-small"> Cydia
+                            </button>
+                            <button type="button" class="install-btn dummy-action-trigger" data-action-name="Open in PurePKG" data-action-info="Adds repo via purepkg://repo/add?url=https://gplmods.webredirect.org/ios-repo">
+                                <img src="<%= cdnUrl %>/images/icons/purepkg.png" alt="PurePKG" class="repo-icon-small"> PurePKG
+                            </button>
+                            <button type="button" class="install-btn dummy-action-trigger" data-action-name="Open in Installer" data-action-info="Opens installer://package/<%= previewPkgId %>">
+                                <img src="<%= cdnUrl %>/images/icons/installer.png" alt="Installer" class="repo-icon-small"> Installer
+                            </button>
+                            <div style="grid-column: 1 / -1; margin-top: 4px; padding: 8px 10px; border-radius: 8px; background: rgba(255, 152, 0, 0.08); border: 1px solid rgba(255, 152, 0, 0.3); font-size: 0.78em; color: var(--silver);">
+                                <strong style="color: #fb923c;">Repo IDs:</strong>
+                                <code><%= previewPkgId %>.arm-rootful</code> · <code>.arm64-rootless</code> · <code>.arm64e-roothide</code>
+                            </div>
+                        <% } %>
                     </div>
                 </div>
             <% } %>
@@ -691,9 +936,16 @@
                     <li>
                         <span>Architecture:</span>
                         <span class="meta-value">
-                            <% file.architectures.forEach(arch => { %>
+                            <% file.architectures.forEach(arch => {
+                                let pArchLabel = arch;
+                                if (file.category === 'ios-jailbroken') {
+                                    if (arch === 'arm') pArchLabel = 'arm (Rootful)';
+                                    else if (arch === 'arm64') pArchLabel = 'arm64 (Rootless)';
+                                    else if (arch === 'arm64e') pArchLabel = 'arm64e (RootHide)';
+                                }
+                            %>
                                 <span style="background: #222; border: 1px solid #444; padding: 2px 8px; border-radius: 4px; font-size: 0.85em; color: var(--silver);">
-                                    <%= arch %>
+                                    <%= pArchLabel %>
                                 </span>
                             <% }) %>
                         </span>
@@ -715,7 +967,7 @@
                         </span>
                     </li>
                 <% } %>
-                <% if (file.isRootHideCompatible) { %>
+                <% if (previewIsRootHide) { %>
                     <li>
                         <span>RootHide:</span>
                         <span class="meta-value" style="color: #fb7185; font-weight: 600;">
@@ -723,9 +975,9 @@
                         </span>
                     </li>
                 <% } %>
-                <% if (file.isTweakConvertible || file.isRootHideCompatible) {
+                <% if (file.isTweakConvertible || previewIsRootHide) {
                     const prevConvModes = (Array.isArray(file.tweakConversionModes) && file.tweakConversionModes.length > 0) ? [...file.tweakConversionModes] : (file.isTweakConvertible ? ['arm', 'arm64', 'arm64e'] : []);
-                    if (file.isRootHideCompatible && !prevConvModes.includes('arm64e')) prevConvModes.push('arm64e');
+                    if (previewIsRootHide && !prevConvModes.includes('arm64e')) prevConvModes.push('arm64e');
                 %>
                     <li>
                         <span>Tweak Conversion:</span>
@@ -784,7 +1036,7 @@
                     <button type="button" class="tab-button" data-tab="video">Video Preview</button>
                 <% } %>
                 <button type="button" class="tab-button" data-tab="versions">Versions (Preview)</button>
-                <button type="button" class="tab-button" data-tab="comments">Comments (Preview)</button>
+                <button type="button" class="tab-button" data-tab="comments" id="preview-comments-tab-btn">Comments &amp; Reviews (2)</button>
             </div>
 
             <!-- ==================== TAB 1: DESCRIPTION ==================== -->
@@ -1041,41 +1293,56 @@
                 </table>
             </div>
 
-            <!-- ==================== TAB 6: COMMENTS (SIMULATION) ==================== -->
+            <!-- ==================== TAB 6: COMMENTS & REVIEW SANDBOX ==================== -->
             <div id="comments" class="tab-content">
-                <h2>Community Reviews & Discussion (Preview)</h2>
-                <div class="comment-form" style="margin-top: 20px;">
-                    <h3>Leave a Review (Preview Form)</h3>
-                    <textarea placeholder="Share your experience with this mod..." disabled style="cursor: not-allowed; opacity: 0.7;"></textarea>
-                    <div class="form-footer">
-                        <div class="rating-input" style="pointer-events: none; opacity: 0.8;">
-                            <label style="color: var(--gold);">☆</label>
-                            <label style="color: var(--gold);">☆</label>
-                            <label style="color: var(--gold);">☆</label>
-                            <label style="color: var(--gold);">☆</label>
-                            <label style="color: var(--gold);">☆</label>
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                    <h2 style="margin: 0;">Community Reviews &amp; Reply Sandbox</h2>
+                    <button type="button" id="reset-review-sandbox-btn" class="btn btn-secondary" style="padding: 6px 14px; font-size: 0.82em; border-radius: 8px;">
+                        <i class="fas fa-undo"></i> Reset Sandbox
+                    </button>
+                </div>
+                <p style="color: var(--silver); font-size: 0.88em; margin: 6px 0 14px;">
+                    Test live star ratings, user rank badges, review comments, and uploader/staff replies in this preview sandbox (no database changes).
+                </p>
+
+                <form id="preview-review-form" class="comment-form" style="margin-top: 10px;">
+                    <h3>Write a Demo Review</h3>
+                    <div class="sandbox-controls-grid">
+                        <div>
+                            <label for="demoReviewerName" style="display:block; font-size:0.78em; color:var(--silver); margin-bottom:4px;">Demo Username</label>
+                            <input type="text" id="demoReviewerName" value="GPL Tester" maxlength="32">
                         </div>
-                        <button type="button" class="dummy-action-trigger" data-action-name="Post Review" data-action-info="The community commenting and 5-star rating system becomes active once this mod is live.">
-                            Post Review (Simulated)
+                        <div>
+                            <label for="demoReviewerRank" style="display:block; font-size:0.78em; color:var(--silver); margin-bottom:4px;">Demo User Rank</label>
+                            <select id="demoReviewerRank">
+                                <option value="member">Member (Standard)</option>
+                                <option value="gpl-lite">GPL Lite (Silver)</option>
+                                <option value="gpl-pro" selected>GPL Pro (Gold)</option>
+                                <option value="developer">Developer (Platinum)</option>
+                                <option value="contributor">Contributor</option>
+                                <option value="distributor">Distributor</option>
+                                <option value="support">Support</option>
+                                <option value="admin">Admin</option>
+                                <option value="owner">Owner</option>
+                            </select>
+                        </div>
+                    </div>
+                    <textarea id="demoReviewText" placeholder="Share your experience with this mod..." required></textarea>
+                    <div class="form-footer">
+                        <div class="rating-input" style="flex-direction: row-reverse;">
+                            <input type="radio" id="demo-star5" name="demoRating" value="5" checked><label for="demo-star5" title="5 stars">☆</label>
+                            <input type="radio" id="demo-star4" name="demoRating" value="4"><label for="demo-star4" title="4 stars">☆</label>
+                            <input type="radio" id="demo-star3" name="demoRating" value="3"><label for="demo-star3" title="3 stars">☆</label>
+                            <input type="radio" id="demo-star2" name="demoRating" value="2"><label for="demo-star2" title="2 stars">☆</label>
+                            <input type="radio" id="demo-star1" name="demoRating" value="1"><label for="demo-star1" title="1 star">☆</label>
+                        </div>
+                        <button type="submit">
+                            <i class="fas fa-paper-plane" style="margin-right: 6px;"></i> Post Demo Review
                         </button>
                     </div>
-                </div>
-                <div class="comment-list">
-                    <div class="comment-item">
-                        <div class="comment-header">
-                            <div class="avatar-wrapper">
-                                <img src="/images/default-avatar.png" alt="User Avatar">
-                            </div>
-                            <span class="comment-author">GPL Modder Preview</span>
-                            <div class="comment-rating rating">
-                                <div class="stars-outer">
-                                    <div class="stars-inner" style="width: 100%;"></div>
-                                </div>
-                            </div>
-                        </div>
-                        <p class="comment-body">Verified working properly! Testing in sandbox environment.</p>
-                    </div>
-                </div>
+                </form>
+
+                <div class="comment-list" id="preview-comment-list"></div>
             </div>
         </section>
     </div>
@@ -1186,6 +1453,328 @@
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') closeDescriptionModal();
         });
+
+        // --- 4. Interactive Working Status Demo Voting ---
+        let workingVotes = 1;
+        let brokenVotes = 0;
+        let activeDemoVote = null;
+        const rateEl = document.getElementById('preview-working-rate');
+        const workCountEl = document.getElementById('demo-working-count');
+        const brokenCountEl = document.getElementById('demo-broken-count');
+        const btnDemoWork = document.getElementById('btn-demo-working');
+        const btnDemoBroken = document.getElementById('btn-demo-broken');
+
+        function renderWorkingDemo() {
+            const total = workingVotes + brokenVotes;
+            const pct = total > 0 ? Math.round((workingVotes / total) * 100) : 100;
+            if (rateEl) {
+                rateEl.textContent = `${pct}% (${workingVotes} / ${total})`;
+                rateEl.style.color = pct >= 70 ? 'var(--green)' : (pct >= 40 ? 'var(--gold)' : 'var(--red)');
+            }
+            if (workCountEl) workCountEl.textContent = String(workingVotes);
+            if (brokenCountEl) brokenCountEl.textContent = String(brokenVotes);
+            if (btnDemoWork) btnDemoWork.classList.toggle('active', activeDemoVote === 'working');
+            if (btnDemoBroken) btnDemoBroken.classList.toggle('active', activeDemoVote === 'broken');
+        }
+
+        if (btnDemoWork) {
+            btnDemoWork.addEventListener('click', () => {
+                if (activeDemoVote === 'working') {
+                    workingVotes = Math.max(0, workingVotes - 1);
+                    activeDemoVote = null;
+                } else {
+                    if (activeDemoVote === 'broken') brokenVotes = Math.max(0, brokenVotes - 1);
+                    workingVotes += 1;
+                    activeDemoVote = 'working';
+                }
+                renderWorkingDemo();
+                showPreviewToast('Working Vote Recorded (Demo)', `Live working rate updated to ${rateEl ? rateEl.textContent : ''}.`);
+            });
+        }
+        if (btnDemoBroken) {
+            btnDemoBroken.addEventListener('click', () => {
+                if (activeDemoVote === 'broken') {
+                    brokenVotes = Math.max(0, brokenVotes - 1);
+                    activeDemoVote = null;
+                } else {
+                    if (activeDemoVote === 'working') workingVotes = Math.max(0, workingVotes - 1);
+                    brokenVotes += 1;
+                    activeDemoVote = 'broken';
+                }
+                renderWorkingDemo();
+                showPreviewToast('Not Working Vote Recorded (Demo)', `Live working rate updated to ${rateEl ? rateEl.textContent : ''}.`);
+            });
+        }
+
+        // --- 5. Interactive Review, Rank & Reply Sandbox ---
+        const RANK_META = {
+            owner: { label: 'Owner', cls: 'preview-rank-owner', icon: 'fas fa-crown' },
+            admin: { label: 'Admin', cls: 'preview-rank-admin', icon: 'fas fa-shield-alt' },
+            support: { label: 'Support', cls: 'preview-rank-support', icon: 'fas fa-headset' },
+            developer: { label: 'Developer', cls: 'preview-rank-developer', icon: 'fas fa-code' },
+            distributor: { label: 'Distributor', cls: 'preview-rank-distributor', icon: 'fas fa-truck' },
+            contributor: { label: 'Contributor', cls: 'preview-rank-contributor', icon: 'fas fa-award' },
+            'gpl-pro': { label: 'GPL Pro', cls: 'preview-rank-gpl-pro', icon: 'fas fa-gem' },
+            'gpl-lite': { label: 'GPL Lite', cls: 'preview-rank-gpl-lite', icon: 'fas fa-star' },
+            member: { label: 'Member', cls: 'preview-rank-member', icon: 'fas fa-user' }
+        };
+
+        function escHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function createSeedReviews() {
+            return [
+                {
+                    id: 'seed-1',
+                    username: 'GPL Contributor',
+                    rank: 'contributor',
+                    rating: 5,
+                    comment: 'Tested build features and verified clean installation in sandbox mode.',
+                    createdAtLabel: 'Demo Review',
+                    replies: [
+                        {
+                            id: 'rep-1',
+                            username: "<%= (file.uploader || 'Uploader').replace(/[\"']/g, '') %>",
+                            rank: 'developer',
+                            text: 'Thanks for testing! Multi-arch and compatibility notes are all up to date.'
+                        }
+                    ]
+                },
+                {
+                    id: 'seed-2',
+                    username: 'ProMember99',
+                    rank: 'gpl-pro',
+                    rating: 5,
+                    comment: 'Smooth performance and works great right out of the box!',
+                    createdAtLabel: 'Demo Review',
+                    replies: []
+                }
+            ];
+        }
+
+        let demoReviews = createSeedReviews();
+        const reviewListEl = document.getElementById('preview-comment-list');
+        const reviewFormEl = document.getElementById('preview-review-form');
+        const resetSandboxBtn = document.getElementById('reset-review-sandbox-btn');
+        const headerStarsInner = document.getElementById('preview-header-stars-inner');
+        const headerRatingText = document.getElementById('preview-header-rating-text');
+        const commentsTabBtn = document.getElementById('preview-comments-tab-btn');
+
+        function renderRankBadge(rankKey) {
+            const meta = RANK_META[rankKey] || RANK_META.member;
+            return `<span class="preview-rank-badge ${meta.cls}"><i class="${meta.icon}"></i> ${escHtml(meta.label)}</span>`;
+        }
+
+        function renderDemoReviews() {
+            const count = demoReviews.length;
+            const avg = count > 0
+                ? (demoReviews.reduce((acc, r) => acc + Number(r.rating || 5), 0) / count)
+                : 0;
+            if (headerStarsInner) headerStarsInner.style.width = `${(avg / 5) * 100}%`;
+            if (headerRatingText) headerRatingText.textContent = `${avg.toFixed(1)} (${count} ${count === 1 ? 'review' : 'reviews'})`;
+            if (commentsTabBtn) commentsTabBtn.textContent = `Comments & Reviews (${count})`;
+
+            if (!reviewListEl) return;
+            if (count === 0) {
+                reviewListEl.innerHTML = '<p style="color: var(--silver); font-style: italic; padding: 15px 0;">No demo reviews yet. Use the form above to test reviews and ratings!</p>';
+                return;
+            }
+
+            reviewListEl.innerHTML = demoReviews.map((rev) => {
+                const repliesHtml = (rev.replies || []).map((rep) => `
+                    <div class="preview-reply-card">
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 5px;">
+                            <span style="display: inline-flex; align-items: center; gap: 8px; color: var(--gold); font-weight: 700; font-size: 0.9em;">
+                                <i class="fas fa-reply"></i> ${escHtml(rep.username)} ${renderRankBadge(rep.rank)}
+                            </span>
+                            <button type="button" class="demo-del-reply-btn" data-review-id="${escHtml(rev.id)}" data-reply-id="${escHtml(rep.id)}"
+                                style="background:none; border:none; color:var(--red); font-size:0.78em; cursor:pointer;">
+                                <i class="fas fa-trash"></i> Remove
+                            </button>
+                        </div>
+                        <p style="color: var(--silver); margin: 0; font-size: 0.92em; line-height: 1.5;">${escHtml(rep.text).replace(/\n/g, '<br>')}</p>
+                    </div>
+                `).join('');
+
+                return `
+                    <div class="comment-item" data-review-id="${escHtml(rev.id)}">
+                        <div class="comment-header" style="flex-wrap: wrap; gap: 8px;">
+                            <div class="avatar-wrapper">
+                                <img src="/images/default-avatar.png" alt="User Avatar">
+                            </div>
+                            <span class="comment-author notranslate">${escHtml(rev.username)}</span>
+                            ${renderRankBadge(rev.rank)}
+                            <span style="font-size: 0.75em; color: var(--silver);">${escHtml(rev.createdAtLabel || 'Just now')}</span>
+                            <div class="comment-rating rating" style="margin-left: auto;">
+                                <div class="stars-outer">
+                                    <div class="stars-inner" style="width: ${(Number(rev.rating || 5) / 5) * 100}%;"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <p class="comment-body">${escHtml(rev.comment).replace(/\n/g, '<br>')}</p>
+                        <div style="margin-top: 10px; display: flex; gap: 14px; font-size: 0.84em; flex-wrap: wrap;">
+                            <button type="button" class="demo-reply-toggle-btn" data-review-id="${escHtml(rev.id)}" style="background:none; border:none; color:var(--blue); cursor:pointer; padding:0;">
+                                <i class="fas fa-reply"></i> Reply (Sandbox)
+                            </button>
+                            <button type="button" class="demo-edit-toggle-btn" data-review-id="${escHtml(rev.id)}" style="background:none; border:none; color:var(--gold); cursor:pointer; padding:0;">
+                                <i class="fas fa-edit"></i> Edit
+                            </button>
+                            <button type="button" class="demo-del-review-btn" data-review-id="${escHtml(rev.id)}" style="background:none; border:none; color:var(--red); cursor:pointer; padding:0;">
+                                <i class="fas fa-trash"></i> Delete
+                            </button>
+                        </div>
+
+                        <div class="preview-reply-form" id="demo-edit-box-${escHtml(rev.id)}" style="display: none; border-color: rgba(255, 215, 0, 0.5);">
+                            <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
+                                <select id="demo-edit-stars-${escHtml(rev.id)}" style="background:var(--black); color:var(--white); border:1px solid #333; padding:6px 10px; border-radius:6px;">
+                                    <option value="5" ${Number(rev.rating) === 5 ? 'selected' : ''}>★★★★★ (5)</option>
+                                    <option value="4" ${Number(rev.rating) === 4 ? 'selected' : ''}>★★★★☆ (4)</option>
+                                    <option value="3" ${Number(rev.rating) === 3 ? 'selected' : ''}>★★★☆☆ (3)</option>
+                                    <option value="2" ${Number(rev.rating) === 2 ? 'selected' : ''}>★★☆☆☆ (2)</option>
+                                    <option value="1" ${Number(rev.rating) === 1 ? 'selected' : ''}>★☆☆☆☆ (1)</option>
+                                </select>
+                            </div>
+                            <textarea id="demo-edit-input-${escHtml(rev.id)}" style="width:100%; background:var(--black); color:var(--white); border:1px solid #333; border-radius:6px; padding:8px; min-height:70px;">${escHtml(rev.comment)}</textarea>
+                            <div style="text-align:right; margin-top:8px;">
+                                <button type="button" class="btn btn-primary demo-save-edit-btn" data-review-id="${escHtml(rev.id)}" style="padding:5px 14px; font-size:0.84em;">Save Edit</button>
+                            </div>
+                        </div>
+
+                        <div class="preview-reply-form" id="demo-reply-box-${escHtml(rev.id)}" style="display: none;">
+                            <div class="sandbox-controls-grid" style="margin-bottom: 8px;">
+                                <input type="text" id="demo-reply-name-${escHtml(rev.id)}" value="<%= (file.uploader || 'Uploader').replace(/"/g, '') %>" placeholder="Responder Name">
+                                <select id="demo-reply-rank-${escHtml(rev.id)}">
+                                    <option value="owner">Owner</option>
+                                    <option value="admin">Admin</option>
+                                    <option value="support">Support</option>
+                                    <option value="developer" selected>Developer / Uploader</option>
+                                    <option value="contributor">Contributor</option>
+                                    <option value="gpl-pro">GPL Pro</option>
+                                    <option value="member">Member</option>
+                                </select>
+                            </div>
+                            <textarea id="demo-reply-input-${escHtml(rev.id)}" placeholder="Write a sandbox reply..." style="width:100%; background:var(--black); color:var(--white); border:1px solid #333; border-radius:6px; padding:8px; min-height:68px;"></textarea>
+                            <div style="text-align:right; margin-top:8px;">
+                                <button type="button" class="btn btn-secondary demo-post-reply-btn" data-review-id="${escHtml(rev.id)}" style="padding:5px 14px; font-size:0.84em; border-color:var(--blue); color:var(--blue);">Post Reply</button>
+                            </div>
+                        </div>
+
+                        ${repliesHtml}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        if (reviewFormEl) {
+            reviewFormEl.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const textEl = document.getElementById('demoReviewText');
+                const nameEl = document.getElementById('demoReviewerName');
+                const rankEl = document.getElementById('demoReviewerRank');
+                const checkedStar = reviewFormEl.querySelector('input[name="demoRating"]:checked');
+                const body = textEl ? textEl.value.trim() : '';
+                if (!body) return;
+                demoReviews.unshift({
+                    id: 'demo-' + Date.now(),
+                    username: (nameEl && nameEl.value.trim()) ? nameEl.value.trim() : 'GPL Tester',
+                    rank: rankEl ? rankEl.value : 'member',
+                    rating: checkedStar ? Number(checkedStar.value) : 5,
+                    comment: body,
+                    createdAtLabel: 'Just now (Sandbox)',
+                    replies: []
+                });
+                if (textEl) textEl.value = '';
+                renderDemoReviews();
+                showPreviewToast('Demo Review Posted', 'Header stars and review count updated live in preview.');
+            });
+        }
+
+        if (reviewListEl) {
+            reviewListEl.addEventListener('click', (e) => {
+                const replyToggle = e.target.closest('.demo-reply-toggle-btn');
+                if (replyToggle) {
+                    const box = document.getElementById('demo-reply-box-' + replyToggle.dataset.reviewId);
+                    if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
+                    return;
+                }
+                const editToggle = e.target.closest('.demo-edit-toggle-btn');
+                if (editToggle) {
+                    const box = document.getElementById('demo-edit-box-' + editToggle.dataset.reviewId);
+                    if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none';
+                    return;
+                }
+                const delBtn = e.target.closest('.demo-del-review-btn');
+                if (delBtn) {
+                    demoReviews = demoReviews.filter(r => r.id !== delBtn.dataset.reviewId);
+                    renderDemoReviews();
+                    showPreviewToast('Demo Review Removed', 'Ratings recalculated for preview.');
+                    return;
+                }
+                const saveEditBtn = e.target.closest('.demo-save-edit-btn');
+                if (saveEditBtn) {
+                    const id = saveEditBtn.dataset.reviewId;
+                    const inp = document.getElementById('demo-edit-input-' + id);
+                    const starSel = document.getElementById('demo-edit-stars-' + id);
+                    const rev = demoReviews.find(r => r.id === id);
+                    if (rev && inp && inp.value.trim()) {
+                        rev.comment = inp.value.trim();
+                        if (starSel) rev.rating = Number(starSel.value);
+                        renderDemoReviews();
+                        showPreviewToast('Demo Review Updated', 'Star rating and comment updated in preview.');
+                    }
+                    return;
+                }
+                const postReplyBtn = e.target.closest('.demo-post-reply-btn');
+                if (postReplyBtn) {
+                    const id = postReplyBtn.dataset.reviewId;
+                    const rev = demoReviews.find(r => r.id === id);
+                    const rInput = document.getElementById('demo-reply-input-' + id);
+                    const rName = document.getElementById('demo-reply-name-' + id);
+                    const rRank = document.getElementById('demo-reply-rank-' + id);
+                    if (rev && rInput && rInput.value.trim()) {
+                        rev.replies = rev.replies || [];
+                        rev.replies.push({
+                            id: 'rep-' + Date.now(),
+                            username: (rName && rName.value.trim()) ? rName.value.trim() : 'Uploader',
+                            rank: rRank ? rRank.value : 'developer',
+                            text: rInput.value.trim()
+                        });
+                        renderDemoReviews();
+                        showPreviewToast('Reply Added (Sandbox)', 'Reply preview rendered under the review.');
+                    }
+                    return;
+                }
+                const delReplyBtn = e.target.closest('.demo-del-reply-btn');
+                if (delReplyBtn) {
+                    const rev = demoReviews.find(r => r.id === delReplyBtn.dataset.reviewId);
+                    if (rev && Array.isArray(rev.replies)) {
+                        rev.replies = rev.replies.filter(rep => rep.id !== delReplyBtn.dataset.replyId);
+                        renderDemoReviews();
+                    }
+                }
+            });
+        }
+
+        if (resetSandboxBtn) {
+            resetSandboxBtn.addEventListener('click', () => {
+                demoReviews = createSeedReviews();
+                workingVotes = 1;
+                brokenVotes = 0;
+                activeDemoVote = null;
+                renderWorkingDemo();
+                renderDemoReviews();
+                showPreviewToast('Sandbox Reset', 'Demo reviews and working status votes restored to defaults.');
+            });
+        }
+
+        renderWorkingDemo();
+        renderDemoReviews();
     });
 </script>
 

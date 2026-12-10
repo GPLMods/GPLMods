@@ -29,10 +29,12 @@ function detectCloudProviderName(url = '', explicitProvider = '') {
     if (/gplcloud/i.test(rawExplicit) || u.includes('backblazeb2.com')) return 'GPLCloud';
     if (/external\s*distributor\s*site/i.test(rawExplicit)) return 'External Distributor Site';
 
+    if (u.includes('drive.proton.me') || u.includes('proton.me/drive') || /proton\s*drive/i.test(rawExplicit)) return 'Proton Drive';
     if (u.includes('drive.google.com') || u.includes('docs.google.com') || /google\s*drive/i.test(rawExplicit)) return 'Google Drive';
-    if (u.includes('mega.nz') || u.includes('mega.co.nz') || /\bmega\b/i.test(rawExplicit)) return 'Mega';
+    if (u.includes('mega.nz') || u.includes('mega.co.nz') || u.includes('mega.io') || /\bmega\b/i.test(rawExplicit)) return 'Mega';
     if (u.includes('mediafire.com') || /mediafire/i.test(rawExplicit)) return 'MediaFire';
     if (u.includes('dropbox.com') || u.includes('dropboxusercontent') || /dropbox/i.test(rawExplicit)) return 'Dropbox';
+    if (/(?:^|\/\/|\.)box\.com/i.test(u) || /\bbox\b/i.test(rawExplicit)) return 'Box';
     if (u.includes('1fichier.com') || /1fichier/i.test(rawExplicit)) return '1Fichier';
     if (u.includes('disk.yandex') || u.includes('yadi.sk') || /yandex/i.test(rawExplicit)) return 'Yandex Disk';
     if (u.includes('onedrive') || u.includes('1drv.ms') || /onedrive/i.test(rawExplicit)) return 'OneDrive';
