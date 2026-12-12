@@ -1058,6 +1058,53 @@
                                                         letter-spacing: 0.2px;
                                                     }
 
+                                                    .ai-thinking-stack {
+                                                        display: flex;
+                                                        flex-direction: column;
+                                                        gap: 6px;
+                                                        min-width: 190px;
+                                                    }
+
+                                                    .ai-thinking-bar {
+                                                        width: 100%;
+                                                        height: 3px;
+                                                        border-radius: 999px;
+                                                        background: rgba(255, 255, 255, 0.1);
+                                                        overflow: hidden;
+                                                        position: relative;
+                                                    }
+
+                                                    .ai-thinking-bar::after {
+                                                        content: '';
+                                                        position: absolute;
+                                                        inset: 0;
+                                                        width: 45%;
+                                                        background: linear-gradient(90deg, transparent, #00e676, #00b0ff, transparent);
+                                                        animation: gplAiBarSweep 1.3s infinite ease-in-out;
+                                                    }
+
+                                                    @keyframes gplAiBarSweep {
+                                                        0% { transform: translateX(-110%); }
+                                                        100% { transform: translateX(250%); }
+                                                    }
+
+                                                    .ai-thinking-xml-pills {
+                                                        display: flex;
+                                                        flex-wrap: wrap;
+                                                        gap: 4px;
+                                                    }
+
+                                                    .ai-thinking-xml-pill {
+                                                        font-size: 0.65em;
+                                                        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+                                                        padding: 1px 6px;
+                                                        border-radius: 999px;
+                                                        background: rgba(0, 230, 118, 0.12);
+                                                        color: #69f0ae;
+                                                        border: 1px solid rgba(0, 230, 118, 0.35);
+                                                        animation: gplChatPopIn 0.25s ease-out both;
+                                                    }
+
                                                     .ai-thinking-dots {
                                                         display: inline-flex;
                                                         align-items: center;
@@ -1677,13 +1724,56 @@
                                                         var socket = null;
                                                         var isSocketInitialized = false;
 
+                                                        function readGuestAiCookie() {
+                                                            try {
+                                                                const match = document.cookie.match(/(?:^|;\s*)gpl_ai_guest=([^;]+)/);
+                                                                if (match && match[1]) return JSON.parse(decodeURIComponent(match[1]));
+                                                            } catch (_) {}
+                                                            return null;
+                                                        }
+
+                                                        function writeGuestAiCookie(payload) {
+                                                            try {
+                                                                const val = encodeURIComponent(JSON.stringify(payload || {}));
+                                                                document.cookie = `gpl_ai_guest=${val}; path=/; max-age=2592000; SameSite=Lax`;
+                                                            } catch (_) {}
+                                                        }
+
+                                                        function captureLivePageContext() {
+                                                            try {
+                                                                const h1El = document.querySelector('main h1, .info-panel h1, h1');
+                                                                const mainEl = document.querySelector('main') || document.body;
+                                                                const rawExcerpt = (mainEl ? mainEl.innerText : '').replace(/\s+/g, ' ').trim().slice(0, 420);
+                                                                return {
+                                                                    path: window.location.pathname || '/',
+                                                                    title: document.title || '',
+                                                                    h1: h1El ? h1El.textContent.trim().slice(0, 140) : '',
+                                                                    excerpt: rawExcerpt,
+                                                                    colorMode: document.documentElement.getAttribute('data-color-mode') || 'dark',
+                                                                    siteTheme: document.documentElement.getAttribute('data-site-theme') || 'classic-gold'
+                                                                };
+                                                            } catch (_) {
+                                                                return { path: window.location.pathname || '/' };
+                                                            }
+                                                        }
+
                                                         const userId = '<%= typeof user !== "undefined" && user ? user._id : "" %>';
-                                                        let guestId = localStorage.getItem('gplGuestId');
+                                                        const cookieCtxInit = readGuestAiCookie();
+                                                        let guestId = localStorage.getItem('gplGuestId') || (cookieCtxInit && cookieCtxInit.guestId) || '';
                                                         if (!guestId) {
                                                             guestId = 'guest_' + Math.random().toString(36).substr(2, 9);
-                                                            localStorage.setItem('gplGuestId', guestId);
                                                         }
-                                                        let sessionId = localStorage.getItem('gplChatSessionId');
+                                                        localStorage.setItem('gplGuestId', guestId);
+                                                        let sessionId = localStorage.getItem('gplChatSessionId') || (cookieCtxInit && cookieCtxInit.sessionId) || '';
+                                                        if (sessionId) localStorage.setItem('gplChatSessionId', sessionId);
+                                                        if (!userId) {
+                                                            writeGuestAiCookie({
+                                                                ...(cookieCtxInit || {}),
+                                                                guestId,
+                                                                sessionId: sessionId || undefined,
+                                                                lastPagePath: window.location.pathname
+                                                            });
+                                                        }
 
                                                         // Gemini switch modal elements
                                                         const switchToAiBtn = document.getElementById('gplChatSwitchToAiBtn');
@@ -1834,21 +1924,39 @@
                                                         window.playIncomingMessageSfx = playIncomingMessageSfx;
                                                         window.playOutgoingMessageSfx = playOutgoingMessageSfx;
 
-                                                        function showTypingIndicator(customLabel) {
-                                                            if (document.getElementById('gplChatTyping') || !chatBody) return;
+                                                        function showTypingIndicator(customLabel, xmlFeeds) {
+                                                            const existing = document.getElementById('gplChatTyping');
+                                                            if (!chatBody) return;
+                                                            const isBot = !currentChatStatus || currentChatStatus === 'bot';
+                                                            const pillsHtml = Array.isArray(xmlFeeds) && xmlFeeds.length
+                                                                ? `<div class="ai-thinking-xml-pills">${xmlFeeds.slice(0, 5).map(f => `<span class="ai-thinking-xml-pill">&lt;${String(f).replace(/[<>&]/g, '')}&gt;</span>`).join('')}</div>`
+                                                                : '';
+
+                                                            if (existing) {
+                                                                const lblEl = existing.querySelector('.ai-thinking-label');
+                                                                if (lblEl && customLabel) lblEl.textContent = customLabel;
+                                                                const pillsWrap = existing.querySelector('.ai-thinking-xml-slot');
+                                                                if (pillsWrap) pillsWrap.innerHTML = pillsHtml;
+                                                                chatBody.scrollTop = chatBody.scrollHeight;
+                                                                return;
+                                                            }
+
                                                             const div = document.createElement('div');
                                                             div.id = 'gplChatTyping';
-                                                            const isBot = !currentChatStatus || currentChatStatus === 'bot';
 
                                                             if (isBot) {
                                                                 div.className = 'chat-bubble bubble-bot ai-thinking-bubble';
                                                                 div.innerHTML = `
-                        <div class="ai-thinking-content">
-                            <img src="/images/gemini.png" alt="Gemini AI" class="ai-thinking-icon">
-                            <span class="ai-thinking-label">${customLabel || 'Gemini is thinking...'}</span>
-                            <div class="ai-thinking-dots">
-                                <span></span><span></span><span></span>
+                        <div class="ai-thinking-stack">
+                            <div class="ai-thinking-content">
+                                <img src="/images/gemini.png" alt="Gemini AI" class="ai-thinking-icon">
+                                <span class="ai-thinking-label">${customLabel || 'Analyzing platform & live page data...'}</span>
+                                <div class="ai-thinking-dots">
+                                    <span></span><span></span><span></span>
+                                </div>
                             </div>
+                            <div class="ai-thinking-bar"></div>
+                            <div class="ai-thinking-xml-slot">${pillsHtml}</div>
                         </div>
                     `;
                                                             } else {
@@ -2118,6 +2226,8 @@
                                                                             deviceInfo,
                                                                             guestEmail: currentGuestEmail(),
                                                                             currentPage: window.location.pathname,
+                                                                            pageContext: captureLivePageContext(),
+                                                                            guestContext: !userId ? readGuestAiCookie() : null,
                                                                             avatarUrl: '<%= typeof user !== "undefined" && user && user.signedAvatarUrl ? user.signedAvatarUrl : "" %>',
                                                                             username: '<%= typeof user !== "undefined" && user ? user.username : "" %>'
                                                                         });
@@ -2277,6 +2387,9 @@
                                                             socket.on('support_chat_ready', (data) => {
                                                                 localStorage.setItem('gplChatSessionId', data.sessionId);
                                                                 sessionId = data.sessionId;
+                                                                if (!userId) {
+                                                                    writeGuestAiCookie({ ...(readGuestAiCookie() || {}), guestId, sessionId: data.sessionId, lastPagePath: window.location.pathname });
+                                                                }
                                                                 currentChatStatus = data.status || 'bot';
                                                                 updateSwitchToAiBtn();
 
@@ -2291,6 +2404,17 @@
                                                                 if (quickReplyContainer) quickReplyContainer.style.display = (data.history && data.history.length > 2) ? 'none' : 'flex';
                                                             });
 
+                                                            socket.on('ai_thinking_stage', (data) => {
+                                                                if (!data) return;
+                                                                showTypingIndicator(data.label || 'Analyzing...', data.xmlFeeds || []);
+                                                            });
+
+                                                            socket.on('guest_ai_cookie_sync', (guestCtx) => {
+                                                                if (!userId && guestCtx) {
+                                                                    writeGuestAiCookie({ ...guestCtx, guestId, sessionId });
+                                                                }
+                                                            });
+
                                                             socket.on('support_chat_status_updated', (data) => {
                                                                 if (data && data.status) {
                                                                     currentChatStatus = data.status;
@@ -2299,8 +2423,15 @@
                                                             });
 
                                                             socket.on('new_support_message', (msg) => {
-                                                                removeTypingIndicator();
+                                                                if (msg.sender !== 'user' || (currentChatStatus && currentChatStatus !== 'bot')) {
+                                                                    removeTypingIndicator();
+                                                                }
                                                                 appendMsg(msg.text, msg.sender, msg.senderName);
+                                                                const typingNode = document.getElementById('gplChatTyping');
+                                                                if (typingNode && msg.sender === 'user' && (!currentChatStatus || currentChatStatus === 'bot')) {
+                                                                    chatBody.appendChild(typingNode);
+                                                                    chatBody.scrollTop = chatBody.scrollHeight;
+                                                                }
                                                                 if (msg.sender !== 'user') {
                                                                     playIncomingMessageSfx();
                                                                 } else {
@@ -2440,10 +2571,18 @@
                                                                     const text = chatInput.value.trim();
                                                                     if (text && sessionId) {
                                                                         const isPremium = <%= (typeof user !== 'undefined' && user && (user.membership === 'premium' || user.role === 'distributor' || user.role === 'admin' || user.role === 'owner')) ? 'true' : 'false' %>;
-                                                                        socket.emit('send_support_message', { sessionId, text, isPremium, guestId });
+                                                                        socket.emit('send_support_message', {
+                                                                            sessionId,
+                                                                            text,
+                                                                            isPremium,
+                                                                            guestId,
+                                                                            currentPage: window.location.pathname,
+                                                                            pageContext: captureLivePageContext(),
+                                                                            guestContext: !userId ? readGuestAiCookie() : null
+                                                                        });
                                                                         chatInput.value = '';
                                                                         if (quickReplyContainer) { quickReplyContainer.style.display = 'none'; }
-                                                                        showTypingIndicator();
+                                                                        showTypingIndicator('Analyzing your question...', ['live-page']);
                                                                     }
                                                                 });
                                                             }
@@ -2469,7 +2608,16 @@
                                                                             if (emailRow) emailRow.style.display = 'block';
                                                                         }
                                                                         const isPremium = <%= (typeof user !== 'undefined' && user && (user.membership === 'premium' || user.role === 'distributor' || user.role === 'admin' || user.role === 'owner')) ? 'true' : 'false' %>;
-                                                                        socket.emit('send_support_message', { sessionId, text, isPremium, guestId });
+                                                                        socket.emit('send_support_message', {
+                                                                            sessionId,
+                                                                            text,
+                                                                            isPremium,
+                                                                            guestId,
+                                                                            currentPage: window.location.pathname,
+                                                                            pageContext: captureLivePageContext(),
+                                                                            guestContext: !userId ? readGuestAiCookie() : null
+                                                                        });
+                                                                        showTypingIndicator('Analyzing your request...', ['live-page']);
                                                                         if (quickReplyContainer) { quickReplyContainer.classList.add('closing'); setTimeout(() => { quickReplyContainer.style.display = 'none'; quickReplyContainer.classList.remove('closing'); }, 220); }
                                                                     }
                                                                 });

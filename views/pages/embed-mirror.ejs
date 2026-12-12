@@ -113,6 +113,38 @@
             font-family: inherit;
         }
         .btn-ghost:hover { border-color: var(--gold); color: var(--gold); }
+        /* Custom Interactive Dropdown for Static Mirror Page */
+        .mirror-cselect-wrap { position: relative; display: inline-block; }
+        .mirror-cselect-trigger {
+            display: inline-flex; align-items: center; justify-content: space-between; gap: 8px;
+            padding: 7px 12px; border-radius: 9px; border: 1px solid var(--border);
+            background: var(--surface-alt); color: var(--text); font-size: 0.82rem; font-weight: 600;
+            cursor: pointer; font-family: inherit; transition: border-color 0.2s, box-shadow 0.2s;
+            min-width: 132px;
+        }
+        .mirror-cselect-trigger:hover, .mirror-cselect-wrap.open .mirror-cselect-trigger {
+            border-color: var(--gold); box-shadow: 0 0 0 2px rgba(255, 215, 0, 0.16); color: var(--gold);
+        }
+        .mirror-cselect-wrap.open .mirror-cselect-chevron { transform: rotate(180deg); color: var(--gold); }
+        .mirror-cselect-chevron { transition: transform 0.22s ease; font-size: 0.72rem; opacity: 0.85; }
+        .mirror-cselect-menu {
+            display: none; position: absolute; right: 0; top: calc(100% + 6px); min-width: 175px;
+            background: var(--surface); border: 1px solid var(--gold); border-radius: 12px; padding: 6px;
+            box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45); z-index: 900; max-height: 260px; overflow-y: auto;
+        }
+        .mirror-cselect-wrap.open .mirror-cselect-menu { display: block; animation: gplMirrorDropIn 0.16s ease-out; }
+        @keyframes gplMirrorDropIn {
+            from { opacity: 0; transform: translateY(-6px) scale(0.97); }
+            to { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .mirror-cselect-opt {
+            display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 8px 10px;
+            border: 0; border-radius: 8px; background: transparent; color: var(--text); font-size: 0.82rem;
+            font-weight: 500; font-family: inherit; cursor: pointer; text-align: left;
+            transition: background 0.16s, color 0.16s;
+        }
+        .mirror-cselect-opt:hover { background: rgba(255, 215, 0, 0.12); color: var(--gold); }
+        .mirror-cselect-opt.active { background: rgba(255, 215, 0, 0.18); color: var(--gold); font-weight: 700; }
         .protection-strip {
             display: flex;
             align-items: center;
@@ -401,17 +433,24 @@
             </a>
             <div class="topbar-actions">
                 <span class="mirror-badge"><i class="fas fa-bolt"></i> Static Mirror</span>
-                <select id="mirrorLangSelect" class="lang-select-pill notranslate" aria-label="Language Selector">
-                    <option value="en">English</option>
-                    <option value="es">Español</option>
-                    <option value="fr">Français</option>
-                    <option value="hi">हिन्दी</option>
-                    <option value="ar">العربية</option>
-                    <option value="zh-Hans">中文</option>
-                    <option value="pt">Português</option>
-                    <option value="ru">Русский</option>
-                    <option value="id">Indonesia</option>
-                </select>
+                <div class="mirror-cselect-wrap notranslate" id="mirrorLangCustomWrap">
+                    <select id="mirrorLangSelect" aria-label="Language Selector" style="display:none;">
+                        <option value="en">English</option>
+                        <option value="es">Español</option>
+                        <option value="fr">Français</option>
+                        <option value="hi">हिन्दी</option>
+                        <option value="ar">العربية</option>
+                        <option value="zh-Hans">中文</option>
+                        <option value="pt">Português</option>
+                        <option value="ru">Русский</option>
+                        <option value="id">Indonesia</option>
+                    </select>
+                    <button type="button" class="mirror-cselect-trigger" id="mirrorLangTrigger" aria-haspopup="listbox" aria-expanded="false">
+                        <span style="display:inline-flex;align-items:center;gap:6px;"><i class="fas fa-globe" style="color:var(--gold);"></i> <span id="mirrorLangTriggerLabel">English</span></span>
+                        <i class="fas fa-chevron-down mirror-cselect-chevron"></i>
+                    </button>
+                    <div class="mirror-cselect-menu" id="mirrorLangMenu" role="listbox"></div>
+                </div>
                 <button type="button" id="mirrorThemeToggle" class="btn-ghost" title="Toggle Light / Dark"><i class="fas fa-adjust"></i> Theme</button>
                 <a href="<%= mainPageUrl %>" class="btn-ghost" target="_blank" rel="noopener"><i class="fas fa-external-link-alt"></i> Main Page</a>
             </div>
@@ -781,11 +820,68 @@
                 }
             });
 
-            // Cached Multi-Language Translation
+            // Cached Multi-Language Translation + Custom Interactive Dropdown
             var langSel = document.getElementById('mirrorLangSelect');
+            var langWrap = document.getElementById('mirrorLangCustomWrap');
+            var langTrigger = document.getElementById('mirrorLangTrigger');
+            var langTriggerLabel = document.getElementById('mirrorLangTriggerLabel');
+            var langMenu = document.getElementById('mirrorLangMenu');
             if (langSel) {
                 var savedLang = localStorage.getItem('gpl_mirror_lang') || 'en';
                 langSel.value = savedLang;
+
+                function syncCustomLangUi(val) {
+                    if (!langMenu || !langTriggerLabel) return;
+                    Array.from(langSel.options).forEach(function (opt) {
+                        if (opt.value === val) langTriggerLabel.textContent = opt.textContent;
+                    });
+                    langMenu.querySelectorAll('.mirror-cselect-opt').forEach(function (btn) {
+                        var isAct = btn.getAttribute('data-value') === val;
+                        btn.classList.toggle('active', isAct);
+                        btn.innerHTML = '<span>' + btn.getAttribute('data-label') + '</span>' + (isAct ? '<i class="fas fa-check" style="font-size:0.75rem;"></i>' : '');
+                    });
+                }
+
+                if (langMenu && langTrigger && langWrap) {
+                    langMenu.innerHTML = '';
+                    Array.from(langSel.options).forEach(function (opt) {
+                        var itemBtn = document.createElement('button');
+                        itemBtn.type = 'button';
+                        itemBtn.className = 'mirror-cselect-opt';
+                        itemBtn.setAttribute('role', 'option');
+                        itemBtn.setAttribute('data-value', opt.value);
+                        itemBtn.setAttribute('data-label', opt.textContent);
+                        itemBtn.addEventListener('click', function (ev) {
+                            ev.stopPropagation();
+                            var nextVal = opt.value;
+                            langSel.value = nextVal;
+                            syncCustomLangUi(nextVal);
+                            langWrap.classList.remove('open');
+                            langTrigger.setAttribute('aria-expanded', 'false');
+                            langSel.dispatchEvent(new Event('change'));
+                        });
+                        langMenu.appendChild(itemBtn);
+                    });
+                    syncCustomLangUi(savedLang);
+                    langTrigger.addEventListener('click', function (ev) {
+                        ev.stopPropagation();
+                        var willOpen = !langWrap.classList.contains('open');
+                        langWrap.classList.toggle('open', willOpen);
+                        langTrigger.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+                    });
+                    document.addEventListener('click', function (ev) {
+                        if (!langWrap.contains(ev.target)) {
+                            langWrap.classList.remove('open');
+                            langTrigger.setAttribute('aria-expanded', 'false');
+                        }
+                    });
+                    document.addEventListener('keydown', function (ev) {
+                        if (ev.key === 'Escape' && langWrap.classList.contains('open')) {
+                            langWrap.classList.remove('open');
+                            langTrigger.setAttribute('aria-expanded', 'false');
+                        }
+                    });
+                }
 
                 function translateMirrorPage(targetLang) {
                     if (!targetLang || targetLang === 'en') return;

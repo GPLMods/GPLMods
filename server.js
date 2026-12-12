@@ -209,76 +209,23 @@ const SourceCode = require('./models/sourceCode');
 const ChatSession = require('./models/chatSession');
 const ChatSettings = require('./models/chatSettings');
 const AIKnowledge = require('./models/aiKnowledge');
+const AIResponseCache = require('./models/aiResponseCache');
 const improvmx = require('./utils/improvmx');
-const { GoogleGenerativeAI } = require("@google/generative-ai");
+const {
+    GEMINI_MODELS,
+    PRIMARY_GEMINI_MODEL,
+    FALLBACK_GEMINI_MODEL,
+    getGenAiClient,
+    getGeminiModel,
+    executeGeminiWithFallback,
+    parseGuestAiCookie,
+    buildTypedXmlFeed,
+    runSupportAiTurn
+} = require('./utils/ai/gplAiEngine');
 
-// Initialize Gemini Flash AI with multi-tier automatic fallback
-const GEMINI_MODELS = [
-    process.env.GEMINI_MODEL,
-    "gemini-3.8-flash",
-    "gemini-3.6-flash",
-    "gemini-flash-lite-latest",
-    "gemini-3.5-flash"
-].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i);
-
-const PRIMARY_GEMINI_MODEL = GEMINI_MODELS[0] || "gemini-3.8-flash";
-const FALLBACK_GEMINI_MODEL = GEMINI_MODELS[1] || "gemini-3.6-flash";
-
-const genAI = process.env.GEMINI_API_KEY ? new GoogleGenerativeAI(process.env.GEMINI_API_KEY) : null;
-const geminiModelCache = new Map();
-
-function getGeminiModel(modelName) {
-    if (!genAI) return null;
-    if (!geminiModelCache.has(modelName)) {
-        geminiModelCache.set(modelName, genAI.getGenerativeModel({
-            model: modelName,
-            systemInstruction: "You are the official support assistant for GPL Mods. Your tone is helpful, friendly, and uses emojis naturally. You help users find safe Android, iOS, Windows, and WordPress mods. If they need human help, tell them to type 'human'."
-        }));
-    }
-    return geminiModelCache.get(modelName);
-}
-
+const genAI = getGenAiClient();
 const aiModel = getGeminiModel(PRIMARY_GEMINI_MODEL);
 const aiFallbackModel = getGeminiModel(FALLBACK_GEMINI_MODEL);
-
-// Robust execution wrapper that cycles through available models on 503 / 429 / 404 / high demand
-async function executeGeminiWithFallback(operation) {
-    if (!genAI || !aiModel) throw new Error("Gemini AI model is not initialized or API key is missing.");
-
-    let lastError = null;
-    for (let i = 0; i < GEMINI_MODELS.length; i++) {
-        const modelName = GEMINI_MODELS[i];
-        const model = getGeminiModel(modelName);
-        if (!model) continue;
-
-        try {
-            return await operation(model, modelName);
-        } catch (err) {
-            lastError = err;
-            const errMsg = String(err && (err.message || err));
-            const isRetryable = (
-                errMsg.includes('503') ||
-                errMsg.includes('high demand') ||
-                errMsg.includes('Service Unavailable') ||
-                errMsg.includes('ResourceExhausted') ||
-                errMsg.includes('429') ||
-                errMsg.includes('404') ||
-                errMsg.includes('no longer available') ||
-                errMsg.includes('not found')
-            );
-
-            if (isRetryable && i < GEMINI_MODELS.length - 1) {
-                const nextModel = GEMINI_MODELS[i + 1];
-                console.warn(`[Gemini AI] Model (${modelName}) unavailable or overloaded. Automatically switching to fallback (${nextModel})...`);
-                await new Promise(r => setTimeout(r, 400));
-                continue;
-            } else {
-                throw err;
-            }
-        }
-    }
-    throw lastError;
-}
 
 // AI Diagnostics & Health State
 const aiDebuggerStatus = {
@@ -301,161 +248,29 @@ const aiDebuggerStatus = {
 // 4. Software licenses & legal safe harbor
 // 5. Site policies & static pages (Terms, Privacy, DMCA, etc.)
 // 6. Curated AI knowledge base
-async function getGeminiSupportSystemContext(userQueryText = '') {
-    let context = `You are the official GPL AI Support Assistant for GPL Mods (https://gplmods.webredirect.org).
-Your tone is helpful, friendly, transparent, and accurate. Use emojis naturally.
-You have direct real-time access to the GPL Mods platform databases including:
-- Registered & verified members, creators, distributors, and staff
-- Live approved game & app mods across Android, iOS (IPA/DEB), Windows, and WordPress
-- Official documentation guides and sideloading instructions
-- Licenses (OCOM, GPL v2/v3, MIT, Upstream OSS) and safe-harbor policies
-- Static policy and info pages (Privacy Policy, Terms of Service, DMCA Policy, About Us, Contact)
+async function getGeminiSupportSystemContext(userQueryText = '', opts = {}) {
+    return buildTypedXmlFeed('all', { User, File, DocPage, License, StaticPage, AIKnowledge, SiteState }, {
+        user: opts.user || null,
+        guestId: opts.guestId || '',
+        guestContext: opts.guestContext || null,
+        livePage: opts.livePage || {},
+        queryText: userQueryText,
+        aiDebuggerStatus
+    });
+}
 
-When answering users:
-1. Provide concise, clear, and direct answers.
-2. If they ask about mods, check our live catalog and provide mod details, current versions, and platform notes.
-3. If they ask about sideloading or installation, refer to our official guides (e.g. /docs/ipa-installation-guide, /docs/apk-installation-guide).
-4. If they ask about user verification or verified members, explain that verified members have verified emails, completed KYC/distributor status, or badge credentials.
-5. If they need human team support, tell them they can type "human" anytime to connect with an agent.\n\n`;
+// Email resend & 30m auto-retry constants (module scope for routes + cron)
+const EMAIL_RESEND_COOLDOWN_MS = 5 * 60 * 1000;
+const AUTO_VERIFY_RETRY_DELAY_MS = 30 * 60 * 1000;
 
-    try {
-        // 1. Registered Verified Users Summary
-        const verifiedCount = await User.countDocuments({ isVerified: true });
-        const staffUsers = await User.find({ role: { $in: ['admin', 'owner', 'moderator', 'distributor', 'support'] } })
-            .select('username role isPremium badges isVerified')
-            .limit(20)
-            .lean();
-
-        context += `=== REGISTERED VERIFIED USERS & STAFF ===\n`;
-        context += `- Total Verified Members on GPL Mods: ${verifiedCount}+\n`;
-        context += `- Official Staff & Key Distributors:\n`;
-        staffUsers.forEach(u => {
-            context += `  * @${u.username} (${u.role.toUpperCase()}${u.isPremium ? ', Premium' : ''}${u.isVerified ? ', Verified' : ''})\n`;
-        });
-
-        // If query mentions a specific user, look them up
-        if (userQueryText) {
-            const words = userQueryText.match(/@?([a-zA-Z0-9_\-\.]{3,30})/g) || [];
-            for (const rawWord of words.slice(0, 3)) {
-                const cleanWord = rawWord.replace(/^@/, '');
-                const matchedUser = await User.findOne({ username: new RegExp(`^${cleanWord}$`, 'i') })
-                    .select('username role isVerified isPremium badges createdAt')
-                    .lean();
-                if (matchedUser) {
-                    context += `- Queried User Lookup for "@${matchedUser.username}": Role: ${matchedUser.role}, Verified: ${matchedUser.isVerified ? 'YES' : 'NO'}, Premium: ${matchedUser.isPremium ? 'YES' : 'NO'}, Joined: ${new Date(matchedUser.createdAt).toLocaleDateString()}.\n`;
-                }
-            }
-        }
-        context += `\n`;
-    } catch (e) {
-        console.warn("[Gemini Context] Error loading users:", e.message);
+function getEmailCooldownStatus(userDoc, fieldName = 'lastVerificationEmailSentAt', cooldownMs = EMAIL_RESEND_COOLDOWN_MS) {
+    if (!userDoc || !userDoc[fieldName]) return { blocked: false, retryAfterSeconds: 0 };
+    const elapsedMs = Date.now() - new Date(userDoc[fieldName]).getTime();
+    if (elapsedMs >= 0 && elapsedMs < cooldownMs) {
+        const remainingSeconds = Math.ceil((cooldownMs - elapsedMs) / 1000);
+        return { blocked: true, retryAfterSeconds: remainingSeconds };
     }
-
-    try {
-        // 2. Live Approved Mods
-        const totalLiveMods = await File.countDocuments({ status: 'approved' });
-        context += `=== LIVE MODS REPOSITORY ===\n`;
-        context += `- Total Live Mods Available: ${totalLiveMods}\n`;
-        context += `- Supported Platforms: Android (APK), iOS Jailed (IPA sideloading via SideStore/AltStore/TrollStore), iOS Jailbroken (DEB tweaks), Windows (PC mods), WordPress (GPL themes & plugins).\n`;
-
-        // Top popular mods
-        const topMods = await File.find({ status: 'approved' })
-            .select('name version category platforms slug downloads views uploader developer averageRating')
-            .sort({ downloads: -1 })
-            .limit(15)
-            .lean();
-
-        context += `- Popular Featured Live Mods:\n`;
-        topMods.forEach(m => {
-            const platformStr = (m.platforms && m.platforms.length) ? m.platforms.join(', ') : (m.category || 'mods');
-            context += `  * ${m.name} (v${m.version || '1.0'}) [${platformStr}] by @${m.uploader || 'GPL Community'} - Downloads: ${m.downloads || 0}, Views: ${m.views || 0}, URL: /download/${m.slug || m._id}\n`;
-        });
-
-        // Search live mods if user asked about a specific app/game
-        if (userQueryText && userQueryText.length > 2) {
-            const searchClean = userQueryText.replace(/[^a-zA-Z0-9\s]/g, ' ').trim();
-            const terms = searchClean.split(/\s+/).filter(t => t.length > 2 && !['mod', 'apk', 'ipa', 'download', 'free', 'how', 'what', 'the', 'and', 'for', 'can', 'you', 'app'].includes(t.toLowerCase()));
-            if (terms.length > 0) {
-                const regexPattern = terms.map(t => `(?=.*${t})`).join('');
-                const matchingMods = await File.find({
-                    status: 'approved',
-                    name: { $regex: regexPattern, $options: 'i' }
-                }).select('name version category platforms slug downloads averageRating importantNote').limit(5).lean();
-
-                if (matchingMods && matchingMods.length > 0) {
-                    context += `- Relevant Mod Search Matches for "${terms.join(' ')}":\n`;
-                    matchingMods.forEach(mm => {
-                        context += `  * MATCH: ${mm.name} (v${mm.version || '1.0'}) [${(mm.platforms || []).join(', ') || mm.category}] - Download: /download/${mm.slug || mm._id}\n`;
-                    });
-                }
-            }
-        }
-        context += `\n`;
-    } catch (e) {
-        console.warn("[Gemini Context] Error loading mods:", e.message);
-    }
-
-    try {
-        // 3. Official Documentation Guides
-        const docPages = await DocPage.find({})
-            .populate('category', 'name')
-            .select('title slug category content assignedPlatform')
-            .sort({ order: 1 })
-            .limit(20)
-            .lean();
-
-        if (docPages && docPages.length > 0) {
-            context += `=== OFFICIAL DOCUMENTATION & GUIDES ===\n`;
-            docPages.forEach(d => {
-                const cleanSummary = (d.content || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 160);
-                context += `  * [${d.title}] (Category: ${(d.category && d.category.name) || 'Guides'}, URL: /docs/${d.slug}${d.assignedPlatform ? ', Platform: ' + d.assignedPlatform : ''}): ${cleanSummary}...\n`;
-            });
-            context += `\n`;
-        }
-    } catch (e) {
-        console.warn("[Gemini Context] Error loading docs:", e.message);
-    }
-
-    try {
-        // 4. Licenses & Policies
-        const licenses = await License.find({}).select('name slug content requiresAttribution allowsCommercialUse allowsModification').lean();
-        if (licenses && licenses.length > 0) {
-            context += `=== SOFTWARE LICENSES & LEGAL ATTRIBUTION ===\n`;
-            licenses.forEach(l => {
-                const licSummary = (l.content || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 130);
-                context += `  * ${l.name} (/licenses/${l.slug}): ${licSummary}...\n`;
-            });
-            context += `\n`;
-        }
-
-        const staticPages = await StaticPage.find({ isActive: { $ne: false } }).select('title slug content').lean();
-        if (staticPages && staticPages.length > 0) {
-            context += `=== OFFICIAL SITE POLICIES & STATIC PAGES ===\n`;
-            staticPages.forEach(p => {
-                const pageSummary = (p.content || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 150);
-                context += `  * ${p.title} (URL: /${p.slug}): ${pageSummary}...\n`;
-            });
-            context += `\n`;
-        }
-    } catch (e) {
-        console.warn("[Gemini Context] Error loading licenses/policies:", e.message);
-    }
-
-    try {
-        // 5. Active Knowledge Base Rules
-        const activeKnowledge = await AIKnowledge.find({ isActive: true }).select('topic keywords response').lean();
-        if (activeKnowledge && activeKnowledge.length > 0) {
-            context += `=== SPECIALIZED KNOWLEDGE BASE & FAQS ===\n`;
-            activeKnowledge.forEach(k => {
-                context += `- [Topic: ${k.topic}] (Keywords: ${k.keywords}): ${k.response}\n`;
-            });
-            context += `\n`;
-        }
-    } catch (e) {
-        console.warn("[Gemini Context] Error loading AIKnowledge:", e.message);
-    }
-
-    return context;
+    return { blocked: false, retryAfterSeconds: 0 };
 }
 
 // ===============================
@@ -8802,19 +8617,6 @@ app.post('/register', verifyRecaptcha, async (req, res, next) => {
             }
         }
 
-const EMAIL_RESEND_COOLDOWN_MS = 5 * 60 * 1000;
-const AUTO_VERIFY_RETRY_DELAY_MS = 30 * 60 * 1000;
-
-function getEmailCooldownStatus(userDoc, fieldName = 'lastVerificationEmailSentAt', cooldownMs = EMAIL_RESEND_COOLDOWN_MS) {
-    if (!userDoc || !userDoc[fieldName]) return { blocked: false, retryAfterSeconds: 0 };
-    const elapsedMs = Date.now() - new Date(userDoc[fieldName]).getTime();
-    if (elapsedMs >= 0 && elapsedMs < cooldownMs) {
-        const remainingSeconds = Math.ceil((cooldownMs - elapsedMs) / 1000);
-        return { blocked: true, retryAfterSeconds: remainingSeconds };
-    }
-    return { blocked: false, retryAfterSeconds: 0 };
-}
-
         if (user && !user.isVerified) {
             const cooldown = getEmailCooldownStatus(user, 'lastVerificationEmailSentAt');
             if (cooldown.blocked) {
@@ -16327,6 +16129,91 @@ app.post('/api/admin/ai-ping', ensureSupportOrAdmin, async (req, res) => {
         res.status(500).json({ success: false, latencyMs: latency, error: err.message || String(err), status: aiDebuggerStatus });
     }
 });
+
+// --- TYPED GEMINI XML CONTEXT FEEDS (User, Mods, Docs, Policies, Live Page, Status, Knowledge) ---
+app.get('/api/ai/context/:type', async (req, res) => {
+    try {
+        const rawType = String(req.params.type || 'all').replace(/\.xml$/i, '').toLowerCase();
+        const role = req.user ? String(req.user.role || '').toLowerCase() : 'guest';
+        const isStaff = ['owner', 'admin', 'support'].includes(role);
+        if ((rawType === 'knowledge' || rawType === 'all') && !isStaff) {
+            return res.status(403).type('application/xml').send('<?xml version="1.0" encoding="UTF-8"?>\n<error code="403">Owner, Admin, or Support role required for this XML feed.</error>');
+        }
+        const livePage = {
+            path: req.query.path || req.get('referer') || '/',
+            title: req.query.title || '',
+            h1: req.query.h1 || '',
+            excerpt: req.query.excerpt || '',
+            colorMode: req.cookies?.gpl_color_mode || 'dark'
+        };
+        const guestContext = parseGuestAiCookie(req.headers.cookie || '');
+        const xmlBody = await buildTypedXmlFeed(
+            rawType,
+            { User, File, DocPage, License, StaticPage, AIKnowledge, SiteState },
+            {
+                user: req.user || null,
+                guestId: guestContext?.guestId || req.query.guestId || '',
+                guestContext,
+                livePage,
+                queryText: String(req.query.q || ''),
+                aiDebuggerStatus
+            }
+        );
+        res.set('Content-Type', 'application/xml; charset=utf-8');
+        res.set('Cache-Control', 'no-store');
+        return res.send(`<?xml version="1.0" encoding="UTF-8"?>\n${xmlBody}`);
+    } catch (err) {
+        return res.status(500).type('application/xml').send(`<?xml version="1.0" encoding="UTF-8"?>\n<error code="500">${String(err.message || 'XML error').replace(/[<>&]/g, '')}</error>`);
+    }
+});
+
+// --- STAFF-ONLY AI KNOWLEDGE TRAINING & CACHE MANAGEMENT API ---
+app.get('/api/admin/ai-knowledge', ensureSupportOrAdmin, async (req, res) => {
+    try {
+        const [items, cacheCount] = await Promise.all([
+            AIKnowledge.find({}).sort({ updatedAt: -1 }).limit(100).lean(),
+            AIResponseCache.countDocuments({ expiresAt: { $gt: new Date() } })
+        ]);
+        return res.json({ success: true, items, activeCacheCount: cacheCount });
+    } catch (err) {
+        return res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+app.post('/api/admin/ai-knowledge', ensureSupportOrAdmin, async (req, res) => {
+    try {
+        const topic = String(req.body.topic || '').trim();
+        const keywords = String(req.body.keywords || '').trim();
+        const response = String(req.body.response || '').trim();
+        if (!topic || !response) {
+            return res.status(400).json({ success: false, error: 'Topic and response are required.' });
+        }
+        const created = await AIKnowledge.create({
+            topic: topic.slice(0, 120),
+            keywords: keywords || topic.toLowerCase(),
+            response: response.slice(0, 2000),
+            source: 'staff',
+            taughtBy: req.user?.username || 'Staff',
+            taughtByRole: req.user?.role || 'support',
+            isActive: true
+        });
+        await AIResponseCache.deleteMany({}).catch(() => {});
+        return res.json({ success: true, item: created });
+    } catch (err) {
+        return res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+app.delete('/api/admin/ai-knowledge/:id', ensureSupportOrAdmin, async (req, res) => {
+    try {
+        await AIKnowledge.deleteOne({ _id: req.params.id });
+        await AIResponseCache.deleteMany({}).catch(() => {});
+        return res.json({ success: true });
+    } catch (err) {
+        return res.status(500).json({ success: false, error: err.message });
+    }
+});
+
 // --- GEMINI VISIBILITY CONFIGURATION ROUTES ---
 app.get('/api/admin/gemini-config', ensureSupportOrAdmin, async (req, res) => {
     try {
@@ -24692,12 +24579,15 @@ const startServer = async () => {
                         }
                     }
 
-                    // Cache pending telemetry on socket without persisting an empty document to MongoDB
+                    // Cache pending telemetry + live page context & guest cookie on socket
                     socket.data = socket.data || {};
+                    const cookieGuestCtx = parseGuestAiCookie(socket.request?.headers?.cookie || '');
                     socket.data.pendingChatMeta = {
                         guestEmail: data.guestEmail,
                         deviceInfo: data.deviceInfo,
-                        currentPage: data.currentPage
+                        currentPage: data.currentPage,
+                        pageContext: data.pageContext || { path: data.currentPage || '/' },
+                        guestContext: data.guestContext || cookieGuestCtx || null
                     };
 
                     const isNew = !session;
@@ -24940,44 +24830,48 @@ const startServer = async () => {
                             return;
                         }
 
-                        // AI Response via Gemini Flash
+                        // AI Response via Gemini Flash + Typed XML Contexts + DB Cache + Role/Scope Guardrails
                         try {
-                            if (!aiModel) {
-                                throw new Error("Gemini AI is not configured or missing API key.");
-                            }
+                            const liveUser = socket.request?.user || session.user || null;
+                            const cookieGuestCtx = parseGuestAiCookie(socket.request?.headers?.cookie || '');
+                            const livePage = data.pageContext || socket.data?.pendingChatMeta?.pageContext || { path: data.currentPage || '/' };
+                            const guestContext = data.guestContext || cookieGuestCtx || socket.data?.pendingChatMeta?.guestContext || null;
 
-                            // Fetch comprehensive live platform context (verified users, live mods, official docs, licenses, static pages/policies, AI knowledge)
-                            const systemKnowledgePrompt = await getGeminiSupportSystemContext(text || '');
-
-                            const aiResponseText = await executeGeminiWithFallback(async (modelToUse, modelName) => {
-                                aiDebuggerStatus.model = modelName;
-                                try {
-                                    const chat = modelToUse.startChat({
-                                        history: [
-                                            {
-                                                role: "user",
-                                                parts: [{ text: systemKnowledgePrompt + "\nAcknowledge you understand your role." }]
-                                            },
-                                            {
-                                                role: "model",
-                                                parts: [{ text: "Understood. I am the GPL AI Support Assistant ready to assist members." }]
-                                            }
-                                        ]
+                            const aiTurn = await runSupportAiTurn({
+                                text: text || 'Sent an attachment.',
+                                user: liveUser,
+                                guestId: data.guestId || session.guestId || '',
+                                guestContext,
+                                livePage,
+                                sessionHistory: session.messages || [],
+                                models: { User, File, DocPage, License, StaticPage, AIKnowledge, AIResponseCache, SiteState },
+                                aiDebuggerStatus,
+                                onStage: (stageInfo) => {
+                                    socket.emit('ai_thinking_stage', {
+                                        sessionId: String(session._id),
+                                        stage: stageInfo.stage,
+                                        label: stageInfo.label,
+                                        xmlFeeds: stageInfo.xmlFeeds || []
                                     });
-                                    const aiResult = await chat.sendMessage(text || "Sent an attachment.");
-                                    return aiResult.response.text();
-                                } catch (chatSendErr) {
-                                    console.warn(`[Gemini AI] chat.sendMessage failed on ${modelName}, trying generateContent fallback:`, chatSendErr.message);
-                                    const fallbackResult = await modelToUse.generateContent(`${systemKnowledgePrompt}\n\nUser Question: ${text || "Sent an attachment."}`);
-                                    return fallbackResult.response.text();
                                 }
                             });
 
-                            const botMsg = { sender: 'bot', text: aiResponseText };
+                            const botMsg = {
+                                sender: 'bot',
+                                text: aiTurn.replyText,
+                                senderName: aiTurn.fromCache ? 'GPL AI (Cached)' : 'GPL AI Assistant'
+                            };
                             session.messages.push(botMsg);
                             await session.save();
 
                             io.to(`support_${session._id}`).emit('new_support_message', botMsg);
+
+                            if (aiTurn.updatedGuestContext && !liveUser) {
+                                socket.emit('guest_ai_cookie_sync', aiTurn.updatedGuestContext);
+                                if (socket.data && socket.data.pendingChatMeta) {
+                                    socket.data.pendingChatMeta.guestContext = aiTurn.updatedGuestContext;
+                                }
+                            }
 
                             aiDebuggerStatus.status = 'online';
                             aiDebuggerStatus.totalRequests++;
@@ -24987,32 +24881,32 @@ const startServer = async () => {
                             broadcastOnlineStats();
 
                         } catch (error) {
-                            const isHighDemandOr503 = error.message && (
-                                error.message.includes('503') ||
-                                error.message.includes('high demand') ||
-                                error.message.includes('Service Unavailable') ||
-                                error.message.includes('ResourceExhausted') ||
-                                error.message.includes('429')
+                            const errTxt = String((error && error.message) || error || '');
+                            const isHighDemandOr503 = (
+                                errTxt.includes('503') ||
+                                errTxt.includes('high demand') ||
+                                errTxt.includes('Service Unavailable') ||
+                                errTxt.includes('ResourceExhausted') ||
+                                errTxt.includes('429')
                             );
                             if (isHighDemandOr503) {
                                 console.warn("[Gemini Notice] Google Gemini AI is temporarily experiencing high demand/503. User notified with friendly fallback.");
                             } else {
-                                console.error("Gemini Error:", error.message || error);
+                                console.error("Gemini Error:", errTxt);
                             }
 
                             aiDebuggerStatus.totalErrors++;
                             aiDebuggerStatus.lastError = {
-                                message: error.message || String(error),
+                                message: errTxt,
                                 time: new Date()
                             };
-                            // Only mark permanently offline if unconfigured or missing API key
                             aiDebuggerStatus.status = process.env.GEMINI_API_KEY ? 'online' : 'offline';
 
                             const errMsg = {
                                 sender: 'system',
                                 text: isHighDemandOr503
                                     ? "Our AI is currently experiencing high demand. Please try asking again in a moment, or type 'human' to speak directly with our team! 🤖"
-                                    : "I'm experiencing a brief connection delay. Please try again or type 'human' to speak directly with our support team."
+                                    : "I'm experiencing a brief connection delay right now. Please try again in a moment, or type 'human' to speak directly with our support team."
                             };
                             session.messages.push(errMsg);
                             await session.save();

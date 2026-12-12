@@ -433,6 +433,16 @@ const UserSchema = new Schema({
         }],
         customTagline: { type: String, trim: true, default: '' } // For owner custom text
     },
+
+    // --- PER-USER AI CONTEXT & HISTORY PROFILE ---
+    aiProfile: {
+        recentTopics: [{ type: String }],
+        lastPagePath: { type: String, default: '' },
+        lastModViewed: { type: String, default: '' },
+        preferredPlatform: { type: String, default: '' },
+        totalInteractions: { type: Number, default: 0 },
+        lastAiChatAt: { type: Date, default: null }
+    }
 }, { timestamps: true });
 
 UserSchema.pre('save', async function() {
