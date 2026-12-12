@@ -218,6 +218,14 @@
                 </div>
             </div>
 
+            <!-- CREATOR DASHBOARD SEARCH FILTER -->
+            <div style="max-width: 900px; margin: 0 auto 28px auto;">
+                <div style="display:flex; align-items:center; gap:10px; background:var(--surface, var(--dark-gray)); border:1px solid var(--border-color, #333); border-radius:12px; padding:11px 16px;">
+                    <i class="fas fa-search" style="color: var(--gold);"></i>
+                    <input type="text" id="dashboardToolsSearch" placeholder="Search Creator Studio, uploads manager, membership, stats, or admin tools..." style="width:100%; background:transparent; border:none; outline:none; color:var(--white); font-size:0.96rem; font-family:inherit;">
+                </div>
+            </div>
+
             <% if (user && (user.role==='admin' || user.role==='owner' || user.role==='support' )) { %>
                 <% const isOwner=user.role==='owner' ; const isAdmin=user.role==='admin' ; const
                     isSupport=user.role==='support' ; let suiteTitle='Administrator Suite' ; let
@@ -604,6 +612,22 @@
                     }
                 });
             });
+            // 5. Creator Dashboard Card Search Filter
+            const dashSearch = document.getElementById('dashboardToolsSearch');
+            if (dashSearch) {
+                dashSearch.addEventListener('input', function () {
+                    const q = String(this.value || '').trim().toLowerCase();
+                    document.querySelectorAll('.dash-category-section, .admin-dashboard-section').forEach(section => {
+                        let visibleInSection = 0;
+                        section.querySelectorAll('.dash-card').forEach(card => {
+                            const match = !q || card.textContent.toLowerCase().includes(q);
+                            card.style.display = match ? 'flex' : 'none';
+                            if (match) visibleInSection++;
+                        });
+                        section.style.display = (!q || visibleInSection > 0) ? 'block' : 'none';
+                    });
+                });
+            }
         });
     </script>
 

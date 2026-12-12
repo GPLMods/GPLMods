@@ -186,6 +186,13 @@
         <section class="form-container">
             <h2>Check Your Email</h2>
             <p>We've sent a 6-digit verification code to <br><strong><%= email %></strong></p>
+            <% if (typeof error !== 'undefined' && error) { %>
+                <div id="verify-status-banner" style="margin: 0 0 18px 0; padding: 12px 14px; border-radius: 8px; background: rgba(255, 77, 77, 0.12); border: 1px solid rgba(255, 77, 77, 0.35); color: #ff6b6b; font-size: 0.9em; font-weight: 600;"><%= error %></div>
+            <% } else if (typeof success !== 'undefined' && success) { %>
+                <div id="verify-status-banner" style="margin: 0 0 18px 0; padding: 12px 14px; border-radius: 8px; background: rgba(46, 204, 113, 0.12); border: 1px solid rgba(46, 204, 113, 0.35); color: #2ecc71; font-size: 0.9em; font-weight: 600;"><%= success %></div>
+            <% } else { %>
+                <div id="verify-status-banner" style="display: none; margin: 0 0 18px 0; padding: 12px 14px; border-radius: 8px; font-size: 0.9em; font-weight: 600;"></div>
+            <% } %>
             
             <form id="otp-form" action="/verify-otp" method="POST">
                 <div class="otp-group" id="otp-inputs">
@@ -206,7 +213,10 @@
                 <button type="submit" class="submit-button" id="verify-button">Verify Account</button>
             </form>
 
-            <p class="form-switch">Didn't receive the code? <a id="resend-code">Resend Code</a></p>
+            <p class="form-switch">Didn't receive the code? <a id="resend-code" style="cursor: pointer;">Resend Code</a></p>
+            <p style="font-size: 0.8em; color: var(--silver); margin-top: 8px; line-height: 1.45;">
+                Please wait 5 minutes between resend requests. If you still haven't verified after 30 minutes, we will automatically send one final reminder email.
+            </p>
         </section>
     </div>
 
@@ -245,45 +255,114 @@
             });
         });
 
+        const statusBanner = document.getElementById('verify-status-banner');
+        const resendBtnEl = document.getElementById('resend-code');
+        let resendCooldownSeconds = <%= (typeof cooldownSeconds !== 'undefined' && cooldownSeconds) ? Number(cooldownSeconds) : 0 %>;
+        let resendCooldownInterval = null;
+
+        function showVerifyBanner(msg, type) {
+            if (!statusBanner) return;
+            statusBanner.textContent = msg;
+            statusBanner.style.display = 'block';
+            if (type === 'error') {
+                statusBanner.style.background = 'rgba(255, 77, 77, 0.12)';
+                statusBanner.style.border = '1px solid rgba(255, 77, 77, 0.35)';
+                statusBanner.style.color = '#ff6b6b';
+            } else {
+                statusBanner.style.background = 'rgba(46, 204, 113, 0.12)';
+                statusBanner.style.border = '1px solid rgba(46, 204, 113, 0.35)';
+                statusBanner.style.color = '#2ecc71';
+            }
+        }
+
+        function updateResendButtonCountdown() {
+            if (!resendBtnEl) return;
+            if (resendCooldownSeconds > 0) {
+                const mins = Math.floor(resendCooldownSeconds / 60);
+                const secs = resendCooldownSeconds % 60;
+                resendBtnEl.textContent = `Resend Code (${mins}:${String(secs).padStart(2, '0')})`;
+                resendBtnEl.style.pointerEvents = 'none';
+                resendBtnEl.style.color = 'var(--silver)';
+                resendBtnEl.style.opacity = '0.7';
+            } else {
+                resendBtnEl.textContent = 'Resend Code';
+                resendBtnEl.style.pointerEvents = 'auto';
+                resendBtnEl.style.color = 'var(--gold)';
+                resendBtnEl.style.opacity = '1';
+                if (resendCooldownInterval) {
+                    clearInterval(resendCooldownInterval);
+                    resendCooldownInterval = null;
+                }
+            }
+        }
+
+        function startResendCooldown(seconds) {
+            resendCooldownSeconds = Math.max(0, Number(seconds) || 0);
+            updateResendButtonCountdown();
+            if (resendCooldownInterval) clearInterval(resendCooldownInterval);
+            if (resendCooldownSeconds > 0) {
+                resendCooldownInterval = setInterval(() => {
+                    resendCooldownSeconds--;
+                    updateResendButtonCountdown();
+                }, 1000);
+            }
+        }
+
+        if (resendCooldownSeconds > 0) {
+            startResendCooldown(resendCooldownSeconds);
+        }
+
         // Form Submission Logic
         otpForm.addEventListener('submit', function(e) {
             const otpCode = Array.from(otpInputs).map(input => input.value).join('');
             
             if (otpCode.length !== 6) {
                 e.preventDefault(); // Stop the form from submitting
-                alert('Please enter all 6 digits of the code.');
+                showVerifyBanner('Please enter all 6 digits of the code.', 'error');
             } else {
                 // If the code is complete, populate the hidden input and let the form submit naturally
                 hiddenOtpInput.value = otpCode;
             }
         });
 
-        // --- REAL Resend Code Logic ---
-        document.getElementById('resend-code').addEventListener('click', async function() {
-            const email = document.querySelector('input[name="email"]').value;
-            const btn = this;
-            
-            // Give visual feedback
-            btn.innerText = 'Sending...';
-            btn.style.pointerEvents = 'none';
-            btn.style.color = 'var(--silver)';
-            
-            try {
-                await fetch('/resend-otp', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ email: email })
-                });
-                alert('A new 6-digit verification code has been sent to your email.');
-            } catch (e) {
-                alert('Failed to send code. Please try again.');
-            }
-            
-            // Reset button
-            btn.innerText = 'Resend Code';
-            btn.style.pointerEvents = 'auto';
-            btn.style.color = 'var(--gold)';
-        });
+        // --- REAL Resend Code Logic with 5-minute Cooldown ---
+        if (resendBtnEl) {
+            resendBtnEl.addEventListener('click', async function() {
+                if (resendCooldownSeconds > 0) {
+                    showVerifyBanner('Please wait 5 minutes to send another email.', 'error');
+                    return;
+                }
+                const email = document.querySelector('input[name="email"]').value;
+                const btn = this;
+
+                btn.innerText = 'Sending...';
+                btn.style.pointerEvents = 'none';
+                btn.style.color = 'var(--silver)';
+
+                try {
+                    const resp = await fetch('/resend-otp', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ email: email })
+                    });
+                    const data = await resp.json().catch(() => ({}));
+                    if (resp.ok && data.success) {
+                        showVerifyBanner(data.message || 'Verification code sent to your email. Please wait 5 minutes before sending another email.', 'success');
+                        startResendCooldown(data.retryAfterSeconds || 300);
+                    } else {
+                        showVerifyBanner(data.message || 'Please wait 5 minutes to send another email.', 'error');
+                        if (data.retryAfterSeconds) {
+                            startResendCooldown(data.retryAfterSeconds);
+                        } else {
+                            startResendCooldown(0);
+                        }
+                    }
+                } catch (e) {
+                    showVerifyBanner('Failed to send code. Please try again.', 'error');
+                    startResendCooldown(0);
+                }
+            });
+        }
     </script>
 </body>
 </html>

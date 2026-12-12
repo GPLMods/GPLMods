@@ -66,7 +66,7 @@
             return;
         }
     %>
-        <div class="deb-arch-dl-card" style="background: rgba(18, 20, 28, 0.92); border: 1px solid <%= meta.accent %>55; border-radius: 12px; padding: 10px; box-sizing: border-box;">
+        <div class="deb-arch-dl-card" style="background: var(--surface, rgba(18, 20, 28, 0.92)); border: 1px solid <%= meta.accent %>55; border-radius: 12px; padding: 10px; box-sizing: border-box;">
             <% if (hasArchB2 || hasArchExternal || hasArchDirect) { %>
                 <a href="<%= archHref %>" rel="nofollow" class="download-button deb-arch-btn"
                     style="background: <%= meta.bgGrad %>; color: <%= meta.textCol %> !important; border: none; box-shadow: 0 4px 14px <%= meta.accent %>40; text-align: center; display: block; width: 100%; box-sizing: border-box; margin: 0;">

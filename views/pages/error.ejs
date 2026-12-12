@@ -553,9 +553,11 @@
             <a href="<%= targetHome %>" class="home-button">
                 <i class="fas fa-home"></i> Go to Homepage
             </a>
+            <% if (String(typeof errorCode !== 'undefined' ? errorCode : '') !== '404') { %>
             <button type="button" class="error-log-btn" id="openErrorLogBtn">
                 <i class="fas fa-terminal"></i> View Log
             </button>
+            <% } %>
         </div>
     </main>
 

@@ -483,12 +483,28 @@
                     </div>
                 </div>
 
-                <a href="<%= links.primaryUrl %>" id="mirrorPrimaryDownloadBtn" class="btn-download-primary" rel="nofollow noopener" style="flex-direction:column;gap:2px;">
-                    <span><i class="fas fa-download" style="margin-right:6px;"></i> Download (<%= fileSizeFormatted %>)</span>
-                    <span style="font-size:0.72rem;font-weight:600;opacity:0.88;">
-                        <%= links.providerName === 'GPLCloud' ? 'Downloaded from GPLCloud • Valid 24h for your IP' : ('Via ' + links.providerName) %>
-                    </span>
-                </a>
+                <% if (links && Array.isArray(links.debBuilds) && links.debBuilds.length > 0) { %>
+                    <div style="display:flex; flex-direction:column; gap:8px; width:100%;">
+                        <div style="font-size:0.74rem; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:0.04em;">
+                            <i class="fas fa-microchip" style="color:var(--gold);"></i> Select iOS DEB Architecture:
+                        </div>
+                        <% links.debBuilds.forEach(db => { %>
+                            <a href="<%= db.url %>" class="btn-download-primary" rel="nofollow noopener" style="flex-direction:column; gap:2px; padding:10px 14px;">
+                                <span><i class="fas fa-download" style="margin-right:6px;"></i> <%= db.label %> (<%= db.sizeFormatted %>)</span>
+                                <span style="font-size:0.7rem; font-weight:600; opacity:0.88;">
+                                    <%= db.providerName === 'GPLCloud' ? 'Downloaded from GPLCloud • Valid 24h for your IP' : ('Via ' + db.providerName) %>
+                                </span>
+                            </a>
+                        <% }); %>
+                    </div>
+                <% } else { %>
+                    <a href="<%= links.primaryUrl %>" id="mirrorPrimaryDownloadBtn" class="btn-download-primary" rel="nofollow noopener" style="flex-direction:column;gap:2px;">
+                        <span><i class="fas fa-download" style="margin-right:6px;"></i> Download (<%= fileSizeFormatted %>)</span>
+                        <span style="font-size:0.72rem;font-weight:600;opacity:0.88;">
+                            <%= links.providerName === 'GPLCloud' ? 'Downloaded from GPLCloud • Valid 24h for your IP' : ('Via ' + links.providerName) %>
+                        </span>
+                    </a>
+                <% } %>
 
                 <% if (siblingVariants && siblingVariants.length > 0) { %>
                     <div class="variant-switcher">

@@ -991,6 +991,27 @@ window.GPLHeaderCoordinator = {
         }
     },
 
+    positionDropdown(menuEl) {
+        if (!menuEl) return;
+        const headerEl = document.querySelector('.main-header');
+        if (headerEl) {
+            const hRect = headerEl.getBoundingClientRect();
+            const topPx = Math.max(54, Math.min(Math.round(hRect.bottom + 8), window.innerHeight - 180));
+            document.documentElement.style.setProperty('--gpl-header-bottom', topPx + 'px');
+        }
+        menuEl.style.right = '';
+        menuEl.style.left = '';
+        if (window.innerWidth > 1023) {
+            requestAnimationFrame(() => {
+                const rect = menuEl.getBoundingClientRect();
+                if (rect.left < 10) {
+                    const shiftLeft = Math.ceil(10 - rect.left);
+                    menuEl.style.right = `-${shiftLeft}px`;
+                }
+            });
+        }
+    },
+
     toggleLanguage(e) {
         if (e) {
             e.preventDefault();
@@ -1004,6 +1025,7 @@ window.GPLHeaderCoordinator = {
         if (willOpen) {
             langMenu.classList.add('show');
             if (langBtn) langBtn.setAttribute('aria-expanded', 'true');
+            this.positionDropdown(langMenu);
         } else {
             langMenu.classList.remove('show');
             if (langBtn) langBtn.setAttribute('aria-expanded', 'false');
@@ -1023,6 +1045,7 @@ window.GPLHeaderCoordinator = {
         if (willOpen) {
             themeMenu.classList.add('show');
             if (themeBtn) themeBtn.setAttribute('aria-expanded', 'true');
+            this.positionDropdown(themeMenu);
         } else {
             themeMenu.classList.remove('show');
             if (themeBtn) themeBtn.setAttribute('aria-expanded', 'false');
@@ -1043,6 +1066,7 @@ window.GPLHeaderCoordinator = {
             drop.style.display = 'block';
             drop.classList.add('show');
             if (bell) bell.setAttribute('aria-expanded', 'true');
+            this.positionDropdown(drop);
         } else {
             drop.style.display = 'none';
             drop.classList.remove('show');
@@ -2049,34 +2073,75 @@ function initializeNotificationsAndPWA() {
     const bellLink = document.getElementById('nav-bell-link');
     const badge = document.getElementById('notification-badge');
 
+    function renderDropdownRowBadge(elId, countVal, isDot = false) {
+        const el = document.getElementById(elId);
+        if (!el) return;
+        el.classList.remove('is-visible', 'is-dot');
+        if (countVal > 0) {
+            el.textContent = countVal > 9 ? '9+' : String(countVal);
+            el.classList.add('is-visible');
+        } else if (isDot) {
+            el.textContent = '';
+            el.classList.add('is-visible', 'is-dot');
+        } else {
+            el.textContent = '';
+        }
+    }
+
     function calculateAndRenderBadge() {
         if (!bellLink || !badge) return;
 
         const userId = bellLink.dataset.userId || 'guest';
-        const storageKey = (key) => `gplmods_notifications_${userId}_${key}`;
+        const isGuest = !userId || userId === 'guest';
+        const storageKey = (key) => `gplmods_notifications_${userId || 'guest'}_${key}`;
 
-        // Fetch current counts from bellLink dataset
         const curUpdates = parseInt(bellLink.getAttribute('data-updates') || '0', 10);
+        const curUpdatesDot = bellLink.getAttribute('data-updates-dot') === 'true';
         const curUploads = parseInt(bellLink.getAttribute('data-uploads') || '0', 10);
         const curModsUpd = parseInt(bellLink.getAttribute('data-modsupdates') || '0', 10);
+        const curFollowing = parseInt(bellLink.getAttribute('data-following') || '0', 10);
+        const curClubs = parseInt(bellLink.getAttribute('data-clubs') || '0', 10);
         const curPersonal = parseInt(bellLink.getAttribute('data-personal') || '0', 10);
 
-        // Fetch last seen counts from user's browser using namespaced keys
-        const seenUpdates = parseInt(localStorage.getItem(storageKey('lastSeenUpdates')) || '0', 10);
         const seenUploads = parseInt(localStorage.getItem(storageKey('lastSeenUploads')) || '0', 10);
         const seenModsUpd = parseInt(localStorage.getItem(storageKey('lastSeenModsUpd')) || '0', 10);
+        const unreadUploads = Math.max(0, curUploads - seenUploads);
+        const unreadModsUpd = Math.max(0, curModsUpd - seenModsUpd);
 
-        // Calculate Total Unread
-        let totalUnread = curPersonal;
-        if (curUpdates > seenUpdates) totalUnread += (curUpdates - seenUpdates);
-        if (curUploads > seenUploads) totalUnread += (curUploads - seenUploads);
-        if (curModsUpd > seenModsUpd) totalUnread += (curModsUpd - seenModsUpd);
+        // Registered users use server truth for Announcements, Following, Clubs, Admin Messages
+        let unreadUpdates = curUpdates;
+        let showSiteDot = false;
+        if (isGuest) {
+            const seenGuestUpdates = parseInt(localStorage.getItem(storageKey('lastSeenUpdates')) || '0', 10);
+            unreadUpdates = Math.max(0, curUpdates - seenGuestUpdates);
+            const latestAnnId = bellLink.getAttribute('data-latest-ann-id') || '';
+            const guestCheckedLatest = localStorage.getItem('gplmods_guest_latest_ann_id') || '';
+            showSiteDot = Boolean(unreadUpdates === 0 && curUpdatesDot && (!latestAnnId || guestCheckedLatest !== latestAnnId));
+        }
 
+        renderDropdownRowBadge('drop-badge-updates', unreadUpdates, showSiteDot);
+        renderDropdownRowBadge('drop-badge-uploads', unreadUploads, false);
+        renderDropdownRowBadge('drop-badge-modsupdates', unreadModsUpd, false);
+        if (!isGuest) {
+            renderDropdownRowBadge('drop-badge-following', curFollowing, false);
+            renderDropdownRowBadge('drop-badge-clubs', curClubs, false);
+            renderDropdownRowBadge('drop-badge-personal', curPersonal, false);
+        }
+
+        const totalUnread = unreadUpdates + unreadUploads + unreadModsUpd + (isGuest ? 0 : (curPersonal + curFollowing + curClubs));
+
+        badge.classList.remove('is-dot');
         if (totalUnread > 0) {
             badge.classList.remove('hidden');
             badge.removeAttribute('hidden');
             badge.style.setProperty('display', 'flex', 'important');
-            badge.textContent = totalUnread > 9 ? '9+' : totalUnread;
+            badge.textContent = totalUnread > 9 ? '9+' : String(totalUnread);
+        } else if (showSiteDot) {
+            badge.classList.remove('hidden');
+            badge.removeAttribute('hidden');
+            badge.classList.add('is-dot');
+            badge.style.setProperty('display', 'flex', 'important');
+            badge.textContent = '';
         } else {
             badge.classList.add('hidden');
             badge.setAttribute('hidden', 'true');
@@ -2089,18 +2154,14 @@ function initializeNotificationsAndPWA() {
     window.refreshNotificationBadge = async function (updatedCounts) {
         if (!bellLink) return;
         if (updatedCounts) {
-            if (typeof updatedCounts.unreadPersonal !== 'undefined') {
-                bellLink.setAttribute('data-personal', updatedCounts.unreadPersonal);
-            }
-            if (typeof updatedCounts.recentAnnouncements !== 'undefined') {
-                bellLink.setAttribute('data-updates', updatedCounts.recentAnnouncements);
-            }
-            if (typeof updatedCounts.newUploads !== 'undefined') {
-                bellLink.setAttribute('data-uploads', updatedCounts.newUploads);
-            }
-            if (typeof updatedCounts.newUpdates !== 'undefined') {
-                bellLink.setAttribute('data-modsupdates', updatedCounts.newUpdates);
-            }
+            if (typeof updatedCounts.unreadPersonal !== 'undefined') bellLink.setAttribute('data-personal', updatedCounts.unreadPersonal);
+            if (typeof updatedCounts.recentAnnouncements !== 'undefined') bellLink.setAttribute('data-updates', updatedCounts.recentAnnouncements);
+            if (typeof updatedCounts.siteUpdatesDot !== 'undefined') bellLink.setAttribute('data-updates-dot', updatedCounts.siteUpdatesDot ? 'true' : 'false');
+            if (typeof updatedCounts.latestAnnouncementId !== 'undefined') bellLink.setAttribute('data-latest-ann-id', updatedCounts.latestAnnouncementId || '');
+            if (typeof updatedCounts.newUploads !== 'undefined') bellLink.setAttribute('data-uploads', updatedCounts.newUploads);
+            if (typeof updatedCounts.newUpdates !== 'undefined') bellLink.setAttribute('data-modsupdates', updatedCounts.newUpdates);
+            if (typeof updatedCounts.following !== 'undefined') bellLink.setAttribute('data-following', updatedCounts.following);
+            if (typeof updatedCounts.clubs !== 'undefined') bellLink.setAttribute('data-clubs', updatedCounts.clubs);
         } else {
             // Fetch live counts from server API
             try {
@@ -2110,8 +2171,12 @@ function initializeNotificationsAndPWA() {
                     if (data && data.success) {
                         if (typeof data.unreadPersonal !== 'undefined') bellLink.setAttribute('data-personal', data.unreadPersonal);
                         if (typeof data.recentAnnouncements !== 'undefined') bellLink.setAttribute('data-updates', data.recentAnnouncements);
+                        if (typeof data.siteUpdatesDot !== 'undefined') bellLink.setAttribute('data-updates-dot', data.siteUpdatesDot ? 'true' : 'false');
+                        if (typeof data.latestAnnouncementId !== 'undefined') bellLink.setAttribute('data-latest-ann-id', data.latestAnnouncementId || '');
                         if (typeof data.newUploads !== 'undefined') bellLink.setAttribute('data-uploads', data.newUploads);
                         if (typeof data.newUpdates !== 'undefined') bellLink.setAttribute('data-modsupdates', data.newUpdates);
+                        if (typeof data.following !== 'undefined') bellLink.setAttribute('data-following', data.following);
+                        if (typeof data.clubs !== 'undefined') bellLink.setAttribute('data-clubs', data.clubs);
                     }
                 }
             } catch (e) {
@@ -2453,6 +2518,8 @@ function initializeNewsletter() {
                 if (response.ok) {
                     msgDiv.textContent = data.message;
                     msgDiv.classList.add('success');
+                    submitBtn.innerHTML = '<i class="fas fa-check-circle" style="margin-right:6px;"></i> Subscribed';
+                    submitBtn.classList.add('is-subscribed', 'gpl-btn-pop');
                     localStorage.setItem('gplmods_subscribed', 'true');
                     setTimeout(() => {
                         popup.classList.remove('show');

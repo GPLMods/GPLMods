@@ -129,7 +129,41 @@ function buildMirrorLinks(targetDoc, clientIp, baseUrl) {
             };
         });
 
-    return { primaryUrl, primaryKind, providerName, mirrors };
+    const debBuilds = [];
+    if (String(targetDoc.category || '').toLowerCase() === 'ios-jailbroken' && Array.isArray(targetDoc.debArchBuilds) && targetDoc.debArchBuilds.length > 0) {
+        const archLabels = { arm: 'arm (Rootful)', arm64: 'arm64 (Rootless)', arm64e: 'arm64e (RootHide)' };
+        targetDoc.debArchBuilds.forEach(b => {
+            if (!b || !b.arch) return;
+            const rawExt = b.externalDownloadUrl || b.directDownloadUrl || '';
+            let dlUrl = '';
+            let srcLabel = 'GPLCloud';
+            if (rawExt) {
+                srcLabel = detectCloudProviderName(rawExt, 'Cloud Mirror');
+                const t = createIpBoundToken({
+                    kind: 'leave',
+                    u: rawExt,
+                    n: `${displayName} [${archLabels[b.arch] || b.arch}]`,
+                    p: srcLabel
+                }, clientIp);
+                dlUrl = `${baseUrl}/leave?t=${encodeURIComponent(t)}`;
+            } else if (b.fileKey && b.fileKey !== 'external-link') {
+                dlUrl = `${baseUrl}/download-file/${encodeURIComponent(fileId)}?arch=${encodeURIComponent(b.arch)}`;
+            } else if (hasB2File) {
+                dlUrl = `${baseUrl}/download-file/${encodeURIComponent(fileId)}`;
+            }
+            if (dlUrl) {
+                debBuilds.push({
+                    arch: b.arch,
+                    label: archLabels[b.arch] || b.label || b.arch,
+                    url: dlUrl,
+                    providerName: srcLabel,
+                    sizeFormatted: formatBytesReadable(b.fileSize || targetDoc.fileSize)
+                });
+            }
+        });
+    }
+
+    return { primaryUrl, primaryKind, providerName, mirrors, debBuilds };
 }
 
 function buildRatingAndWorkingMetrics(targetDoc, masterDoc) {

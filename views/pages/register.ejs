@@ -1283,6 +1283,19 @@
                     alert('You must be at least 13 years old to register.');
                     const triggerEl = document.getElementById('dob-calendar-trigger');
                     if (triggerEl) triggerEl.focus();
+                    return;
+                }
+
+                // Prevent accidental multi-click duplicate registration submits sending multiple OTPs
+                const regBtn = document.getElementById('register-submit-btn');
+                if (regBtn) {
+                    if (regBtn.dataset.submitting === 'true') {
+                        event.preventDefault();
+                        return;
+                    }
+                    regBtn.dataset.submitting = 'true';
+                    regBtn.disabled = true;
+                    regBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creating Account...';
                 }
             });
         }

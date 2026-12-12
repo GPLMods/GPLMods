@@ -2789,9 +2789,133 @@ app.use(async (req, res, next) => {
 
 let cachedTotalUpdates = 0;
 let cachedRecentAnnouncements = 0;
+let cachedRecent7dAnnouncements = [];
+let cachedLatestAnnouncement = null;
 let cachedNewUploads = 0;
 let cachedNewUpdates = 0;
 let lastUpdateCheck = 0;
+
+function parseCookieArrayParam(rawVal) {
+    if (!rawVal || typeof rawVal !== 'string') return [];
+    return rawVal.split(',').map(s => s.trim()).filter(s => /^[a-f0-9]{24}$/i.test(s)).slice(0, 100);
+}
+
+async function computeNotificationCounts(req) {
+    const now = Date.now();
+    if (now - lastUpdateCheck > 60 * 1000) {
+        const oneDayAgo = new Date(now - 24 * 60 * 60 * 1000);
+        const sevenDaysAgo = new Date(now - 7 * 24 * 60 * 60 * 1000);
+        const [totalAnn, recent24hAnn, recent7dAnn, latestAnn, uploads24h, updates24h] = await Promise.all([
+            Announcement.countDocuments(),
+            Announcement.countDocuments({ createdAt: { $gte: oneDayAgo } }),
+            Announcement.find({ createdAt: { $gte: sevenDaysAgo } }).select('_id createdAt').lean(),
+            Announcement.findOne().sort({ createdAt: -1 }).select('_id createdAt title').lean(),
+            File.countDocuments({ status: 'live', isLatestVersion: true, createdAt: { $gte: oneDayAgo } }),
+            File.countDocuments({ status: 'live', isLatestVersion: true, updatedAt: { $gte: oneDayAgo } })
+        ]);
+        cachedTotalUpdates = totalAnn;
+        cachedRecentAnnouncements = recent24hAnn;
+        cachedRecent7dAnnouncements = recent7dAnn || [];
+        cachedLatestAnnouncement = latestAnn || null;
+        cachedNewUploads = uploads24h;
+        cachedNewUpdates = updates24h;
+        lastUpdateCheck = now;
+    }
+
+    const latestAnnId = cachedLatestAnnouncement ? String(cachedLatestAnnouncement._id) : '';
+    const isLoggedIn = Boolean(req && typeof req.isAuthenticated === 'function' && req.isAuthenticated() && req.user);
+    const UserNotification = require('./models/userNotification');
+
+    let siteUpdatesCount = 0;
+    let siteUpdatesDot = false;
+    let unreadPersonalCount = 0;
+    let clubNotificationsCount = 0;
+    let followingCount = 0;
+    let staffSupportUnread = 0;
+    const isSupportStaff = Boolean(isLoggedIn && ['admin', 'owner', 'support'].includes(String(req.user.role || '').toLowerCase()));
+
+    if (isLoggedIn) {
+        const userRegDate = req.user.createdAt ? new Date(req.user.createdAt) : new Date(0);
+        const readAnnIds = Array.isArray(req.user.readAnnouncementIds) ? req.user.readAnnouncementIds : [];
+        const clubsCutoff = req.user.lastVisitedClubsAt && new Date(req.user.lastVisitedClubsAt) > userRegDate
+            ? new Date(req.user.lastVisitedClubsAt)
+            : userRegDate;
+        const followingCutoff = req.user.lastVisitedFollowingAt && new Date(req.user.lastVisitedFollowingAt) > userRegDate
+            ? new Date(req.user.lastVisitedFollowingAt)
+            : userRegDate;
+
+        const [annUnread, personalUnread, unreadClubMsgs, managedClubs, userWithFollowing, supportUnread] = await Promise.all([
+            Announcement.countDocuments({ createdAt: { $gte: userRegDate }, _id: { $nin: readAnnIds } }),
+            UserNotification.countDocuments({
+                user: req.user._id,
+                isRead: false,
+                $nor: [{ title: { $regex: /club/i } }, { message: { $regex: /club/i } }]
+            }),
+            UserNotification.countDocuments({
+                user: req.user._id,
+                isRead: false,
+                $or: [{ title: { $regex: /club/i } }, { message: { $regex: /club/i } }]
+            }),
+            Club.find({ creator: req.user._id }).select('_id').lean(),
+            User.findById(req.user._id).select('following').populate('following', 'username').lean(),
+            isSupportStaff ? UserNotification.countDocuments({ user: req.user._id, type: 'support-alert', isRead: false }) : Promise.resolve(0)
+        ]);
+
+        siteUpdatesCount = annUnread;
+        siteUpdatesDot = false;
+        unreadPersonalCount = personalUnread;
+        staffSupportUnread = supportUnread;
+
+        let pendingClubReqs = 0;
+        if (managedClubs && managedClubs.length > 0) {
+            pendingClubReqs = await ClubJoinRequest.countDocuments({
+                club: { $in: managedClubs.map(c => c._id) },
+                status: 'pending',
+                createdAt: { $gt: clubsCutoff }
+            });
+        }
+        clubNotificationsCount = pendingClubReqs + unreadClubMsgs;
+
+        if (userWithFollowing && Array.isArray(userWithFollowing.following) && userWithFollowing.following.length > 0) {
+            const followedUsernames = userWithFollowing.following.map(u => u && u.username).filter(Boolean);
+            if (followedUsernames.length > 0) {
+                followingCount = await File.countDocuments({
+                    uploader: { $in: followedUsernames },
+                    status: 'live',
+                    isLatestVersion: true,
+                    updatedAt: { $gt: followingCutoff }
+                });
+            }
+        }
+    } else {
+        const guestSeenIds = new Set(parseCookieArrayParam(req && req.cookies ? req.cookies.gpl_seen_ann_ids : ''));
+        const guestLatestCheckedId = req && req.cookies && req.cookies.gpl_latest_ann_id ? String(req.cookies.gpl_latest_ann_id) : '';
+        const sevenDaysAgo = new Date(now - 7 * 24 * 60 * 60 * 1000);
+
+        const active7dUnread = (cachedRecent7dAnnouncements || []).filter(a => !guestSeenIds.has(String(a._id))).length;
+        if (active7dUnread > 0) {
+            siteUpdatesCount = active7dUnread;
+            siteUpdatesDot = false;
+        } else if (cachedLatestAnnouncement && cachedLatestAnnouncement.createdAt && new Date(cachedLatestAnnouncement.createdAt) < sevenDaysAgo && guestLatestCheckedId !== latestAnnId) {
+            siteUpdatesCount = 0;
+            siteUpdatesDot = true;
+        }
+    }
+
+    return {
+        totalUpdatesCount: cachedTotalUpdates,
+        recentAnnouncementsCount: siteUpdatesCount,
+        siteUpdatesDot,
+        latestAnnouncementId: latestAnnId,
+        newUploadsCount: cachedNewUploads,
+        newUpdatesCount: cachedNewUpdates,
+        unreadPersonalCount,
+        clubNotificationsCount,
+        followingCount,
+        staffSupportUnread,
+        isSupportStaff
+    };
+}
 
 const officialSiteUrl = process.env.BASE_URL || 'https://gplmods.webredirect.org';
 let officialSiteHost = 'gplmods.webredirect.org';
@@ -2974,28 +3098,17 @@ app.use(async (req, res, next) => {
             return `/leave?t=${encodeURIComponent(t)}`;
         };
 
-        // 5. ======== NOTIFICATIONS LOGIC (CACHED) ========
-        if (Date.now() - lastUpdateCheck > 5 * 60 * 1000) {
-            const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-
-            cachedTotalUpdates = await Announcement.countDocuments();
-            cachedRecentAnnouncements = await Announcement.countDocuments({ createdAt: { $gte: oneDayAgo } });
-            cachedNewUploads = await File.countDocuments({ status: 'live', isLatestVersion: true, createdAt: { $gte: oneDayAgo } });
-            cachedNewUpdates = await File.countDocuments({ status: 'live', isLatestVersion: true, updatedAt: { $gte: oneDayAgo } });
-
-            lastUpdateCheck = Date.now();
-        }
-        res.locals.totalUpdatesCount = cachedTotalUpdates;
-        res.locals.recentAnnouncementsCount = cachedRecentAnnouncements;
-        res.locals.newUploadsCount = cachedNewUploads;
-        res.locals.newUpdatesCount = cachedNewUpdates;
-
-        let unreadPersonalCount = 0;
-        if (req.isAuthenticated() && req.user) {
-            const UserNotification = require('./models/userNotification');
-            unreadPersonalCount = await UserNotification.countDocuments({ user: req.user._id, isRead: false });
-        }
-        res.locals.unreadPersonalCount = unreadPersonalCount;
+        // 5. ======== NOTIFICATIONS LOGIC (CACHED + ROLE/GUEST RULES) ========
+        const notifCounts = await computeNotificationCounts(req);
+        res.locals.totalUpdatesCount = notifCounts.totalUpdatesCount;
+        res.locals.recentAnnouncementsCount = notifCounts.recentAnnouncementsCount;
+        res.locals.siteUpdatesDot = notifCounts.siteUpdatesDot;
+        res.locals.latestAnnouncementId = notifCounts.latestAnnouncementId;
+        res.locals.newUploadsCount = notifCounts.newUploadsCount;
+        res.locals.newUpdatesCount = notifCounts.newUpdatesCount;
+        res.locals.unreadPersonalCount = notifCounts.unreadPersonalCount;
+        res.locals.clubNotificationsCount = notifCounts.clubNotificationsCount;
+        res.locals.followingCount = notifCounts.followingCount;
 
         // 6. ======== GOOGLE GEMINI CHATBOT VISIBILITY ENGINE ========
         let chatbotMasterEnabled = true;
@@ -3065,10 +3178,14 @@ app.use(async (req, res, next) => {
 
         // Fallbacks: If the DB crashes, the EJS templates still get data so the site doesn't crash completely!
         res.locals.totalUpdatesCount = cachedTotalUpdates || 0;
-        res.locals.recentAnnouncementsCount = cachedRecentAnnouncements || 0;
+        res.locals.recentAnnouncementsCount = 0;
+        res.locals.siteUpdatesDot = false;
+        res.locals.latestAnnouncementId = '';
         res.locals.newUploadsCount = cachedNewUploads || 0;
         res.locals.newUpdatesCount = cachedNewUpdates || 0;
         res.locals.unreadPersonalCount = 0;
+        res.locals.clubNotificationsCount = 0;
+        res.locals.followingCount = 0;
         res.locals.socialLinks = cachedSiteState?.socialLinks || {};
         res.locals.showAds = false;
         res.locals.showModals = false;
@@ -4841,69 +4958,90 @@ app.post('/api/user/music-settings', ensureAuthenticated, async (req, res) => {
 // 1. The Notification Hub (Category Selection)
 app.get('/notifications', async (req, res) => {
     try {
-        let followingCount = 0;
-
-        // If the user is logged in, calculate their personalized "Following" updates
-        if (req.isAuthenticated() && req.user) {
-            const userWithFollowing = await User.findById(req.user._id).populate('following', 'username');
-            if (userWithFollowing && userWithFollowing.following && userWithFollowing.following.length > 0) {
-                const followedUsernames = userWithFollowing.following.map(u => u.username);
-                const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-
-                followingCount = await File.countDocuments({
-                    uploader: { $in: followedUsernames },
-                    status: 'live',
-                    isLatestVersion: true,
-                    updatedAt: { $gte: oneDayAgo }
-                });
-            }
-        }
-
-        let clubNotificationsCount = 0;
-        if (req.isAuthenticated() && req.user) {
-            const userManagedClubs = await Club.find({ creator: req.user._id }).select('_id');
-            const managedClubIds = userManagedClubs.map(c => c._id);
-            const pendingReqs = await ClubJoinRequest.countDocuments({
-                club: { $in: managedClubIds },
-                status: 'pending'
-            });
-            const unreadClubNotifs = await UserNotification.countDocuments({
-                user: req.user._id,
-                isRead: false,
-                $or: [
-                    { title: { $regex: /club/i } },
-                    { message: { $regex: /club/i } }
-                ]
-            });
-            clubNotificationsCount = pendingReqs + unreadClubNotifs;
-        }
-
+        const counts = await computeNotificationCounts(req);
         res.render('pages/notifications-hub', {
-            followingCount: followingCount,
-            clubNotificationsCount: clubNotificationsCount
+            followingCount: counts.followingCount,
+            clubNotificationsCount: counts.clubNotificationsCount,
+            recentAnnouncementsCount: counts.recentAnnouncementsCount,
+            siteUpdatesDot: counts.siteUpdatesDot,
+            latestAnnouncementId: counts.latestAnnouncementId,
+            newUploadsCount: counts.newUploadsCount,
+            newUpdatesCount: counts.newUpdatesCount,
+            unreadPersonalCount: counts.unreadPersonalCount
         });
-
     } catch (error) {
         console.error("Error loading notification hub:", error);
         res.status(500).render('pages/500');
     }
 });
+
 // 2. Site Updates List (Global Announcements)
-app.get('/notifications/site-updates', async (req, res) => {
+app.get('/notifications/site-updates', async (req, res, next) => {
     try {
-        // Fetch all global announcements
-        const announcements = await Announcement.find().sort({ createdAt: -1 });
-        res.render('pages/updates', { announcements: announcements });
+        const announcements = await Announcement.find().sort({ createdAt: -1 }).lean();
+        const userRegDate = (req.isAuthenticated() && req.user && req.user.createdAt) ? new Date(req.user.createdAt) : null;
+        const readAnnIds = (req.isAuthenticated() && req.user && Array.isArray(req.user.readAnnouncementIds))
+            ? req.user.readAnnouncementIds.map(id => String(id))
+            : [];
+        res.render('pages/updates', {
+            announcements,
+            readAnnIds,
+            userRegDateIso: userRegDate ? userRegDate.toISOString() : ''
+        });
     } catch (error) {
         console.error("Site Updates page error:", error);
         return next(error);
     }
 });
 
+app.post('/api/notifications/site-updates/:id/read', async (req, res) => {
+    try {
+        const annId = req.params.id;
+        if (!annId || !Types.ObjectId.isValid(annId)) {
+            return res.status(400).json({ success: false, message: 'Invalid announcement ID' });
+        }
+        if (req.isAuthenticated() && req.user) {
+            await User.updateOne({ _id: req.user._id }, { $addToSet: { readAnnouncementIds: annId } });
+            if (!Array.isArray(req.user.readAnnouncementIds)) req.user.readAnnouncementIds = [];
+            if (!req.user.readAnnouncementIds.some(x => String(x) === String(annId))) {
+                req.user.readAnnouncementIds.push(annId);
+            }
+        } else {
+            const seenArr = parseCookieArrayParam(req.cookies && req.cookies.gpl_seen_ann_ids);
+            if (!seenArr.includes(String(annId))) seenArr.unshift(String(annId));
+            res.cookie('gpl_seen_ann_ids', seenArr.slice(0, 60).join(','), { maxAge: 365 * 24 * 60 * 60 * 1000, path: '/', sameSite: 'lax' });
+            const latestAnn = cachedLatestAnnouncement || await Announcement.findOne().sort({ createdAt: -1 }).select('_id').lean();
+            if (latestAnn && String(latestAnn._id) === String(annId)) {
+                res.cookie('gpl_latest_ann_id', String(annId), { maxAge: 365 * 24 * 60 * 60 * 1000, path: '/', sameSite: 'lax' });
+            }
+        }
+        const counts = await computeNotificationCounts(req);
+        res.json({ success: true, counts });
+    } catch (e) {
+        console.error('Mark site update read error:', e);
+        res.status(500).json({ success: false });
+    }
+});
 
 // --- CLUBS NOTIFICATIONS & REQUESTS INBOX ---
 app.get('/notifications/clubs', ensureAuthenticated, async (req, res) => {
     try {
+        // Visiting Club Alerts clears the club badge automatically for registered users
+        const nowVisited = new Date();
+        await Promise.all([
+            User.updateOne({ _id: req.user._id }, { $set: { lastVisitedClubsAt: nowVisited } }),
+            UserNotification.updateMany(
+                {
+                    user: req.user._id,
+                    isRead: false,
+                    $or: [{ title: { $regex: /club/i } }, { message: { $regex: /club/i } }]
+                },
+                { $set: { isRead: true } }
+            )
+        ]);
+        req.user.lastVisitedClubsAt = nowVisited;
+        res.locals.clubNotificationsCount = 0;
+
         const userManagedClubs = await Club.find({
             $or: [
                 { creator: req.user._id },
@@ -4929,7 +5067,7 @@ app.get('/notifications/clubs', ensureAuthenticated, async (req, res) => {
             ]
         })
             .sort({ createdAt: -1 })
-            .limit(25)
+            .limit(40)
             .lean();
 
         res.render('pages/notifications/club-messages', {
@@ -4945,8 +5083,11 @@ app.get('/notifications/clubs', ensureAuthenticated, async (req, res) => {
 // 3. Admin Responses List (Personal Direct Messages)
 app.get('/notifications/admin-messages', ensureAuthenticated, async (req, res) => {
     try {
-        const personalNotifications = await UserNotification.find({ user: req.user._id }).sort({ createdAt: -1 });
-        // ✅ FIX: Do not auto-mark everything as read on page load. The inbox UI handles per-message read state.
+        const personalNotifications = await UserNotification.find({
+            user: req.user._id,
+            $nor: [{ title: { $regex: /club/i } }, { message: { $regex: /club/i } }]
+        }).sort({ createdAt: -1 });
+        // Do not auto-mark everything as read on page load. The inbox UI handles per-message read state.
         res.render('pages/admin-messages', { personalNotifications });
     } catch (error) {
         console.error("Admin Messages page error:", error);
@@ -4954,55 +5095,22 @@ app.get('/notifications/admin-messages', ensureAuthenticated, async (req, res) =
     }
 });
 
-// ===================================
-// MAILBOX ACTION APIs
-// ===================================
-
 // Dynamic live counts API for client-side refresh
 app.get('/api/notifications/counts', async (req, res) => {
     try {
-        const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-        const recentAnnouncements = await Announcement.countDocuments({ createdAt: { $gte: oneDayAgo } });
-        const newUploads = await File.countDocuments({ status: 'live', isLatestVersion: true, createdAt: { $gte: oneDayAgo } });
-        const newUpdates = await File.countDocuments({ status: 'live', isLatestVersion: true, updatedAt: { $gte: oneDayAgo } });
-
-        let unreadPersonal = 0;
-        let following = 0;
-        let staffSupportUnread = 0;
-        const staffRole = (req.isAuthenticated() && req.user && req.user.role) ? String(req.user.role).toLowerCase() : '';
-        const isSupportStaff = ['admin', 'owner', 'support'].includes(staffRole);
-
-        if (req.isAuthenticated() && req.user) {
-            unreadPersonal = await UserNotification.countDocuments({ user: req.user._id, isRead: false });
-            if (isSupportStaff) {
-                staffSupportUnread = await UserNotification.countDocuments({
-                    user: req.user._id,
-                    type: 'support-alert',
-                    isRead: false
-                });
-            }
-            const currentUser = await User.findById(req.user._id).select('following').lean();
-            if (currentUser && currentUser.following && currentUser.following.length > 0) {
-                const followedUsers = await User.find({ _id: { $in: currentUser.following } }).select('username').lean();
-                const followedUsernames = followedUsers.map(u => u.username);
-                following = await File.countDocuments({
-                    uploader: { $in: followedUsernames },
-                    status: 'live',
-                    isLatestVersion: true,
-                    updatedAt: { $gte: oneDayAgo }
-                });
-            }
-        }
-
+        const counts = await computeNotificationCounts(req);
         res.json({
             success: true,
-            unreadPersonal,
-            staffSupportUnread,
-            isSupportStaff,
-            recentAnnouncements,
-            newUploads,
-            newUpdates,
-            following
+            unreadPersonal: counts.unreadPersonalCount,
+            staffSupportUnread: counts.staffSupportUnread,
+            isSupportStaff: counts.isSupportStaff,
+            recentAnnouncements: counts.recentAnnouncementsCount,
+            siteUpdatesDot: counts.siteUpdatesDot,
+            latestAnnouncementId: counts.latestAnnouncementId,
+            newUploads: counts.newUploadsCount,
+            newUpdates: counts.newUpdatesCount,
+            following: counts.followingCount,
+            clubs: counts.clubNotificationsCount
         });
     } catch (e) {
         console.error("Error fetching notification counts:", e);
@@ -5079,12 +5187,11 @@ app.post('/api/notifications/delete-read', ensureAuthenticated, async (req, res)
     }
 });
 // --- NEW: 24-Hour "New Uploads" Feed ---
-app.get('/notifications/new-uploads', async (req, res) => {
+app.get('/notifications/new-uploads', async (req, res, next) => {
     try {
-        // 1. Calculate the timestamp for 24 hours ago
         const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+        const currentDateLabel = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
-        // ✅ RAM OPTIMIZATION: Added .lean()
         const recentUploads = await File.find({
             createdAt: { $gte: oneDayAgo },
             status: 'live',
@@ -5093,16 +5200,26 @@ app.get('/notifications/new-uploads', async (req, res) => {
             .sort({ createdAt: -1 })
             .lean();
 
-
-        // 3. Get signed URLs for the icons (using our smart helper)
         const uploadsWithUrls = await Promise.all(recentUploads.map(async (file) => {
             const iconKey = file.iconUrl || file.iconKey;
             const iconUrl = await getSmartImageUrl(iconKey);
             return { ...file, iconUrl };
         }));
 
-        res.render('pages/feed-new-uploads', { files: uploadsWithUrls });
+        let mostRecentPrevious = null;
+        if (uploadsWithUrls.length === 0) {
+            const prevDoc = await File.findOne({ status: 'live', isLatestVersion: true }).sort({ createdAt: -1 }).lean();
+            if (prevDoc) {
+                const iconUrl = await getSmartImageUrl(prevDoc.iconUrl || prevDoc.iconKey);
+                mostRecentPrevious = { ...prevDoc, iconUrl };
+            }
+        }
 
+        res.render('pages/feed-new-uploads', {
+            files: uploadsWithUrls,
+            mostRecentPrevious,
+            currentDateLabel
+        });
     } catch (error) {
         console.error("Error fetching new uploads feed:", error);
         return next(error);
@@ -5110,12 +5227,11 @@ app.get('/notifications/new-uploads', async (req, res) => {
 });
 
 // --- NEW: 24-Hour "New Updates" Feed ---
-app.get('/notifications/new-updates', async (req, res) => {
+app.get('/notifications/new-updates', async (req, res, next) => {
     try {
         const oneDayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+        const currentDateLabel = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
-        // 1. Find files UPDATED within the last 24 hours that are LIVE
-        // We use updatedAt instead of createdAt for this feed
         const recentUpdates = await File.find({
             updatedAt: { $gte: oneDayAgo },
             status: 'live',
@@ -5124,54 +5240,92 @@ app.get('/notifications/new-updates', async (req, res) => {
             .sort({ updatedAt: -1 })
             .lean();
 
-        // 2. Get signed URLs for the icons
         const updatesWithUrls = await Promise.all(recentUpdates.map(async (file) => {
             const iconKey = file.iconUrl || file.iconKey;
             const iconUrl = await getSmartImageUrl(iconKey);
             return { ...file, iconUrl };
         }));
 
-        res.render('pages/feed-new-updates', { files: updatesWithUrls });
+        let mostRecentPrevious = null;
+        if (updatesWithUrls.length === 0) {
+            const prevDoc = await File.findOne({ status: 'live', isLatestVersion: true }).sort({ updatedAt: -1 }).lean();
+            if (prevDoc) {
+                const iconUrl = await getSmartImageUrl(prevDoc.iconUrl || prevDoc.iconKey);
+                mostRecentPrevious = { ...prevDoc, iconUrl };
+            }
+        }
 
+        res.render('pages/feed-new-updates', {
+            files: updatesWithUrls,
+            mostRecentPrevious,
+            currentDateLabel
+        });
     } catch (error) {
         console.error("Error fetching new updates feed:", error);
         return next(error);
     }
 });
+
 // --- NEW: Personalized "Following" Feed ---
-app.get('/notifications/following', ensureAuthenticated, async (req, res) => {
+app.get('/notifications/following', ensureAuthenticated, async (req, res, next) => {
     try {
-        // 1. Get the current user and populate their 'following' array 
-        // to get the actual usernames of the people they follow.
+        const nowVisited = new Date();
+        const prevVisitedAt = req.user.lastVisitedFollowingAt ? new Date(req.user.lastVisitedFollowingAt) : null;
+        await User.updateOne({ _id: req.user._id }, { $set: { lastVisitedFollowingAt: nowVisited } });
+        req.user.lastVisitedFollowingAt = nowVisited;
+        res.locals.followingCount = 0;
+
+        const currentDateLabel = nowVisited.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
         const userWithFollowing = await User.findById(req.user._id).populate('following', 'username');
 
         if (!userWithFollowing || !userWithFollowing.following || userWithFollowing.following.length === 0) {
-            // If they aren't following anyone, render an empty page
-            return res.render('pages/feed-following', { files: [] });
+            return res.render('pages/feed-following', {
+                files: [],
+                mostRecentPrevious: null,
+                currentDateLabel,
+                hasFollowingCreators: false
+            });
         }
 
-        // 2. Extract just the usernames into an array
-        const followedUsernames = userWithFollowing.following.map(u => u.username);
+        const followedUsernames = userWithFollowing.following.map(u => u && u.username).filter(Boolean);
+        const oneDayAgo = new Date(nowVisited.getTime() - 24 * 60 * 60 * 1000);
+        const windowStart = (prevVisitedAt && prevVisitedAt < oneDayAgo) ? prevVisitedAt : oneDayAgo;
 
-        // 3. Find files where the 'uploader' is in our array of followed usernames
-        const followingMods = await File.find({
-            uploader: { $in: followedUsernames }, // The magic MongoDB operator!
+        const recentFollowingMods = await File.find({
+            uploader: { $in: followedUsernames },
             status: 'live',
-            isLatestVersion: true
+            isLatestVersion: true,
+            updatedAt: { $gte: windowStart }
         })
-            .sort({ updatedAt: -1 }) // Sort by most recently updated/uploaded
-            .limit(50) // Reasonable limit for a feed
+            .sort({ updatedAt: -1 })
+            .limit(50)
             .lean();
 
-        // 4. Get signed URLs for the icons (using our smart helper)
-        const modsWithUrls = await Promise.all(followingMods.map(async (file) => {
+        const modsWithUrls = await Promise.all(recentFollowingMods.map(async (file) => {
             const iconKey = file.iconUrl || file.iconKey;
             const iconUrl = await getSmartImageUrl(iconKey);
             return { ...file, iconUrl };
         }));
 
-        res.render('pages/feed-following', { files: modsWithUrls });
+        let mostRecentPrevious = null;
+        if (modsWithUrls.length === 0 && followedUsernames.length > 0) {
+            const prevDoc = await File.findOne({
+                uploader: { $in: followedUsernames },
+                status: 'live',
+                isLatestVersion: true
+            }).sort({ updatedAt: -1 }).lean();
+            if (prevDoc) {
+                const iconUrl = await getSmartImageUrl(prevDoc.iconUrl || prevDoc.iconKey);
+                mostRecentPrevious = { ...prevDoc, iconUrl };
+            }
+        }
 
+        res.render('pages/feed-following', {
+            files: modsWithUrls,
+            mostRecentPrevious,
+            currentDateLabel,
+            hasFollowingCreators: true
+        });
     } catch (error) {
         console.error("Error fetching following feed:", error);
         return next(error);
@@ -5700,7 +5854,7 @@ app.get('/community/:slug', async (req, res) => {
             { new: true }
         ).populate('author', 'username profileImageKey role forumPoints');
 
-        if (!issue) return res.status(404).render('pages/404');
+        if (!issue) return res.status(404).render('pages/error', { errorCode: '404', errorTitle: 'Page Not Found', errorMessage: 'The requested forum issue could not be found.' });
 
         // Fetch Author Avatar
         const issueAuthor = issue.author ? issue.author.toObject() : { username: 'Deleted User' };
@@ -6045,7 +6199,7 @@ async function renderModDownloadPage(req, res, next, { category, slug, variantId
 
         // Keep the preference effective when a mod URL is opened directly.
         if (masterFile.ageRating === '18+' && shouldHideAdultContent(req.user)) {
-            return res.status(404).render('pages/404');
+            return res.status(404).render('pages/error', { errorCode: '404', errorTitle: 'Page Not Found', errorMessage: 'The page you are looking for does not exist or is hidden by your content preferences.' });
         }
 
         // --- DMCA COMPLIANCE CHECK ---
@@ -6060,9 +6214,27 @@ async function renderModDownloadPage(req, res, next, { category, slug, variantId
             }
         }
 
-        // 2. Filter out DMCA hidden variants from the available variants list
-        const liveVariants = (masterFile.variants || []).filter(v => v.status === 'live' && v.isDmcaHidden !== true);
+        // 2. Filter out DMCA hidden variants and self-heal any legacy cross-platform variants
+        const masterCatNorm = String(masterFile.category || '').trim().toLowerCase();
+        const rawVariants = Array.isArray(masterFile.variants) ? masterFile.variants : [];
+        const crossPlatformVariantIds = [];
+        const liveVariants = rawVariants.filter(v => {
+            if (!v) return false;
+            const vCatNorm = String(v.category || '').trim().toLowerCase();
+            if (masterCatNorm && vCatNorm && vCatNorm !== masterCatNorm) {
+                if (v._id) crossPlatformVariantIds.push(v._id);
+                return false;
+            }
+            return v.status === 'live' && v.isDmcaHidden !== true;
+        });
         masterFile.variants = liveVariants;
+
+        if (crossPlatformVariantIds.length > 0) {
+            Promise.all([
+                File.updateOne({ _id: masterFile._id }, { $pullAll: { variants: crossPlatformVariantIds } }),
+                File.updateMany({ _id: { $in: crossPlatformVariantIds } }, { $set: { isVariant: false }, $unset: { masterFile: 1 } })
+            ]).catch(healErr => console.warn('[Variant Cross-Platform Heal]', healErr.message));
+        }
 
         let displayFile = masterFile;
         let isViewingVariant = false;
@@ -6303,10 +6475,27 @@ async function renderModDownloadPage(req, res, next, { category, slug, variantId
 
         let userVotedWorking = false;
         let userVotedNotWorking = false;
+        let hasUserReported = req.query.reported === 'true';
+        let hasRequestedUpdate = req.query.success && String(req.query.success).toLowerCase().includes('update request sent');
+        const hasUserReviewed = Boolean(req.user && reviewsWithAvatars.some(r => r.user && String(r.user._id || r.user) === String(req.user._id)));
         if (req.user) {
             const currentUserId = req.user._id.toString();
             userVotedWorking = (displayFile.votedWorkingBy || []).some(id => id.toString() === currentUserId);
             userVotedNotWorking = (displayFile.votedNotWorkingBy || []).some(id => id.toString() === currentUserId);
+            const [existingRep, targetUploader] = await Promise.all([
+                hasUserReported ? Promise.resolve(true) : Report.findOne({ file: displayFile._id, reportingUser: req.user._id }).select('_id').lean(),
+                User.findOne({ username: displayFile.uploader }).select('_id').lean()
+            ]);
+            hasUserReported = Boolean(existingRep);
+            if (!hasRequestedUpdate && targetUploader) {
+                const existingUpdReq = await UserNotification.findOne({
+                    user: targetUploader._id,
+                    type: 'mod-update-request',
+                    'metadata.file': displayFile._id,
+                    'metadata.requester': req.user._id
+                }).select('_id').lean();
+                hasRequestedUpdate = Boolean(existingUpdReq);
+            }
         }
 
         // --- UPLOADER ROLE CHECK ---
@@ -6413,19 +6602,38 @@ async function renderModDownloadPage(req, res, next, { category, slug, variantId
             }).sort({ createdAt: -1 }).limit(6).lean();
         }
 
-        // 5. More By Developer
+        const cleanName = (masterFile.name || '').trim();
+        const { cleaned: masterCoreName } = extractCoreModName(cleanName);
+        const masterSlugNorm = slugify(masterFile.name || '');
+        const masterCoreSlugNorm = slugify(masterCoreName || '');
+
+        const isSameAppAcrossPlatforms = (candidateDoc) => {
+            if (!candidateDoc) return false;
+            const cName = (candidateDoc.name || '').trim();
+            if (!cName) return false;
+            const cSlug = slugify(cName);
+            const cCoreSlug = slugify(extractCoreModName(cName).cleaned || '');
+            if (masterSlugNorm && cSlug === masterSlugNorm) return true;
+            if (masterCoreSlugNorm && cCoreSlug === masterCoreSlugNorm) return true;
+            if (areAppsCompatibleVariants(masterFile.name, cName)) return true;
+            if (masterFile.iosPackageId && candidateDoc.iosPackageId && masterFile.iosPackageId === candidateDoc.iosPackageId) return true;
+            if (masterFile.packageId && candidateDoc.packageId && masterFile.packageId === candidateDoc.packageId) return true;
+            return false;
+        };
+
+        // 5. More By Developer (Strictly exclude same-app listings that belong in "Also Available for Other Platforms")
         let rawMoreByDeveloper = [];
         if (displayFile.developer && displayFile.developer !== 'N/A' && displayFile.developer !== 'Unknown') {
-            rawMoreByDeveloper = await File.find({
+            const devCandidates = await File.find({
                 developer: displayFile.developer,
                 status: 'live',
+                isVariant: { $ne: true },
                 _id: { $nin: excludedIds }
-            }).sort({ createdAt: -1 }).limit(6).lean();
+            }).sort({ createdAt: -1 }).limit(18).lean();
+            rawMoreByDeveloper = devCandidates.filter(doc => !isSameAppAcrossPlatforms(doc)).slice(0, 6);
         }
 
         // 6. Also Available for Other Platforms (Multi-Platform Main Files)
-        const cleanName = (masterFile.name || '').trim();
-        const { cleaned: masterCoreName } = extractCoreModName(cleanName);
         const otherPlatformConditions = [];
         if (cleanName) {
             otherPlatformConditions.push({ name: new RegExp('^' + escapeRegex(cleanName) + '$', 'i') });
@@ -6449,6 +6657,13 @@ async function renderModDownloadPage(req, res, next, { category, slug, variantId
                 _id: { $nin: excludedIds },
                 $or: otherPlatformConditions
             }).sort({ createdAt: 1 }).limit(6).lean();
+            if (crossPlatformVariantIds.length > 0 && rawOtherPlatformMods.length === 0) {
+                rawOtherPlatformMods = await File.find({
+                    status: 'live',
+                    category: { $ne: masterFile.category },
+                    _id: { $in: crossPlatformVariantIds }
+                }).sort({ createdAt: 1 }).limit(6).lean();
+            }
         }
 
         // Resolve uploader avatar
@@ -6484,6 +6699,9 @@ async function renderModDownloadPage(req, res, next, { category, slug, variantId
             userHasWhitelisted,
             userVotedWorking,
             userVotedNotWorking,
+            hasUserReported,
+            hasRequestedUpdate,
+            hasUserReviewed,
             canVoteOnFile,
             isUploaderDistributor,
             uploaderAvatar,
@@ -6566,7 +6784,7 @@ async function renderSimilarModsPage(req, res, next, { category, slug, modId }) 
 
         // Adult content preference check
         if (sourceMod.ageRating === '18+' && shouldHideAdultContent(req.user)) {
-            return res.status(404).render('pages/404');
+            return res.status(404).render('pages/error', { errorCode: '404', errorTitle: 'Page Not Found', errorMessage: 'The page you are looking for does not exist or is hidden by your content preferences.' });
         }
 
         // Attach signed icon for sourceMod
@@ -7238,16 +7456,20 @@ app.get('/licenses/:slug/download', async (req, res, next) => {
 });
 
 app.post('/mods/:id/request-update', ensureAuthenticated, async (req, res, next) => {
+    const wantsJson = Boolean(req.xhr || (req.headers.accept && req.headers.accept.includes('application/json')));
     try {
         const file = await File.findById(req.params.id);
-        if (!file) return res.status(404).redirect('back');
+        if (!file) {
+            return wantsJson ? res.status(404).json({ success: false, message: 'Mod not found.' }) : res.status(404).redirect('back');
+        }
 
         const uploader = await User.findOne({ username: file.uploader });
         if (uploader && uploader._id.toString() !== req.user._id.toString()) {
             const existingRequest = await UserNotification.findOne({
                 user: uploader._id,
                 type: 'mod-update-request',
-                'metadata.file': file._id
+                'metadata.file': file._id,
+                'metadata.requester': req.user._id
             });
 
             if (!existingRequest) {
@@ -7261,8 +7483,12 @@ app.post('/mods/:id/request-update', ensureAuthenticated, async (req, res, next)
             }
         }
 
+        if (wantsJson) {
+            return res.json({ success: true, requested: true, label: 'Update Requested', message: 'Update request sent to the uploader.' });
+        }
         res.redirect(`/${file.category}/${file.slug || file._id}?success=${encodeURIComponent('Update request sent to the uploader.')}`);
     } catch (error) {
+        if (wantsJson) return res.status(500).json({ success: false, message: 'Failed to request update.' });
         next(error);
     }
 });
@@ -7444,6 +7670,81 @@ app.get('/developer', async (req, res) => {
 });
 
 // --- GET Add Version Page ---
+// Dedicated iOS DEB Multi-Architecture Builds Manager (/mods/:id/deb-builds)
+app.get('/mods/:id/deb-builds', ensureAuthenticated, async (req, res, next) => {
+    try {
+        if (!Types.ObjectId.isValid(req.params.id)) {
+            return res.status(404).render('pages/error', { errorCode: '404', errorTitle: 'Page Not Found', errorMessage: 'Mod not found.' });
+        }
+        const file = await File.findById(req.params.id).lean();
+        const isUploader = file && req.user && String(file.uploader || '').toLowerCase() === String(req.user.username || '').toLowerCase();
+        const isAdminOrOwner = req.user && (req.user.role === 'admin' || req.user.role === 'owner');
+        if (!file || (!isUploader && !isAdminOrOwner)) {
+            return res.status(404).render('pages/error', { errorCode: '404', errorTitle: 'Page Not Found', errorMessage: 'You do not have access to manage builds for this mod.' });
+        }
+        if (file.category !== 'ios-jailbroken') {
+            return res.redirect(`/mods/${file._id}/edit`);
+        }
+        const iconUrl = await getSmartImageUrl(file.iconUrl || file.iconKey);
+        return res.render('pages/manage-deb-builds', {
+            file,
+            iconUrl,
+            error: req.query.error || null,
+            success: req.query.success || null
+        });
+    } catch (e) {
+        return next(e);
+    }
+});
+
+app.post('/mods/:id/deb-builds', ensureAuthenticated, upload.fields([
+    { name: 'debFile_arm', maxCount: 1 },
+    { name: 'debFile_arm64', maxCount: 1 },
+    { name: 'debFile_arm64e', maxCount: 1 }
+]), async (req, res, next) => {
+    try {
+        if (!Types.ObjectId.isValid(req.params.id)) {
+            return res.status(404).render('pages/error', { errorCode: '404', errorTitle: 'Page Not Found', errorMessage: 'Mod not found.' });
+        }
+        const file = await File.findById(req.params.id);
+        const isUploader = file && req.user && String(file.uploader || '').toLowerCase() === String(req.user.username || '').toLowerCase();
+        const isAdminOrOwner = req.user && (req.user.role === 'admin' || req.user.role === 'owner');
+        if (!file || (!isUploader && !isAdminOrOwner)) {
+            return res.status(404).render('pages/error', { errorCode: '404', errorTitle: 'Page Not Found', errorMessage: 'Permission denied.' });
+        }
+
+        if (req.body && ['arm', 'arm64', 'arm64e'].includes(String(req.body.primaryDebArch || '').trim())) {
+            file.primaryDebArch = String(req.body.primaryDebArch).trim();
+        }
+        req._allowPrimaryDebReplace = true;
+        const prevBuilds = Array.isArray(file.debArchBuilds) ? file.debArchBuilds : [];
+        const updatedBuilds = await parseAndUploadDebArchBuilds(req, file, 'ios-jailbroken');
+
+        for (const oldB of prevBuilds) {
+            if (!oldB || !oldB.fileKey || oldB.fileKey === 'external-link') continue;
+            const stillKept = updatedBuilds.some(nb => nb && nb.fileKey === oldB.fileKey);
+            if (!stillKept && oldB.fileKey !== file.fileKey) {
+                try { await deleteFromB2(oldB.fileKey); } catch (delErr) { console.warn('[DEB B2 Delete]', delErr.message); }
+            }
+        }
+
+        file.debArchBuilds = updatedBuilds;
+        const archSet = new Set(Array.isArray(file.architectures) ? file.architectures : []);
+        if (file.primaryDebArch) archSet.add(file.primaryDebArch);
+        updatedBuilds.forEach(b => { if (b && b.arch) archSet.add(b.arch); });
+        file.architectures = Array.from(archSet);
+        if (file.architectures.includes('arm64e')) file.isRootHideCompatible = true;
+        file.updatedAt = new Date();
+        await file.save();
+        saveModMetadata(file);
+
+        return res.redirect(`/mods/${file._id}/deb-builds?success=${encodeURIComponent('iOS DEB architecture builds saved successfully!')}`);
+    } catch (e) {
+        console.error('[DEB Manager Save Error]:', e);
+        return res.redirect(`/mods/${req.params.id}/deb-builds?error=${encodeURIComponent(e.message || 'Failed to update DEB builds.')}`);
+    }
+});
+
 app.get('/mods/:id/add-version', ensureAuthenticated, async (req, res) => {
     try {
         const parentFile = await File.findById(req.params.id);
@@ -7456,8 +7757,16 @@ app.get('/mods/:id/add-version', ensureAuthenticated, async (req, res) => {
         return next(error);
     }
 });
-app.post('/mods/:id/add-version', ensureAuthenticated, upload.single('modFile'), async (req, res) => {
+app.post('/mods/:id/add-version', ensureAuthenticated, upload.fields([
+    { name: 'modFile', maxCount: 1 },
+    { name: 'debFile_arm', maxCount: 1 },
+    { name: 'debFile_arm64', maxCount: 1 },
+    { name: 'debFile_arm64e', maxCount: 1 }
+]), async (req, res) => {
     try {
+        if (req.files && Array.isArray(req.files.modFile) && req.files.modFile[0]) {
+            req.file = req.files.modFile[0];
+        }
         const parentFileId = req.params.id;
         const previousVersion = await File.findById(parentFileId);
         if (!previousVersion) {
@@ -7639,6 +7948,21 @@ app.post('/mods/:id/add-version', ensureAuthenticated, upload.single('modFile'),
             if (formData.architectures) {
                 previousVersion.architectures = Array.isArray(formData.architectures) ? formData.architectures : [formData.architectures];
             }
+            if (previousVersion.category === 'ios-jailbroken') {
+                if (formData.primaryDebArch && ['arm', 'arm64', 'arm64e'].includes(String(formData.primaryDebArch).trim())) {
+                    previousVersion.primaryDebArch = String(formData.primaryDebArch).trim();
+                }
+                const hasDebSubmission = Boolean(
+                    (req.files && (req.files.debFile_arm || req.files.debFile_arm64 || req.files.debFile_arm64e)) ||
+                    formData.debArchEnabled_arm || formData.debArchEnabled_arm64 || formData.debArchEnabled_arm64e
+                );
+                if (hasDebSubmission) {
+                    previousVersion.debArchBuilds = await parseAndUploadDebArchBuilds(req, previousVersion, 'ios-jailbroken');
+                    const archSet = new Set(Array.isArray(previousVersion.architectures) ? previousVersion.architectures : []);
+                    previousVersion.debArchBuilds.forEach(b => { if (b && b.arch) archSet.add(b.arch); });
+                    previousVersion.architectures = Array.from(archSet);
+                }
+            }
             if (formData.minOsVersion) previousVersion.minOsVersion = formData.minOsVersion;
             previousVersion.requiresRoot = newRequiresRoot;
             previousVersion.requiresDevMode = newRequiresDevMode;
@@ -7671,6 +7995,22 @@ app.post('/mods/:id/add-version', ensureAuthenticated, upload.single('modFile'),
         const newStatus = isPrivileged ? 'live' : 'pending';
         const isLatest = isPrivileged;
 
+        let newDebArchBuilds = [];
+        if (previousVersion.category === 'ios-jailbroken') {
+            const hasDebSubmission = Boolean(
+                (req.files && (req.files.debFile_arm || req.files.debFile_arm64 || req.files.debFile_arm64e)) ||
+                formData.debArchEnabled_arm || formData.debArchEnabled_arm64 || formData.debArchEnabled_arm64e
+            );
+            if (hasDebSubmission) {
+                newDebArchBuilds = await parseAndUploadDebArchBuilds(req, previousVersion, 'ios-jailbroken');
+            }
+        }
+        const resolvedArchs = formData.architectures !== undefined
+            ? (Array.isArray(formData.architectures) ? formData.architectures : [formData.architectures])
+            : (previousVersion.architectures || []);
+        const mergedArchSet = new Set(resolvedArchs);
+        newDebArchBuilds.forEach(b => { if (b && b.arch) mergedArchSet.add(b.arch); });
+
         const newVersion = new File({
             name: previousVersion.name,
             developer: previousVersion.developer,
@@ -7682,7 +8022,9 @@ app.post('/mods/:id/add-version', ensureAuthenticated, upload.single('modFile'),
             category: previousVersion.category,
             platforms: previousVersion.platforms,
             tags: previousVersion.tags,
-            architectures: (formData.architectures !== undefined ? (Array.isArray(formData.architectures) ? formData.architectures : [formData.architectures]) : previousVersion.architectures),
+            architectures: Array.from(mergedArchSet),
+            primaryDebArch: (['arm', 'arm64', 'arm64e'].includes(String(formData.primaryDebArch || '').trim()) ? String(formData.primaryDebArch).trim() : (previousVersion.primaryDebArch || '')),
+            debArchBuilds: newDebArchBuilds,
             minOsVersion: formData.minOsVersion || previousVersion.minOsVersion,
             requiresRoot: newRequiresRoot,
             requiresDevMode: newRequiresDevMode,
@@ -7899,7 +8241,7 @@ app.get('/download-file/:id', async (req, res) => {
                 targetVariant = file.variants.id(fileId);
             }
         }
-        if (!file) return res.status(404).render('pages/404');
+        if (!file) return res.status(404).render('pages/error', { errorCode: '404', errorTitle: 'Page Not Found', errorMessage: 'Requested mod could not be found.' });
         const isCrawlerDownload = Boolean(res.locals.isCrawler || isABot(req.get('User-Agent') || '', req));
         if (isCrawlerDownload) {
             return res.status(403).set('X-Robots-Tag', 'noindex, nofollow').render('pages/unavailable', {
@@ -7947,7 +8289,7 @@ app.get('/download-file/:id', async (req, res) => {
                 message: 'This download link has been temporarily disabled due to a DMCA copyright complaint and is undergoing administrative review.'
             });
         }
-        if (file.ageRating === '18+' && shouldHideAdultContent(req.user)) return res.status(404).render('pages/404');
+        if (file.ageRating === '18+' && shouldHideAdultContent(req.user)) return res.status(404).render('pages/error', { errorCode: '404', errorTitle: 'Page Not Found', errorMessage: 'This item is not available.' });
 
         // ==========================================
         // DOWNLOAD TRACKING LOGIC (Anti-Spam)
@@ -8044,8 +8386,8 @@ app.get('/download-file/:id', async (req, res) => {
                     proceedUrl: directB2Url,
                     targetUrl: directB2Url,
                     filename,
-                    destination: 'GPLCloud',
-                    providerName: 'GPLCloud',
+                    destination: 'GPLCloud Official B2 Cloud Of GPLMods',
+                    providerName: 'GPLCloud Official B2 Cloud Of GPLMods',
                     isMaskedCloud: false,
                     isGplCloud: true
                 });
@@ -8097,7 +8439,7 @@ app.get('/mods/:id/parts', async (req, res) => {
                 message: 'This multi-part download has been temporarily disabled due to a DMCA copyright complaint and is undergoing administrative review.'
             });
         }
-        if (file && file.ageRating === '18+' && shouldHideAdultContent(req.user)) return res.status(404).render('pages/404');
+        if (file && file.ageRating === '18+' && shouldHideAdultContent(req.user)) return res.status(404).render('pages/error', { errorCode: '404', errorTitle: 'Page Not Found', errorMessage: 'The page you are looking for does not exist or is hidden by your content preferences.' });
 
         if (!file || !file.isMultiPart) {
             // If it's not a multi-part file, just send them back to the main mod page
@@ -8460,8 +8802,34 @@ app.post('/register', verifyRecaptcha, async (req, res, next) => {
             }
         }
 
+const EMAIL_RESEND_COOLDOWN_MS = 5 * 60 * 1000;
+const AUTO_VERIFY_RETRY_DELAY_MS = 30 * 60 * 1000;
+
+function getEmailCooldownStatus(userDoc, fieldName = 'lastVerificationEmailSentAt', cooldownMs = EMAIL_RESEND_COOLDOWN_MS) {
+    if (!userDoc || !userDoc[fieldName]) return { blocked: false, retryAfterSeconds: 0 };
+    const elapsedMs = Date.now() - new Date(userDoc[fieldName]).getTime();
+    if (elapsedMs >= 0 && elapsedMs < cooldownMs) {
+        const remainingSeconds = Math.ceil((cooldownMs - elapsedMs) / 1000);
+        return { blocked: true, retryAfterSeconds: remainingSeconds };
+    }
+    return { blocked: false, retryAfterSeconds: 0 };
+}
+
+        if (user && !user.isVerified) {
+            const cooldown = getEmailCooldownStatus(user, 'lastVerificationEmailSentAt');
+            if (cooldown.blocked) {
+                return res.render('pages/please-verify', {
+                    email: user.email,
+                    error: 'Please wait 5 minutes to send another email.',
+                    success: null,
+                    cooldownSeconds: cooldown.retryAfterSeconds
+                });
+            }
+        }
+
         const otp = Math.floor(100000 + Math.random() * 900000).toString();
         const otpExpires = Date.now() + 600000;
+        const sentNow = new Date();
 
         if (user && !user.isVerified) {
             // Update unverified user
@@ -8469,6 +8837,9 @@ app.post('/register', verifyRecaptcha, async (req, res, next) => {
             user.otpExpires = otpExpires;
             user.username = uniqueUsername;
             user.dateOfBirth = birthDate;
+            user.lastVerificationEmailSentAt = sentNow;
+            user.lastEmailSentAt = sentNow;
+            user.autoVerifyRetrySent = false;
         } else {
             // Create new user
             user = new User({
@@ -8479,15 +8850,23 @@ app.post('/register', verifyRecaptcha, async (req, res, next) => {
                 referredBy: referrerId,
                 dateOfBirth: birthDate,
                 verificationOtp: otp,
-                otpExpires: otpExpires
+                otpExpires: otpExpires,
+                lastVerificationEmailSentAt: sentNow,
+                lastEmailSentAt: sentNow,
+                autoVerifyRetrySent: false
             });
         }
 
         await user.save();
         await createWelcomeNotification(user);
-        await sendVerificationEmail(user);
+        const verifyMailRes = await sendVerificationEmail(user);
 
-        res.render('pages/please-verify', { email: user.email, error: null });
+        res.render('pages/please-verify', {
+            email: user.email,
+            error: (verifyMailRes && !verifyMailRes.success) ? 'Verification email could not be delivered right now. Please try manual resend after 5 minutes, or wait for the automatic 30-minute retry.' : null,
+            success: (verifyMailRes && verifyMailRes.success) ? 'Verification code sent! Please check your inbox.' : null,
+            cooldownSeconds: 300
+        });
 
     } catch (e) {
         console.error("Registration error:", e);
@@ -8571,44 +8950,115 @@ app.get('/forgot-password', (req, res) => {
 
 app.post('/resend-otp', async (req, res) => {
     try {
-        const { email } = req.body;
+        const rawEmail = req.body && req.body.email ? String(req.body.email).toLowerCase().trim() : '';
+        if (!rawEmail) {
+            return res.status(400).json({ success: false, message: 'Email address is required.' });
+        }
         // ANTI-TEMP MAIL CHECK 
-        const isTempMail = await isDisposableEmail(email.toLowerCase());
+        const isTempMail = await isDisposableEmail(rawEmail);
         if (isTempMail) {
-            return res.redirect('/forgot-password?error=Invalid email domain.');
+            return res.status(400).json({ success: false, message: 'Disposable or invalid email domains are not allowed.' });
         }
-        const user = await User.findOne({ email: email.toLowerCase() });
+        const user = await User.findOne({ email: rawEmail });
 
-        if (user && !user.isVerified) {
-            const otp = Math.floor(100000 + Math.random() * 900000).toString();
-            user.verificationOtp = otp;
-            user.otpExpires = Date.now() + 600000;
-            await user.save();
-            await sendVerificationEmail(user);
-            return res.json({ success: true });
+        if (!user) {
+            return res.status(404).json({ success: false, message: 'No pending registration found for this email.' });
         }
-        res.json({ success: false });
+        if (user.isVerified) {
+            return res.status(400).json({ success: false, message: 'This account is already verified. Please log in.' });
+        }
+
+        const cooldown = getEmailCooldownStatus(user, 'lastVerificationEmailSentAt');
+        if (cooldown.blocked) {
+            return res.status(429).json({
+                success: false,
+                retryAfterSeconds: cooldown.retryAfterSeconds,
+                message: 'Please wait 5 minutes to send another email.'
+            });
+        }
+
+        const nowDate = new Date();
+        const otp = Math.floor(100000 + Math.random() * 900000).toString();
+        const cooldownCutoff = new Date(Date.now() - EMAIL_RESEND_COOLDOWN_MS);
+        const claimedUser = await User.findOneAndUpdate(
+            {
+                _id: user._id,
+                isVerified: false,
+                $or: [
+                    { lastVerificationEmailSentAt: { $lte: cooldownCutoff } },
+                    { lastVerificationEmailSentAt: { $exists: false } },
+                    { lastVerificationEmailSentAt: null }
+                ]
+            },
+            {
+                $set: {
+                    verificationOtp: otp,
+                    otpExpires: Date.now() + 600000,
+                    lastVerificationEmailSentAt: nowDate,
+                    lastEmailSentAt: nowDate
+                }
+            },
+            { new: true }
+        );
+
+        if (!claimedUser) {
+            const refreshed = await User.findById(user._id);
+            const cd = getEmailCooldownStatus(refreshed, 'lastVerificationEmailSentAt');
+            return res.status(429).json({
+                success: false,
+                retryAfterSeconds: cd.retryAfterSeconds || 300,
+                message: 'Please wait 5 minutes to send another email.'
+            });
+        }
+
+        const sendRes = await sendVerificationEmail(claimedUser);
+        if (!sendRes || !sendRes.success) {
+            return res.status(500).json({
+                success: false,
+                retryAfterSeconds: 300,
+                message: 'Failed to send verification email. Please wait 5 minutes to send another email.'
+            });
+        }
+        return res.json({
+            success: true,
+            retryAfterSeconds: 300,
+            message: 'A verification code has been sent to your email.'
+        });
     } catch (e) {
-        res.status(500).json({ success: false });
+        console.error('Resend OTP error:', e);
+        res.status(500).json({ success: false, message: 'Server error while sending verification email.' });
     }
 });
 
 app.post('/forgot-password', async (req, res) => {
     try {
-        const { email } = req.body;
-        const user = await User.findOne({ email: email });
+        const cleanEmail = req.body && req.body.email ? String(req.body.email).toLowerCase().trim() : '';
+        if (!cleanEmail) {
+            return res.redirect('/forgot-password?error=Please+enter+your+email+address.');
+        }
+        const user = await User.findOne({ email: cleanEmail });
 
         if (!user) {
             return res.redirect('/forgot-password?success=If an account exists, a link has been sent.');
         }
 
+        const cooldown = getEmailCooldownStatus(user, 'lastPasswordResetEmailSentAt');
+        if (cooldown.blocked) {
+            return res.redirect('/forgot-password?error=' + encodeURIComponent('Please wait 5 minutes to send another email.'));
+        }
+
         const resetToken = crypto.randomBytes(32).toString('hex');
         user.passwordResetToken = crypto.createHash('sha256').update(resetToken).digest('hex');
         user.passwordResetExpires = Date.now() + 3600000; // 1 hour
+        user.lastPasswordResetEmailSentAt = new Date();
+        user.lastEmailSentAt = new Date();
         await user.save();
 
         const resetURL = `https://${req.get('host')}/reset-password/${resetToken}`;
-        await sendPasswordResetEmail(user, resetURL);
+        const resetRes = await sendPasswordResetEmail(user, resetURL);
+        if (resetRes && !resetRes.success) {
+            return res.redirect('/forgot-password?error=' + encodeURIComponent('Failed to deliver reset email. Please wait 5 minutes before trying again.'));
+        }
 
         res.redirect('/forgot-password?success=If an account exists, a link has been sent.');
     } catch (e) {
@@ -10029,22 +10479,38 @@ app.post('/account/update-details', ensureAuthenticated, async (req, res, next) 
             user.username = newUniqueUsername;
         }
 
-        if (email && email !== user.email) {
+        if (email && email.toLowerCase().trim() !== String(user.email || '').toLowerCase()) {
+            const normalizedNewEmail = email.toLowerCase().trim();
             // ======== NEW: ANTI-TEMP MAIL CHECK ========
-            const isTempMail = await isDisposableEmail(email.toLowerCase());
+            const isTempMail = await isDisposableEmail(normalizedNewEmail);
             if (isTempMail) {
                 return res.redirect('/profile?error=Disposable or temporary email addresses are not allowed. Please use a permanent email.');
             }
             // ===========================================
-            const existingEmail = await User.findOne({ email });
+            const existingEmail = await User.findOne({ email: normalizedNewEmail });
             if (existingEmail) return res.redirect('/profile?error=Email in use.');
-            user.email = email;
+            const emailCooldown = getEmailCooldownStatus(user, 'lastVerificationEmailSentAt');
+            if (emailCooldown.blocked) {
+                return res.redirect('/profile?error=' + encodeURIComponent('Please wait 5 minutes to send another email.'));
+            }
+            const otp = Math.floor(100000 + Math.random() * 900000).toString();
+            user.email = normalizedNewEmail;
             user.isVerified = false;
+            user.verificationOtp = otp;
+            user.otpExpires = Date.now() + 600000;
+            user.lastVerificationEmailSentAt = new Date();
+            user.lastEmailSentAt = new Date();
+            user.autoVerifyRetrySent = false;
             const token = jwt.sign({ userId: user._id }, process.env.JWT_SECRET, { expiresIn: '1d' });
             user.verificationToken = token;
-            await sendVerificationEmail(user);
             await user.save();
-            req.logout(() => res.redirect('/login?message=Verify your new email.'));
+            await sendVerificationEmail(user);
+            req.logout(() => res.render('pages/please-verify', {
+                email: normalizedNewEmail,
+                error: null,
+                success: 'We sent a 6-digit verification code to your new email address.',
+                cooldownSeconds: 300
+            }));
             return;
         }
 
@@ -10195,16 +10661,58 @@ app.post('/account/change-password', ensureAuthenticated, async (req, res) => {
 // --- 1. Account Deletion with OTP ---
 app.post('/account/delete-request', ensureAuthenticated, async (req, res) => {
     try {
-        const otp = Math.floor(100000 + Math.random() * 900000).toString();
         const user = await User.findById(req.user._id);
         if (!user) {
             return res.status(404).json({ success: false, message: 'User account not found.' });
         }
-        user.deletionOtp = otp;
-        user.deletionOtpExpires = Date.now() + 600000; // 10 mins
-        await user.save();
-        await sendDeletionOtpEmail(user, otp);
-        res.json({ success: true, message: 'Confirmation code sent to your email.' });
+        const cooldown = getEmailCooldownStatus(user, 'lastDeletionEmailSentAt');
+        if (cooldown.blocked) {
+            return res.status(429).json({
+                success: false,
+                retryAfterSeconds: cooldown.retryAfterSeconds,
+                message: 'Please wait 5 minutes to send another email.'
+            });
+        }
+
+        const otp = Math.floor(100000 + Math.random() * 900000).toString();
+        const cooldownCutoff = new Date(Date.now() - EMAIL_RESEND_COOLDOWN_MS);
+        const nowDate = new Date();
+        const claimedUser = await User.findOneAndUpdate(
+            {
+                _id: user._id,
+                $or: [
+                    { lastDeletionEmailSentAt: { $lte: cooldownCutoff } },
+                    { lastDeletionEmailSentAt: { $exists: false } },
+                    { lastDeletionEmailSentAt: null }
+                ]
+            },
+            {
+                $set: {
+                    deletionOtp: otp,
+                    deletionOtpExpires: Date.now() + 600000,
+                    lastDeletionEmailSentAt: nowDate,
+                    lastEmailSentAt: nowDate
+                }
+            },
+            { new: true }
+        );
+
+        if (!claimedUser) {
+            const refreshed = await User.findById(user._id);
+            const cd = getEmailCooldownStatus(refreshed, 'lastDeletionEmailSentAt');
+            return res.status(429).json({
+                success: false,
+                retryAfterSeconds: cd.retryAfterSeconds || 300,
+                message: 'Please wait 5 minutes to send another email.'
+            });
+        }
+
+        const mailRes = await sendDeletionOtpEmail(claimedUser, otp);
+        if (!mailRes || !mailRes.success) {
+            await User.findByIdAndUpdate(user._id, { $unset: { lastDeletionEmailSentAt: 1 } }).catch(() => {});
+            return res.status(500).json({ success: false, message: 'Failed to send confirmation email. Please try again.' });
+        }
+        res.json({ success: true, retryAfterSeconds: 300, message: 'Confirmation code sent to your email.' });
     } catch (e) {
         console.error("Error in delete-request route:", e);
         res.status(500).json({ success: false, message: 'Failed to send confirmation code. Please try again.' });
@@ -10249,18 +10757,34 @@ app.post('/account/delete-confirm', ensureAuthenticated, async (req, res, next) 
             const userFiles = await File.find({ uploader: username }).populate('olderVersions');
 
             for (const f of userFiles) {
-                await deleteCloudFile(f.fileKey);
-                await deleteCloudFile(f.iconKey);
+                if (f.fileKey) { try { await deleteCloudFile(f.fileKey); } catch (e) { console.error('Cloud deletion error (fileKey):', e.message); } }
+                if (f.iconKey) { try { await deleteCloudFile(f.iconKey); } catch (e) { console.error('Cloud deletion error (iconKey):', e.message); } }
+
+                if (f.debBuilds) {
+                    for (const arch of ['arm', 'arm64', 'arm64e']) {
+                        const debKey = f.debBuilds[arch] && f.debBuilds[arch].fileKey;
+                        if (debKey) {
+                            try { await deleteCloudFile(debKey); } catch (e) { console.error(`Cloud deletion error (deb ${arch}):`, e.message); }
+                        }
+                    }
+                }
+                if (Array.isArray(f.parts)) {
+                    for (const pt of f.parts) {
+                        if (pt && pt.fileKey) {
+                            try { await deleteCloudFile(pt.fileKey); } catch (e) { console.error('Cloud deletion error (part):', e.message); }
+                        }
+                    }
+                }
 
                 if (f.screenshotKeys) {
                     for (const sk of f.screenshotKeys) {
-                        await deleteCloudFile(sk);
+                        try { await deleteCloudFile(sk); } catch (e) { console.error('Cloud deletion error (screenshot):', e.message); }
                     }
                 }
 
                 if (f.olderVersions) {
                     for (const ov of f.olderVersions) {
-                        await deleteCloudFile(ov.fileKey);
+                        if (ov.fileKey) { try { await deleteCloudFile(ov.fileKey); } catch (e) { console.error('Cloud deletion error (olderVer):', e.message); } }
                         await File.findByIdAndDelete(ov._id);
                     }
                 }
@@ -12000,7 +12524,7 @@ async function parseAndUploadDebArchBuilds(req, existingDoc, activeCategory) {
     for (const def of archDefs) {
         const arch = def.key;
         const prev = existingList.find(b => b && b.arch === arch) || null;
-        const isPrimaryArchCard = Boolean(primaryDebArch && arch === primaryDebArch && existingDoc && existingDoc.fileKey && existingDoc.fileKey !== 'external-link');
+        const isPrimaryArchCard = Boolean(primaryDebArch && arch === primaryDebArch && existingDoc && existingDoc.fileKey && existingDoc.fileKey !== 'external-link' && !req._allowPrimaryDebReplace);
         const uploadedArr = isPrimaryArchCard ? null : filesObj[`debFile_${arch}`];
         const uploadedFile = Array.isArray(uploadedArr) && uploadedArr.length > 0 ? uploadedArr[0] : null;
         const removeFile = formData[`debRemoveFile_${arch}`] === 'true';
@@ -12515,7 +13039,7 @@ app.post('/upload-finalize/:fileId', ensureAuthenticated, upload.fields([
         const isVariantChecked = (formData.isVariant === 'true' || formData.isVariant === true || formData.isVariant === 'on');
 
         // Check if masterFileId was explicitly provided — only link within the SAME platform
-        const targetUploadPlatform = (formData.modPlatform || '').trim().toLowerCase();
+        const targetUploadPlatform = (formData.modPlatform || fileToUpdate.category || '').trim().toLowerCase();
         if (formData.masterFileId && Types.ObjectId.isValid(formData.masterFileId)) {
             existingMasterFile = await File.findById(formData.masterFileId);
             const masterCat = existingMasterFile ? String(existingMasterFile.category || '').trim().toLowerCase() : '';
@@ -12531,18 +13055,27 @@ app.post('/upload-finalize/:fileId', ensureAuthenticated, upload.fields([
             }
         }
 
-        // If not resolved by masterFileId, search with smart multi-strategy matching
+        // If not resolved by masterFileId, search with smart multi-strategy matching within same platform only
         if (!existingMasterFile && formData.modName) {
-            matchedFile = await findExistingMod(formData.modName, formData.modPlatform, fileId);
+            matchedFile = await findExistingMod(formData.modName, targetUploadPlatform, fileId);
 
             if (matchedFile) {
-                if (!isVariantSubmitted || isVariantChecked) {
-                    isVariant = true;
-                    existingMasterFile = await resolveRootMasterFile(matchedFile);
-                    masterFileId = existingMasterFile._id;
-                    console.log(`Matching mod detected for "${formData.modName}" (${formData.modPlatform || 'all'}). Considered as variant of master: ${masterFileId}`);
-                } else {
-                    console.log(`Matching mod exists for "${formData.modName}", but user manually unchecked variant checkbox. Keeping as independent mod.`);
+                const matchedCat = String(matchedFile.category || '').trim().toLowerCase();
+                const samePlatformMatch = !targetUploadPlatform || targetUploadPlatform === 'n/a' || !matchedCat || matchedCat === 'n/a' || matchedCat === targetUploadPlatform;
+                if (samePlatformMatch) {
+                    if (!isVariantSubmitted || isVariantChecked) {
+                        isVariant = true;
+                        existingMasterFile = await resolveRootMasterFile(matchedFile);
+                        if (existingMasterFile && targetUploadPlatform && existingMasterFile.category && String(existingMasterFile.category).toLowerCase() !== targetUploadPlatform) {
+                            isVariant = false;
+                            existingMasterFile = null;
+                        } else if (existingMasterFile) {
+                            masterFileId = existingMasterFile._id;
+                            console.log(`Matching mod detected for "${formData.modName}" (${targetUploadPlatform}). Considered as variant of master: ${masterFileId}`);
+                        }
+                    } else {
+                        console.log(`Matching mod exists for "${formData.modName}", but user manually unchecked variant checkbox. Keeping as independent mod.`);
+                    }
                 }
             }
         }
@@ -15246,6 +15779,7 @@ app.post('/files/:fileId/vote-status', ensureAuthenticated, async (req, res) => 
 });
 
 app.post('/files/:fileId/report', ensureAuthenticated, async (req, res) => {
+    const wantsJson = Boolean(req.xhr || (req.headers.accept && req.headers.accept.includes('application/json')));
     try {
         const { reason, additionalComments } = req.body;
         const file = await File.findById(req.params.fileId);
@@ -15256,8 +15790,14 @@ app.post('/files/:fileId/report', ensureAuthenticated, async (req, res) => {
                 reportingUsername: req.user.username, reason, additionalComments
             }).save();
         }
+        if (wantsJson) {
+            return res.json({ success: true, reported: true, label: 'File Reported', message: 'Report submitted successfully.' });
+        }
         res.redirect(`/mods/${req.params.fileId}?reported=true`);
-    } catch (e) { res.status(500).send("Error."); }
+    } catch (e) {
+        if (wantsJson) return res.status(500).json({ success: false, message: 'Failed to submit report.' });
+        res.status(500).send("Error.");
+    }
 });
 
 // --- LIVE SUPPORT DASHBOARD ROUTE ---
@@ -15552,7 +16092,9 @@ app.post('/admin/mailbox/send', ensureSupportOrAdmin, async (req, res) => {
             let sendRes;
             if (targetUser) {
                 targetUser.verificationOtp = otp;
-                targetUser.verificationOtpExpires = new Date(Date.now() + 10 * 60 * 1000);
+                targetUser.otpExpires = new Date(Date.now() + 10 * 60 * 1000);
+                targetUser.lastVerificationEmailSentAt = new Date();
+                targetUser.lastEmailSentAt = new Date();
                 await targetUser.save();
                 sendRes = await sendVerificationEmail(targetUser, {
                     providerPreference: cleanProviderPref,
@@ -20303,33 +20845,121 @@ function getRepoBaseUrl(req) {
 // Redirect base paths to the actual index files
 app.get('/ios-repo', (req, res) => res.redirect('/ios-repo/Packages'));
 
+function sendLocalPublicFile(res, relPublicPath, contentType = 'image/png') {
+    const absPath = path.join(__dirname, 'public', relPublicPath.replace(/^\/+/, ''));
+    if (fs.existsSync(absPath)) {
+        res.set('Content-Type', contentType);
+        res.set('Cache-Control', 'public, max-age=86400');
+        return res.sendFile(absPath);
+    }
+    return res.status(404).send('Not found');
+}
 
-// ======== PERMANENT IMAGE REDIRECTS FOR ALL REPOS ========
-// Repo clients expect static URLs. We redirect these static URLs to the temporary B2 signed URLs.
-app.get('/api/icon/:id', async (req, res) => {
+async function streamImageResponse(res, imageUrlOrKey, fallbackRelPath = 'images/default-app-icon.png') {
     try {
-        const file = await File.findById(req.params.id);
-        if (!file) return res.redirect('/images/default-avatar.png');
-        const key = file.iconUrl || file.iconKey;
-        const signedUrl = await getSmartImageUrl(key);
-        res.redirect(signedUrl);
-    } catch (e) { res.redirect('/images/default-avatar.png'); }
+        if (!imageUrlOrKey) {
+            return sendLocalPublicFile(res, fallbackRelPath, 'image/png');
+        }
+        const resolved = await getSmartImageUrl(imageUrlOrKey);
+        if (!resolved) {
+            return sendLocalPublicFile(res, fallbackRelPath, 'image/png');
+        }
+        if (resolved.startsWith('/')) {
+            const cleanRel = resolved.split('?')[0].replace(/^\/+/, '');
+            const ext = path.extname(cleanRel).toLowerCase();
+            const mime = ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : (ext === '.webp' ? 'image/webp' : (ext === '.svg' ? 'image/svg+xml' : 'image/png'));
+            return sendLocalPublicFile(res, cleanRel, mime);
+        }
+        const upstream = await axios.get(resolved, { responseType: 'arraybuffer', timeout: 8000 });
+        const contentType = (upstream.headers && upstream.headers['content-type']) ? upstream.headers['content-type'] : 'image/png';
+        res.set({
+            'Content-Type': contentType,
+            'Cache-Control': 'public, max-age=86400',
+            'Access-Control-Allow-Origin': '*'
+        });
+        return res.send(Buffer.from(upstream.data));
+    } catch (e) {
+        return sendLocalPublicFile(res, fallbackRelPath, 'image/png');
+    }
+}
+
+// ======== DIRECT IMAGE ENDPOINTS FOR REPOS (Sileo / Zebra / F-Droid / Neo Store / Droid-ify) ========
+app.get(['/api/icon/:id', '/api/icon/:id.png', '/ios-repo/icons/:id', '/ios-repo/icons/:id.png'], async (req, res) => {
+    try {
+        const cleanId = String(req.params.id || '').replace(/\.(png|jpg|jpeg|webp)$/i, '');
+        if (!Types.ObjectId.isValid(cleanId)) {
+            return sendLocalPublicFile(res, 'images/icon-512x512.png', 'image/png');
+        }
+        const file = await File.findById(cleanId).select('iconUrl iconKey').lean();
+        if (!file) return sendLocalPublicFile(res, 'images/default-app-icon.png', 'image/png');
+        return streamImageResponse(res, file.iconUrl || file.iconKey, 'images/default-app-icon.png');
+    } catch (e) {
+        return sendLocalPublicFile(res, 'images/default-app-icon.png', 'image/png');
+    }
 });
 
-app.get('/api/screenshot/:id/:index', async (req, res) => {
+app.get([
+    '/api/screenshot/:id/:index',
+    '/api/screenshot/:id/:index.png',
+    '/ios-repo/screenshots/:id/:index',
+    '/ios-repo/screenshots/:id/:index.png'
+], async (req, res) => {
     try {
-        const file = await File.findById(req.params.id);
-        if (!file || !file.screenshotKeys || !file.screenshotKeys[req.params.index]) return res.status(404).send('Not found');
-        const key = file.screenshotKeys[req.params.index];
-        const signedUrl = await getSmartImageUrl(key);
-        res.redirect(signedUrl);
-    } catch (e) { res.status(404).send('Not found'); }
+        const cleanId = String(req.params.id || '').trim();
+        const idx = parseInt(String(req.params.index || '').replace(/\.(png|jpg|jpeg|webp)$/i, ''), 10);
+        if (!Types.ObjectId.isValid(cleanId) || isNaN(idx) || idx < 0) return res.status(404).send('Not found');
+        const file = await File.findById(cleanId).select('screenshotKeys screenshotUrls').lean();
+        const key = (file && file.screenshotKeys && file.screenshotKeys[idx])
+            || (file && file.screenshotUrls && file.screenshotUrls[idx]);
+        if (!key) return res.status(404).send('Not found');
+        return streamImageResponse(res, key, 'images/default-app-icon.png');
+    } catch (e) {
+        return res.status(404).send('Not found');
+    }
 });
 
-// Catch-all Repo Logos (Clients request these specific paths blindly)
-app.get('/fdroid/repo/icon-512x512.png', (req, res) => res.redirect('/images/icon-512x512.png'));
-app.get('/ios-repo/CydiaIcon.png', (req, res) => res.redirect('/images/icon-512x512.png'));
-app.get('/ios-repo/Icon.png', (req, res) => res.redirect('/images/icon-512x512.png'));
+// Repo Icons (Serve direct PNG bytes so APT/Sileo/Zebra/F-Droid never reject redirects)
+app.get(['/fdroid/repo/icon-512x512.png', '/repo/icon-512x512.png', '/ios-repo/CydiaIcon.png', '/ios-repo/Icon.png'], (req, res) => {
+    return sendLocalPublicFile(res, 'images/icon-512x512.png', 'image/png');
+});
+
+// Direct DEB download route for Sileo / Zebra / Cydia APT clients (bypasses HTML /leave gateway)
+app.get(['/ios-repo/download/:id', '/ios-repo/download/:id.deb'], async (req, res) => {
+    try {
+        const cleanId = String(req.params.id || '').replace(/\.deb$/i, '').trim();
+        if (!Types.ObjectId.isValid(cleanId)) return res.status(404).send('Package not found');
+        const file = await File.findById(cleanId).lean();
+        if (!file || file.status !== 'live' || file.isDmcaHidden) return res.status(404).send('Package not available');
+
+        const reqArch = typeof req.query.arch === 'string' ? req.query.arch.trim().toLowerCase() : '';
+        const debBuild = (reqArch && Array.isArray(file.debArchBuilds))
+            ? file.debArchBuilds.find(b => b && String(b.arch || '').toLowerCase() === reqArch)
+            : null;
+        const target = debBuild || file;
+
+        if (target.externalDownloadUrl && String(target.externalDownloadUrl).trim()) {
+            return res.redirect(target.externalDownloadUrl);
+        }
+        if (target.directDownloadUrl && String(target.directDownloadUrl).trim() && (!target.fileKey || target.fileKey === 'external-link')) {
+            return res.redirect(target.directDownloadUrl);
+        }
+        const key = target.fileKey || target.fileUrl;
+        if (key && key !== 'external-link') {
+            const filename = target.originalFilename || file.originalApkName || file.originalFilename || `${slugify(file.name)}.deb`;
+            const command = new GetObjectCommand({
+                Bucket: process.env.B2_BUCKET_NAME,
+                Key: key,
+                ResponseContentDisposition: `attachment; filename="${filename}"`
+            });
+            const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
+            return res.redirect(signedUrl);
+        }
+        return res.status(404).send('Package binary not found');
+    } catch (e) {
+        console.error('[iOS Repo Download Error]:', e.message);
+        return res.status(500).send('Error resolving package binary');
+    }
+});
 
 
 // -----------------------------------------------
@@ -20390,7 +21020,7 @@ async function generateIosPackages(req) {
                 });
             }
             for (const b of repoEntries) {
-                const buildUrl = b.externalDownloadUrl || (b.fileKey ? `${repoBaseUrl}/download-file/${mod._id}${b._isPrimary ? '' : `?arch=${encodeURIComponent(b.arch)}`}` : null);
+                const buildUrl = b.externalDownloadUrl || (b.fileKey ? `${repoBaseUrl}/ios-repo/download/${mod._id}.deb${b._isPrimary ? '' : `?arch=${encodeURIComponent(b.arch)}`}` : null);
                 if (!buildUrl) continue;
                 const aptArch = toAptArch(b.arch, b.arch === 'arm64e');
                 const envSuffix = toArchEnvSuffix(b.arch);
@@ -20403,8 +21033,8 @@ async function generateIosPackages(req) {
                 packagesText += `Author: ${mod.uploader}\n`;
                 packagesText += `Section: Tweaks\n`;
                 packagesText += `Description: [${envSuffix}] ${cleanDesc}...\n`;
-                packagesText += `Icon: ${repoBaseUrl}/api/icon/${mod._id}\n`;
-                packagesText += `Depiction: ${repoBaseUrl}/${mod.category}/${mod.slug || mod._id}\n`;
+                packagesText += `Icon: ${repoBaseUrl}/ios-repo/icons/${mod._id}.png\n`;
+                packagesText += `Depiction: ${repoBaseUrl}/ios-repo/zebra-depiction/${mod._id}\n`;
                 packagesText += `SileoDepiction: ${repoBaseUrl}/ios-repo/depiction/${mod._id}.json\n`;
                 packagesText += `Filename: ${buildUrl}\n`;
                 packagesText += `Size: ${b.fileSize || mod.fileSize || 1024}\n\n`;
@@ -20412,7 +21042,7 @@ async function generateIosPackages(req) {
             continue;
         }
 
-        const downloadUrl = mod.externalDownloadUrl || (mod.fileKey ? `${repoBaseUrl}/download-file/${mod._id}` : null);
+        const downloadUrl = mod.externalDownloadUrl || (mod.fileKey ? `${repoBaseUrl}/ios-repo/download/${mod._id}.deb` : null);
         if (!downloadUrl) continue;
 
         let aptArch = toAptArch(effectivePrimaryArch, mod.isRootHideCompatible);
@@ -20429,9 +21059,8 @@ async function generateIosPackages(req) {
         packagesText += `Author: ${mod.uploader}\n`;
         packagesText += `Section: Tweaks\n`;
         packagesText += `Description: [${singleEnvSuffix}] ${cleanDesc}...\n`;
-        packagesText += `Icon: ${repoBaseUrl}/api/icon/${mod._id}\n`;
-        // Point depictions to the specific version ID
-        packagesText += `Depiction: ${repoBaseUrl}/${mod.category}/${mod.slug || mod._id}\n`;
+        packagesText += `Icon: ${repoBaseUrl}/ios-repo/icons/${mod._id}.png\n`;
+        packagesText += `Depiction: ${repoBaseUrl}/ios-repo/zebra-depiction/${mod._id}\n`;
         packagesText += `SileoDepiction: ${repoBaseUrl}/ios-repo/depiction/${mod._id}.json\n`;
         packagesText += `Filename: ${downloadUrl}\n`;
         packagesText += `Size: ${mod.fileSize || 1024}\n\n`;
@@ -20440,26 +21069,34 @@ async function generateIosPackages(req) {
 }
 
 app.get('/ios-repo/Release', (req, res) => {
-    const releaseText = `Origin: GPL Mods\nLabel: GPL Mods\nSuite: stable\nVersion: 1.0\nCodename: ios\nArchitectures: iphoneos-arm iphoneos-arm64 iphoneos-arm64e\nComponents: main\nDescription: 100% Safe & Working Mods For All Your Devices!\nIcon: ${getRepoBaseUrl(req)}/images/icon-512x512.png\n`;
-    res.set('Content-Type', 'text/plain');
+    const releaseText = `Origin: GPL Mods\nLabel: GPL Mods\nSuite: stable\nVersion: 1.0\nCodename: ios\nArchitectures: iphoneos-arm iphoneos-arm64 iphoneos-arm64e\nComponents: main\nDescription: 100% Safe & Working Mods For All Your Devices!\nIcon: ${getRepoBaseUrl(req)}/ios-repo/CydiaIcon.png\n`;
+    res.set('Content-Type', 'text/plain; charset=utf-8');
     res.send(releaseText);
 });
 
 app.get('/ios-repo/Packages', async (req, res) => {
     try {
         const packagesText = await generateIosPackages(req);
-        res.set('Content-Type', 'text/plain');
+        res.set('Content-Type', 'text/plain; charset=utf-8');
         res.send(packagesText);
     } catch (e) { res.status(500).send("Error generating Packages file."); }
 });
 
-app.get('/ios-repo/Packages.bz2', async (req, res) => {
+app.get('/ios-repo/Packages.gz', async (req, res) => {
     try {
         const packagesText = await generateIosPackages(req);
-        res.set('Content-Type', 'application/x-bzip2');
-        res.set('Content-Disposition', 'attachment; filename="Packages.bz2"');
-        res.send(packagesText);
-    } catch (e) { res.status(500).send("Error generating Packages.bz2 file."); }
+        const gz = zlib.gzipSync(Buffer.from(packagesText, 'utf8'));
+        res.set({
+            'Content-Type': 'application/x-gzip',
+            'Content-Disposition': 'attachment; filename="Packages.gz"'
+        });
+        res.send(gz);
+    } catch (e) { res.status(500).send("Error generating Packages.gz file."); }
+});
+
+app.get('/ios-repo/Packages.bz2', (req, res) => {
+    // APT clients fall back cleanly to Packages.gz / Packages on 404 instead of failing to parse non-bzip2 bytes
+    return res.status(404).send('Use Packages.gz or Packages');
 });
 
 app.get('/ios-repo/sileo-info.json', async (req, res) => {
@@ -20496,26 +21133,36 @@ app.get('/ios-repo/sileo-info.json', async (req, res) => {
         // --- FEATURED BANNERS ---
         if (featuredMods.length > 0) {
             const banners = featuredMods.map(mod => ({
-                url: `depiction-${mod._id}`, // Special Sileo internal link format
+                url: `${repoBaseUrl}/ios-repo/depiction/${mod._id}.json`,
                 title: mod.name,
-                // We use the first screenshot as the banner background, fallback to icon
-                url2: (mod.screenshotKeys && mod.screenshotKeys.length > 0) ? `${repoBaseUrl}/api/screenshot/${mod._id}/0` : `${repoBaseUrl}/api/icon/${mod._id}`,
+                url2: (mod.screenshotKeys && mod.screenshotKeys.length > 0) ? `${repoBaseUrl}/ios-repo/screenshots/${mod._id}/0.png` : `${repoBaseUrl}/ios-repo/icons/${mod._id}.png`,
                 hideShadow: false
             }));
 
             sileoTabs.push({
                 class: "DepictionFeaturedView",
                 itemCornerRadius: 12,
-                itemSize: "{280, 140}", // Wide aspect ratio for banners
+                itemSize: "{280, 140}",
                 spacing: 16,
                 banners: banners
             });
         }
 
+        const resolvePrimaryPkgId = (mod) => {
+            const rawBase = (mod.iosPackageId && String(mod.iosPackageId).trim())
+                ? String(mod.iosPackageId).trim().toLowerCase().replace(/[^a-z0-9+.-]/g, '')
+                : `com.gplmods.${(mod.slug || mod.name).toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+            const archToken = (Array.isArray(mod.debArchBuilds) && mod.debArchBuilds.length > 0 && mod.debArchBuilds[0].arch)
+                ? mod.debArchBuilds[0].arch
+                : (mod.isRootHideCompatible ? 'arm64e' : (mod.primaryDebArch || (Array.isArray(mod.architectures) && mod.architectures[0]) || 'arm64'));
+            const suffix = archToken === 'arm64e' ? 'arm64e-roothide' : (archToken === 'arm' ? 'arm-rootful' : 'arm64-rootless');
+            return `${rawBase}.${suffix}`;
+        };
+
         // --- HOT RIGHT NOW ---
         if (hotMods.length > 0) {
             sileoTabs.push({ class: "DepictionHeaderView", title: "Hot Right Now" });
-            const hotPackages = hotMods.map(mod => `com.gplmods.${(mod.slug || mod.name).toLowerCase().replace(/[^a-z0-9]/g, '')}`);
+            const hotPackages = hotMods.map(resolvePrimaryPkgId);
             sileoTabs.push({
                 class: "DepictionPackageListView",
                 packages: hotPackages
@@ -20525,7 +21172,7 @@ app.get('/ios-repo/sileo-info.json', async (req, res) => {
         // --- RECENTLY UPDATED ---
         if (newMods.length > 0) {
             sileoTabs.push({ class: "DepictionHeaderView", title: "Recently Updated" });
-            const newPackages = newMods.map(mod => `com.gplmods.${(mod.slug || mod.name).toLowerCase().replace(/[^a-z0-9]/g, '')}`);
+            const newPackages = newMods.map(resolvePrimaryPkgId);
             sileoTabs.push({
                 class: "DepictionPackageListView",
                 packages: newPackages
@@ -20551,10 +21198,10 @@ app.get('/ios-repo/sileo-info.json', async (req, res) => {
 
         res.json({
             name: "GPL Mods",
-            icon: `${repoBaseUrl}/images/icon-512x512.png`,
+            icon: `${repoBaseUrl}/ios-repo/CydiaIcon.png`,
             description: "100% Safe & Working Mods For All Your Devices!",
             tintColor: "#FFD700",
-            headerImage: `${repoBaseUrl}/images/icon-512x512.png`,
+            headerImage: `${repoBaseUrl}/ios-repo/CydiaIcon.png`,
             authentication_banner: {
                 message: "Support us by upgrading to Premium!",
                 button: "Go Premium"
@@ -20594,7 +21241,7 @@ app.get('/ios-repo/depiction/:id.json', async (req, res) => {
         let screenshots = [];
         if (mod.screenshotKeys && mod.screenshotKeys.length > 0) {
             screenshots = mod.screenshotKeys.map((_, index) => {
-                return { url: `${repoBaseUrl}/api/screenshot/${mod._id}/${index}`, accessibilityText: "Screenshot" };
+                return { url: `${repoBaseUrl}/ios-repo/screenshots/${mod._id}/${index}.png`, accessibilityText: `Screenshot ${index + 1}` };
             });
         }
 
@@ -20655,17 +21302,120 @@ app.get('/ios-repo/depiction/:id.json', async (req, res) => {
             { class: "DepictionButtonView", text: "View on GPL Mods", action: `${repoBaseUrl}/ios-jailbroken/${mod.slug || mod._id}`, tintColor: "#FFD700" }
         );
 
+        const iconImgUrl = `${repoBaseUrl}/ios-repo/icons/${mod._id}.png`;
+        const headerImgUrl = (mod.screenshotKeys && mod.screenshotKeys.length > 0)
+            ? `${repoBaseUrl}/ios-repo/screenshots/${mod._id}/0.png`
+            : iconImgUrl;
+
         res.json({
             minVersion: "0.1",
             class: "DepictionTabView",
             tintColor: "#FFD700",
-            headerImage: `${repoBaseUrl}/images/icon-512x512.png`,
+            headerImage: headerImgUrl,
             tabs: [
                 { tabname: "Details", class: "DepictionStackView", views: detailsViews },
                 { tabname: "Changelog", class: "DepictionStackView", views: [{ class: "DepictionMarkdownView", markdown: `**Version ${mod.version}**\n\n${cleanWhatsNew}` }] }
             ]
         });
     } catch (e) { res.status(500).json({}); }
+});
+
+// Clean native mobile Depiction HTML specifically for Zebra (renders icon + screenshots + details without full website chrome)
+app.get('/ios-repo/zebra-depiction/:id', async (req, res) => {
+    try {
+        const mod = await File.findById(req.params.id).lean();
+        if (!mod) return res.status(404).send('<h3>Tweak not found</h3>');
+        const repoBaseUrl = getRepoBaseUrl(req);
+        const themeHdr = String(req.headers['theme'] || 'Dark').toLowerCase();
+        const isPureBlack = themeHdr.includes('pure');
+        const isLight = themeHdr.includes('light');
+        const bg = isLight ? '#F7F7F5' : (isPureBlack ? '#000000' : '#111216');
+        const cardBg = isLight ? '#FFFFFF' : (isPureBlack ? '#0E0E10' : '#1A1C23');
+        const text = isLight ? '#171717' : '#F4F4F5';
+        const sub = isLight ? '#555555' : '#A1A1AA';
+        const border = isLight ? '#E2E2DF' : '#27272F';
+        const accent = isLight ? '#B8860B' : '#FFD700';
+
+        const iconSrc = `${repoBaseUrl}/ios-repo/icons/${mod._id}.png`;
+        const shotUrls = (mod.screenshotKeys || []).map((_, i) => `${repoBaseUrl}/ios-repo/screenshots/${mod._id}/${i}.png`);
+        const esc = (s) => String(s || '').replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
+        const cleanDesc = esc((mod.modDescription || 'No description provided.').replace(/<[^>]*>?/gm, '').trim()).replace(/\n/g, '<br>');
+        const cleanFeatures = esc((mod.modFeatures || '').replace(/<[^>]*>?/gm, '').trim()).replace(/\n/g, '<br>');
+        const cleanWhatsNew = esc((mod.whatsNew || 'Latest tweak release.').replace(/<[^>]*>?/gm, '').trim()).replace(/\n/g, '<br>');
+        const cleanImportant = esc((mod.importantNote || '').replace(/<[^>]*>?/gm, '').trim()).replace(/\n/g, '<br>');
+
+        const archTags = [];
+        if (Array.isArray(mod.debArchBuilds) && mod.debArchBuilds.length > 0) {
+            mod.debArchBuilds.forEach(b => {
+                if (b && b.arch === 'arm') archTags.push('arm (Rootful)');
+                if (b && b.arch === 'arm64') archTags.push('arm64 (Rootless)');
+                if (b && b.arch === 'arm64e') archTags.push('arm64e (RootHide)');
+            });
+        } else {
+            const rawArches = Array.isArray(mod.architectures) ? mod.architectures : [];
+            if (rawArches.includes('arm')) archTags.push('arm (Rootful)');
+            if (rawArches.includes('arm64')) archTags.push('arm64 (Rootless)');
+            if (rawArches.includes('arm64e') || mod.isRootHideCompatible) archTags.push('arm64e (RootHide)');
+            if (archTags.length === 0) archTags.push('arm64 (Rootless)');
+        }
+
+        const shotsHtml = shotUrls.length > 0
+            ? `<div class="card"><h3>Screenshots</h3><div class="shots">${shotUrls.map(u => `<img src="${u}" alt="Screenshot" loading="lazy">`).join('')}</div></div>`
+            : '';
+
+        res.set('Content-Type', 'text/html; charset=utf-8');
+        res.send(`<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>${esc(mod.name)} - GPL Mods</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:14px;background:${bg};color:${text};font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;line-height:1.5}
+.hero{display:flex;align-items:center;gap:14px;background:${cardBg};border:1px solid ${border};border-radius:16px;padding:14px;margin-bottom:12px}
+.hero img{width:64px;height:64px;border-radius:15px;object-fit:cover;flex-shrink:0;border:1px solid ${border}}
+.hero h1{margin:0 0 4px 0;font-size:1.15rem;line-height:1.25}
+.meta{font-size:0.82rem;color:${sub}}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.badge{font-size:0.72rem;font-weight:700;padding:3px 9px;border-radius:999px;background:rgba(255,215,0,0.14);color:${accent};border:1px solid ${accent}}
+.card{background:${cardBg};border:1px solid ${border};border-radius:16px;padding:14px;margin-bottom:12px}
+.card h3{margin:0 0 10px 0;font-size:0.95rem;color:${accent};text-transform:uppercase;letter-spacing:0.04em}
+.shots{display:flex;gap:10px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding-bottom:6px}
+.shots img{height:240px;width:auto;border-radius:12px;border:1px solid ${border};object-fit:contain;flex-shrink:0}
+.note{background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.35);border-radius:12px;padding:12px;margin-bottom:12px;font-size:0.88rem}
+.row{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid ${border};font-size:0.86rem}
+.row:last-child{border-bottom:none}
+.btn{display:block;text-align:center;padding:12px;border-radius:12px;background:${accent};color:#111;font-weight:800;text-decoration:none;margin-top:8px}
+</style>
+</head>
+<body>
+<div class="hero">
+  <img src="${iconSrc}" alt="${esc(mod.name)} icon">
+  <div>
+    <h1>${esc(mod.name)}</h1>
+    <div class="meta">v${esc(mod.version || '1.0')} &bull; ${esc(mod.developer || mod.uploader || 'GPL Mods')} &bull; &#9733; ${Number(mod.averageRating || 5).toFixed(1)}</div>
+    <div class="badges">${archTags.map(t => `<span class="badge">${esc(t)}</span>`).join('')}</div>
+  </div>
+</div>
+${cleanImportant ? `<div class="note"><strong>Important Note:</strong><br>${cleanImportant}</div>` : ''}
+${shotsHtml}
+<div class="card"><h3>Description</h3><div>${cleanDesc}</div></div>
+${cleanFeatures ? `<div class="card"><h3>Tweak Features</h3><div>${cleanFeatures}</div></div>` : ''}
+<div class="card"><h3>What's New (v${esc(mod.version || '1.0')})</h3><div>${cleanWhatsNew}</div></div>
+<div class="card">
+  <h3>Package Info</h3>
+  <div class="row"><span>Uploader</span><strong>${esc(mod.uploader || 'GPL Mods')}</strong></div>
+  <div class="row"><span>Requires</span><strong>${esc(mod.minOsVersion || 'iOS 13.0+')}</strong></div>
+  <div class="row"><span>Downloads</span><strong>${Number(mod.downloads || 0).toLocaleString()}</strong></div>
+</div>
+<a class="btn" href="${repoBaseUrl}/mods/${mod.category}/${esc(mod.slug || mod._id)}">Open Full Page on GPL Mods</a>
+</body>
+</html>`);
+    } catch (e) {
+        console.error('[Zebra Depiction Error]:', e);
+        return res.status(500).send('Failed to load depiction');
+    }
 });
 
 // -----------------------------------------------
@@ -20884,6 +21634,17 @@ async function getOrBuildFDroidRepoData(req) {
 
     const repoTimestamp = now;
 
+    const repoIconPath = path.join(__dirname, 'public', 'images', 'icon-512x512.png');
+    let repoIconSha256 = 'c5f30a595e6c4a3cb4ff4d4afc1ecd3c7115a991a777c8ba79d5653d52ef6b0b';
+    let repoIconSize = 163328;
+    try {
+        if (fs.existsSync(repoIconPath)) {
+            const iconBuf = fs.readFileSync(repoIconPath);
+            repoIconSha256 = crypto.createHash('sha256').update(iconBuf).digest('hex');
+            repoIconSize = iconBuf.length;
+        }
+    } catch (e) {}
+
     // 1. Build Index V2 (Official modern F-Droid v2 format for Neo Store, Droid-ify, and modern F-Droid)
     const indexV2Obj = {
         repo: {
@@ -20893,8 +21654,8 @@ async function getOrBuildFDroidRepoData(req) {
             icon: {
                 "en-US": {
                     name: "/icons/icon-512x512.png",
-                    sha256: "c5f30a595e6c4a3cb4ff4d4afc1ecd3c7115a991a777c8ba79d5653d52ef6b0b",
-                    size: 163328
+                    sha256: repoIconSha256,
+                    size: repoIconSize
                 }
             },
             mirrors: [
@@ -20903,6 +21664,12 @@ async function getOrBuildFDroidRepoData(req) {
                     url: `${repoBaseUrl}/fdroid/repo`
                 }
             ],
+            categories: {
+                Mods: { name: { "en-US": "Mods" } },
+                Games: { name: { "en-US": "Games" } },
+                Apps: { name: { "en-US": "Apps" } },
+                Tools: { name: { "en-US": "Tools" } }
+            },
             timestamp: repoTimestamp,
             version: 30000
         },
@@ -21291,64 +22058,59 @@ app.get(['/fdroid/repo/icon-512x512.png', '/repo/icon-512x512.png', '/fdroid/rep
     res.redirect('/images/icon-512x512.png');
 });
 
-// 10. Relative Icon path resolver for clients looking in /icons/:id, /repo/icons/:id, etc.
+// 10. Relative Icon path resolver for clients looking in /icons/:id, /repo/icons/:id, /fdroid/repo/icons-320/:id, etc.
 app.get([
     '/fdroid/repo/icons/:iconPath',
+    '/fdroid/repo/icons-:density/:iconPath',
     '/repo/icons/:iconPath',
+    '/repo/icons-:density/:iconPath',
     '/icons/:iconPath',
     '/fdroid/repo/api/icon/:iconPath',
-    '/repo/api/icon/:iconPath',
-    '/api/icon/:iconPath'
+    '/repo/api/icon/:iconPath'
 ], async (req, res) => {
     try {
-        const iconParam = String(req.params.iconPath || '').replace(/\.(png|jpg|webp)$/i, '');
+        const iconParam = String(req.params.iconPath || '').replace(/\.(png|jpg|webp|jpeg)$/i, '');
         if (iconParam === 'icon-512x512' || iconParam === 'icon') {
-            return res.redirect('/images/icon-512x512.png');
+            return sendLocalPublicFile(res, 'images/icon-512x512.png', 'image/png');
         }
         if (Types.ObjectId.isValid(iconParam)) {
-            const file = await File.findById(iconParam);
+            const file = await File.findById(iconParam).select('iconUrl iconKey').lean();
             if (file) {
-                const key = file.iconUrl || file.iconKey;
-                const signedUrl = await getSmartImageUrl(key);
-                return res.redirect(signedUrl);
+                return streamImageResponse(res, file.iconUrl || file.iconKey, 'images/default-app-icon.png');
             }
         }
-        // Try finding by package bundle id or slug
         const cleanSlug = iconParam.replace(/^com\.gplmods\./i, '').toLowerCase().replace(/[^a-z0-9]/g, '');
-        const allAndroidMods = await File.find({ category: 'android' });
+        const allAndroidMods = await File.find({ category: 'android' }).select('slug name iconUrl iconKey').lean();
         const matched = allAndroidMods.find(m => {
             const s = (m.slug || m.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
             return s === cleanSlug;
         });
         if (matched) {
-            const key = matched.iconUrl || matched.iconKey;
-            const signedUrl = await getSmartImageUrl(key);
-            return res.redirect(signedUrl);
+            return streamImageResponse(res, matched.iconUrl || matched.iconKey, 'images/default-app-icon.png');
         }
-        return res.redirect('/images/default-avatar.png');
+        return sendLocalPublicFile(res, 'images/default-app-icon.png', 'image/png');
     } catch (e) {
-        return res.redirect('/images/default-avatar.png');
+        return sendLocalPublicFile(res, 'images/default-app-icon.png', 'image/png');
     }
 });
 
-// 10b. Screenshots resolver for F-Droid clients (/screenshots/:id/:index and /api/screenshot/:id/:index)
+// 10b. Screenshots resolver for F-Droid / Neo Store / Droid-ify clients
 app.get([
     '/fdroid/repo/screenshots/:id/:index',
     '/repo/screenshots/:id/:index',
     '/screenshots/:id/:index',
     '/fdroid/repo/api/screenshot/:id/:index',
-    '/repo/api/screenshot/:id/:index',
-    '/api/screenshot/:id/:index'
+    '/repo/api/screenshot/:id/:index'
 ], async (req, res) => {
     try {
         const cleanId = req.params.id;
-        const cleanIndex = parseInt(String(req.params.index).replace(/\.(png|jpg|webp)$/i, ''), 10);
-        if (Types.ObjectId.isValid(cleanId) && !isNaN(cleanIndex)) {
-            const file = await File.findById(cleanId);
-            if (file && file.screenshotKeys && file.screenshotKeys[cleanIndex]) {
-                const key = file.screenshotKeys[cleanIndex];
-                const signedUrl = await getSmartImageUrl(key);
-                return res.redirect(signedUrl);
+        const cleanIndex = parseInt(String(req.params.index).replace(/\.(png|jpg|webp|jpeg)$/i, ''), 10);
+        if (Types.ObjectId.isValid(cleanId) && !isNaN(cleanIndex) && cleanIndex >= 0) {
+            const file = await File.findById(cleanId).select('screenshotKeys screenshotUrls').lean();
+            const key = (file && file.screenshotKeys && file.screenshotKeys[cleanIndex])
+                || (file && file.screenshotUrls && file.screenshotUrls[cleanIndex]);
+            if (key) {
+                return streamImageResponse(res, key, 'images/default-app-icon.png');
             }
         }
         return res.status(404).send('Screenshot not found');
@@ -21357,11 +22119,10 @@ app.get([
     }
 });
 
-// 11. Direct APK Download Resolver (Handles /fdroid/repo/:apkFile and /repo/:apkFile)
+// 11. Direct APK Download Resolver (Handles /fdroid/repo/:apkFile and /repo/:apkFile directly without /leave HTML wrapper)
 app.get(['/fdroid/repo/:apkFile', '/repo/:apkFile', '/fdroid/repo/download/:apkFile', '/repo/download/:apkFile'], async (req, res, next) => {
     try {
         const rawParam = req.params.apkFile;
-        // Ignore JSON/XML/JAR index endpoints so they continue to their dedicated handlers
         if (/^(entry|index(-v[12])?)\.(json|jar|xml)$/i.test(rawParam)) {
             return next();
         }
@@ -21369,48 +22130,56 @@ app.get(['/fdroid/repo/:apkFile', '/repo/:apkFile', '/fdroid/repo/download/:apkF
             return next();
         }
 
-        const cleanParam = rawParam.replace(/\.apk$/i, '').trim();
+        const serveDirectModApk = async (fileDoc) => {
+            if (fileDoc.externalDownloadUrl && String(fileDoc.externalDownloadUrl).trim()) {
+                return res.redirect(fileDoc.externalDownloadUrl);
+            }
+            if (fileDoc.directDownloadUrl && String(fileDoc.directDownloadUrl).trim() && (!fileDoc.fileKey || fileDoc.fileKey === 'external-link')) {
+                return res.redirect(fileDoc.directDownloadUrl);
+            }
+            const key = fileDoc.fileKey || fileDoc.fileUrl;
+            if (key && key !== 'external-link') {
+                const fname = fileDoc.originalFilename || fileDoc.originalApkName || `${slugify(fileDoc.name)}.apk`;
+                const command = new GetObjectCommand({
+                    Bucket: process.env.B2_BUCKET_NAME,
+                    Key: key,
+                    ResponseContentDisposition: `attachment; filename="${fname}"`
+                });
+                const signedUrl = await getSignedUrl(s3Client, command, { expiresIn: 300 });
+                return res.redirect(signedUrl);
+            }
+            return res.status(404).send('APK binary not available.');
+        };
 
-        // 1. Try finding by MongoDB ObjectId
+        const cleanParam = rawParam.replace(/\.apk$/i, '').trim();
         const hexIdMatch = cleanParam.match(/[a-f0-9]{24}/i);
         if (hexIdMatch && Types.ObjectId.isValid(hexIdMatch[0])) {
-            const file = await File.findById(hexIdMatch[0]);
-            if (file) {
-                if (file.externalDownloadUrl) return res.redirect(file.externalDownloadUrl);
-                return res.redirect(`/download-file/${file._id}`);
-            }
+            const file = await File.findById(hexIdMatch[0]).lean();
+            if (file) return serveDirectModApk(file);
         }
 
-        // 2. Try finding by 64-character SHA-256 / virusTotalId
         if (/^[a-f0-9]{64}$/i.test(cleanParam)) {
             const fileByHash = await File.findOne({
                 category: 'android',
                 status: 'live',
                 virusTotalId: cleanParam.toLowerCase()
-            });
-            if (fileByHash) {
-                if (fileByHash.externalDownloadUrl) return res.redirect(fileByHash.externalDownloadUrl);
-                return res.redirect(`/download-file/${fileByHash._id}`);
-            }
+            }).lean();
+            if (fileByHash) return serveDirectModApk(fileByHash);
         }
 
-        // 3. Try finding by package name / slug / name
         const cleanSlug = cleanParam
             .replace(/^com\.gplmods\./i, '')
-            .replace(/_\d+$/, '') // Remove trailing version code e.g. _8011100
+            .replace(/_\d+$/, '')
             .toLowerCase()
             .replace(/[^a-z0-9]/g, '');
 
-        const allMods = await File.find({ category: 'android', status: 'live' });
+        const allMods = await File.find({ category: 'android', status: 'live' }).lean();
         const matched = allMods.find(m => {
             const s = (m.slug || m.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
             return s === cleanSlug;
         });
 
-        if (matched) {
-            if (matched.externalDownloadUrl) return res.redirect(matched.externalDownloadUrl);
-            return res.redirect(`/download-file/${matched._id}`);
-        }
+        if (matched) return serveDirectModApk(matched);
 
         return res.status(404).send('APK mod not found in repository.');
     } catch (e) {
@@ -24787,6 +25556,63 @@ cron.schedule('0 */4 * * *', async () => {
         await syncAllPublicUrlsForIndexing(baseUrl, File, { googleLimit: 40 });
     } catch (idxCronErr) {
         console.warn('[Global Indexing Cron] Periodic sync failed:', idxCronErr.message);
+    }
+});
+
+// --- ONE-TIME 30-MINUTE AUTOMATIC VERIFICATION FINAL REMINDER CRON ---
+let autoVerifyCronBusy = false;
+cron.schedule('* * * * *', async () => {
+    if (autoVerifyCronBusy || mongoose.connection.readyState !== 1) return;
+    autoVerifyCronBusy = true;
+    try {
+        const nowMs = Date.now();
+        const thirtyMinsAgo = new Date(nowMs - AUTO_VERIFY_RETRY_DELAY_MS);
+        const twentyFourHoursAgo = new Date(nowMs - 24 * 60 * 60 * 1000);
+
+        const candidates = await User.find({
+            isVerified: false,
+            autoVerifyRetrySent: { $ne: true },
+            verificationOtp: { $exists: true, $ne: null },
+            $or: [
+                { lastVerificationEmailSentAt: { $lte: thirtyMinsAgo, $gte: twentyFourHoursAgo } },
+                {
+                    $and: [
+                        { $or: [{ lastVerificationEmailSentAt: { $exists: false } }, { lastVerificationEmailSentAt: null }] },
+                        { createdAt: { $lte: thirtyMinsAgo, $gte: twentyFourHoursAgo } }
+                    ]
+                }
+            ]
+        }).select('_id').limit(20).lean();
+
+        for (const cand of candidates) {
+            const freshOtp = Math.floor(100000 + Math.random() * 900000).toString();
+            const claimed = await User.findOneAndUpdate(
+                {
+                    _id: cand._id,
+                    isVerified: false,
+                    autoVerifyRetrySent: { $ne: true }
+                },
+                {
+                    $set: {
+                        autoVerifyRetrySent: true,
+                        verificationOtp: freshOtp,
+                        otpExpires: new Date(Date.now() + 60 * 60 * 1000),
+                        lastVerificationEmailSentAt: new Date(),
+                        lastEmailSentAt: new Date()
+                    }
+                },
+                { new: true }
+            );
+            if (!claimed) continue;
+            await sendVerificationEmail(claimed, {
+                isFinalAutoRetry: true,
+                triggeredBy: 'registration-auto-retry-30m'
+            });
+        }
+    } catch (autoErr) {
+        console.warn('[Auto-Verify 30m Cron] Error:', autoErr.message);
+    } finally {
+        autoVerifyCronBusy = false;
     }
 });
 

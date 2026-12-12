@@ -17,38 +17,103 @@
 
         <div class="container" style="margin-top: 40px; margin-bottom: 60px;">
 
-            <div style="display: flex; justify-content: flex-end; align-items: center; margin-bottom: 30px;">
+            <div style="display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center; margin-bottom:26px;">
+                <div style="flex:1 1 240px; display:flex; align-items:center; gap:10px; background:var(--surface, var(--dark-gray)); border:1px solid var(--border-color, #333); border-radius:10px; padding:10px 14px;">
+                    <i class="fas fa-search" style="color: var(--gold);"></i>
+                    <input type="text" id="feedSearchInput" placeholder="Search new uploads by title or uploader..." style="width:100%; background:transparent; border:none; outline:none; color:var(--white); font-size:0.94rem; font-family:inherit;">
+                </div>
+                <div style="min-width:175px;">
+                    <select id="feedPlatformFilter" class="gpl-select" aria-label="Filter uploads by platform">
+                        <option value="all">All Platforms</option>
+                        <option value="android">Android</option>
+                        <option value="ios-jailed">iOS IPA</option>
+                        <option value="ios-jailbroken">iOS DEB</option>
+                        <option value="windows">Windows</option>
+                        <option value="wordpress">WordPress</option>
+                    </select>
+                </div>
                 <span style="color: var(--silver); font-weight: bold;">
                     <%= files.length %> New Uploads Today
                 </span>
             </div>
 
             <% if (files && files.length> 0) { %>
-                <!-- Reusing the standard universal mod grid layout -->
-                <section class="mod-grid">
+                <section class="mod-grid" id="feedModGrid">
                     <% files.forEach(file=> { %>
-                        <%- include('../partials/mod-card', { file: file, showUploaderInfo: true }) %>
-                            <% }) %>
+                        <div class="feed-card-wrap" data-name="<%= (file.name || '').toLowerCase() %>" data-uploader="<%= (file.uploader || '').toLowerCase() %>" data-category="<%= (file.category || '').toLowerCase() %>">
+                            <%- include('../partials/mod-card', { file: file, showUploaderInfo: true }) %>
+                        </div>
+                    <% }) %>
                 </section>
-                <% } else { %>
-                    <div
-                        style="text-align: center; padding: 60px 20px; background-color: var(--dark-gray); border-radius: 15px; border: 1px solid #333;">
-                        <!-- ======== CUSTOM LOTTIE EMPTY BOX ANIMATION (PLAY ONCE) ======== -->
-                        <lottie-player src="<%= cdnUrl %>/animations/box.json" background="transparent" speed="1"
-                            style="width: 120px; height: 120px; margin: 0 auto 15px auto; filter: drop-shadow(0 0 15px rgba(225, 225, 225, 0.5));"
-                            autoplay>
-                        </lottie-player>
-                        <!-- ========================================================== -->
-                        <h2 style="color: var(--white); margin-bottom: 10px;">No New Uploads Yet</h2>
-                        <p style="color: var(--silver); font-size: 1.1em;">Check back later! Our community is always
-                            working on new content.</p>
+            <% } else { %>
+                <div style="text-align: center; padding: 54px 20px; background-color: var(--surface, var(--dark-gray)); border-radius: 15px; border: 1px solid var(--border-color, #333);">
+                    <lottie-player src="<%= cdnUrl %>/animations/box.json" background="transparent" speed="1"
+                        style="width: 110px; height: 110px; margin: 0 auto 14px auto; filter: drop-shadow(0 0 15px var(--glow-gold, rgba(225, 225, 225, 0.35)));"
+                        autoplay>
+                    </lottie-player>
+                    <h2 style="color: var(--white); margin-bottom: 10px;">No New Uploads Yet</h2>
+                    <p style="color: var(--silver); font-size: 1.05em; margin-bottom: 20px;">
+                        There is no New Uploads update available yet for <%= typeof currentDateLabel !== 'undefined' ? currentDateLabel : new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) %>.
+                    </p>
+                    <div style="display:flex; flex-wrap:wrap; gap:12px; justify-content:center; align-items:center;">
+                        <% if (typeof mostRecentPrevious !== 'undefined' && mostRecentPrevious) { %>
+                            <button type="button" id="togglePrevUpdateBtn" class="btn"
+                                style="background: transparent; border: 1px solid var(--gold); color: var(--gold); padding: 11px 22px; border-radius: 25px; font-weight: 700; cursor: pointer;">
+                                <i class="fas fa-history" style="margin-right: 6px;"></i> View Most Recent Previous Update
+                            </button>
+                        <% } %>
                         <a href="/upload" class="btn"
-                            style="margin-top: 20px; display: inline-block; background: var(--gold); color: var(--black); padding: 12px 30px; border-radius: 25px; font-weight: bold; box-shadow: 0 0 15px var(--glow-gold);">Upload
-                            a Mod</a>
+                            style="display: inline-block; background: var(--gold); color: var(--black); padding: 11px 26px; border-radius: 25px; font-weight: bold; box-shadow: 0 0 15px var(--glow-gold);">Upload a Mod</a>
                     </div>
+                    <% if (typeof mostRecentPrevious !== 'undefined' && mostRecentPrevious) { %>
+                        <div id="prevUpdateContainer" style="display:none; max-width: 340px; margin: 26px auto 0 auto; text-align:left;">
+                            <div style="margin-bottom: 10px; color: var(--gold); font-size: 0.88rem; font-weight: 700; text-align: center;">
+                                <i class="fas fa-calendar-alt"></i> Published on <%= new Date(mostRecentPrevious.createdAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) %>
+                            </div>
+                            <%- include('../partials/mod-card', { file: mostRecentPrevious, showUploaderInfo: true }) %>
+                        </div>
                     <% } %>
+                </div>
+            <% } %>
         </div>
     </main>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            try {
+                const bell = document.getElementById('nav-bell-link');
+                const uid = (bell && bell.dataset.userId) ? bell.dataset.userId : 'guest';
+                const totalUploads = '<%= files ? files.length : 0 %>';
+                localStorage.setItem(`gplmods_notifications_${uid}_lastSeenUploads`, totalUploads);
+                if (typeof window.refreshNotificationBadge === 'function') window.refreshNotificationBadge();
+            } catch (e) {}
+
+            const btn = document.getElementById('togglePrevUpdateBtn');
+            const box = document.getElementById('prevUpdateContainer');
+            if (btn && box) {
+                btn.addEventListener('click', () => {
+                    const isHidden = box.style.display === 'none';
+                    box.style.display = isHidden ? 'block' : 'none';
+                    btn.innerHTML = isHidden
+                        ? '<i class="fas fa-eye-slash" style="margin-right: 6px;"></i> Hide Previous Update'
+                        : '<i class="fas fa-history" style="margin-right: 6px;"></i> View Most Recent Previous Update';
+                });
+            }
+
+            const s = document.getElementById('feedSearchInput');
+            const p = document.getElementById('feedPlatformFilter');
+            function filterFeed() {
+                const q = (s && s.value ? s.value : '').trim().toLowerCase();
+                const cat = (p && p.value) ? p.value : 'all';
+                document.querySelectorAll('#feedModGrid .feed-card-wrap').forEach(el => {
+                    const mText = !q || (el.dataset.name || '').includes(q) || (el.dataset.uploader || '').includes(q);
+                    const mCat = cat === 'all' || (el.dataset.category || '') === cat;
+                    el.style.display = (mText && mCat) ? '' : 'none';
+                });
+            }
+            if (s) s.addEventListener('input', filterFeed);
+            if (p) p.addEventListener('change', filterFeed);
+        });
+    </script>
     <%- include('../partials/popunder-ads') %>
         <%- include('../partials/video-ad-modal') %>
             <%- include('../partials/footer') %>

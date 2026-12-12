@@ -440,7 +440,7 @@
                                                             <% if (file.alternativeLinks &&
                                                                 file.alternativeLinks.length> 0) { %>
                                                                 <div class="mirrors-panel"
-                                                                    style="background-color: #222; border-radius: 10px; padding: 15px; margin-bottom: 20px; border: 1px solid #333; text-align: left;">
+                                                                    style="background-color: var(--surface-secondary, #222); border-radius: 10px; padding: 15px; margin-bottom: 20px; border: 1px solid var(--border-color, #333); text-align: left;">
                                                                     <span
                                                                         style="color: var(--silver); font-size: 0.85em; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; display: block; margin-bottom: 10px;">
                                                                         <i class="fas fa-link"
@@ -698,14 +698,14 @@
 
                                                                                         <% } else { %>
                                                                                             <div
-                                                                                                style="background-color: #1a1a1a; padding: 15px; border-radius: 8px; border: 1px dashed var(--gold); text-align: center; margin-top: 10px;">
+                                                                                                style="background-color: var(--surface-secondary, #1a1a1a); padding: 15px; border-radius: 8px; border: 1px dashed var(--gold); text-align: center; margin-top: 10px;">
                                                                                                 <i class="fas fa-crown"
                                                                                                     style="font-size: 1.5em; color: var(--gold); margin-bottom: 10px;"></i>
                                                                                                 <p
-                                                                                                    style="color: var(--white); font-weight: bold; font-size: 0.9em; margin-bottom: 5px;">
+                                                                                                    style="color: var(--text-primary, var(--white)); font-weight: bold; font-size: 0.9em; margin-bottom: 5px;">
                                                                                                     Premium Feature</p>
                                                                                                 <p
-                                                                                                    style="color: var(--silver); font-size: 0.8em; line-height: 1.4; margin-bottom: 15px;">
+                                                                                                    style="color: var(--text-secondary, var(--silver)); font-size: 0.8em; line-height: 1.4; margin-bottom: 15px;">
                                                                                                     Unlock 1-Click
                                                                                                     direct installations
                                                                                                     to
@@ -713,8 +713,7 @@
                                                                                                     TrollStore, and
                                                                                                     more!</p>
                                                                                                 <a href="/membership"
-                                                                                                    class="btn btn-primary ios-upgrade-cta"
-                                                                                                    style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 18px; font-size: 0.9em; width: 100%; border-radius: 10px; background: linear-gradient(135deg, var(--gold, #FFD700), #e5a900); color: #111111 !important; font-weight: 800; text-decoration: none; box-sizing: border-box; box-shadow: 0 4px 16px rgba(255, 215, 0, 0.3);">
+                                                                                                    class="btn btn-primary ios-upgrade-cta">
                                                                                                     <i class="fas fa-crown"></i> Upgrade to Premium
                                                                                                 </a>
                                                                                             </div>
@@ -786,10 +785,11 @@
                                                                                                 </form>
                                                                                                 <button type="button"
                                                                                                     id="reportModalBtn"
-                                                                                                    class="action-btn report-action">
-                                                                                                    <i
-                                                                                                        class="fas fa-flag"></i>
-                                                                                                    Report File
+                                                                                                    class="action-btn report-action<%= (typeof hasUserReported !== 'undefined' && hasUserReported) ? ' is-reported' : '' %>"
+                                                                                                    <%= (typeof hasUserReported !== 'undefined' && hasUserReported) ? 'disabled aria-disabled="true"' : '' %>
+                                                                                                    style="<%= (typeof hasUserReported !== 'undefined' && hasUserReported) ? 'border-color: var(--red, #e53935); background: rgba(229, 57, 53, 0.14); color: var(--red, #ff6b6b); opacity: 0.9; cursor: default;' : '' %>">
+                                                                                                    <i class="fas <%= (typeof hasUserReported !== 'undefined' && hasUserReported) ? 'fa-check-circle' : 'fa-flag' %>"></i>
+                                                                                                    <span class="btn-label"><%= (typeof hasUserReported !== 'undefined' && hasUserReported) ? 'File Reported' : 'Report File' %></span>
                                                                                                 </button>
                                                                                                 <% } else { %>
                                                                                                     <a href="/login"
@@ -1095,14 +1095,27 @@
                                                                                                                     &&
                                                                                                                     user.username.toLowerCase()===file.uploader.toLowerCase())
                                                                                                                     { %>
+                                                                                                                    <%
+                                                                                                                        const dlCat = String(file.category || '').toLowerCase();
+                                                                                                                        const dlUpdLabel = dlCat === 'android' ? 'Update APK'
+                                                                                                                            : (dlCat === 'ios-jailed' ? 'Update IPA'
+                                                                                                                            : (dlCat === 'ios-jailbroken' ? 'Update DEB'
+                                                                                                                            : (dlCat === 'wordpress' ? 'Update WP ZIP'
+                                                                                                                            : (dlCat === 'windows' ? 'Update App' : 'Update File'))));
+                                                                                                                    %>
                                                                                                                     <a href="/mods/<%= file._id %>/add-version"
                                                                                                                         class="action-btn update-action">
-                                                                                                                        <i
-                                                                                                                            class="fas fa-plus"></i>
-                                                                                                                        Add
-                                                                                                                        New
-                                                                                                                        Version
+                                                                                                                        <i class="fas fa-arrow-up"></i>
+                                                                                                                        <%= dlUpdLabel %>
                                                                                                                     </a>
+                                                                                                                    <% if (dlCat === 'ios-jailbroken') { %>
+                                                                                                                        <a href="/mods/<%= file._id %>/deb-builds"
+                                                                                                                            class="action-btn"
+                                                                                                                            style="border-color: #ff9800; color: #ff9800;">
+                                                                                                                            <i class="fas fa-microchip"></i>
+                                                                                                                            Manage DEB Builds
+                                                                                                                        </a>
+                                                                                                                    <% } %>
                                                                                                                     <% }
                                                                                                                         %>
                                                                                                                         <% if
@@ -1114,17 +1127,19 @@
                                                                                                                             %>
                                                                                                                             <form
                                                                                                                                 class="update-action"
+                                                                                                                                id="requestUpdateForm"
                                                                                                                                 action="/mods/<%= file._id %>/request-update"
                                                                                                                                 method="POST"
                                                                                                                                 style="margin: 0;">
                                                                                                                                 <button
                                                                                                                                     type="submit"
-                                                                                                                                    class="action-btn"
-                                                                                                                                    style="border-color: var(--blue); color: var(--blue);">
+                                                                                                                                    id="requestUpdateBtn"
+                                                                                                                                    class="action-btn<%= (typeof hasRequestedUpdate !== 'undefined' && hasRequestedUpdate) ? ' is-requested' : '' %>"
+                                                                                                                                    <%= (typeof hasRequestedUpdate !== 'undefined' && hasRequestedUpdate) ? 'disabled aria-disabled="true"' : '' %>
+                                                                                                                                    style="<%= (typeof hasRequestedUpdate !== 'undefined' && hasRequestedUpdate) ? 'border-color: var(--green, #2ecc71); background: rgba(46, 204, 113, 0.14); color: var(--green, #2ecc71); cursor: default;' : 'border-color: var(--blue); color: var(--blue);' %>">
                                                                                                                                     <i
-                                                                                                                                        class="fas fa-sync-alt"></i>
-                                                                                                                                    Request
-                                                                                                                                    Update
+                                                                                                                                        class="fas <%= (typeof hasRequestedUpdate !== 'undefined' && hasRequestedUpdate) ? 'fa-check-circle' : 'fa-sync-alt' %>"></i>
+                                                                                                                                    <span class="btn-label"><%= (typeof hasRequestedUpdate !== 'undefined' && hasRequestedUpdate) ? 'Update Requested' : 'Request Update' %></span>
                                                                                                                                 </button>
                                                                                                                             </form>
                                                                                                                             <% }
@@ -1168,7 +1183,7 @@
                                                                                                             }
                                                                                                             %>
                                                                                                             <span
-                                                                                                                style="background: #222; border: 1px solid #444; padding: 2px 8px; border-radius: 4px; font-size: 0.85em; color: var(--silver);">
+                                                                                                                style="background: var(--surface-secondary, #222); border: 1px solid var(--border-color, #444); padding: 2px 8px; border-radius: 4px; font-size: 0.85em; color: var(--text-secondary, var(--silver));">
                                                                                                                 <%= archBadgeLabel
                                                                                                                     %>
                                                                                                             </span>
@@ -1836,7 +1851,7 @@
                                                                 <td data-label="Min OS">
                                                                     <% if (version.minOsVersion) { %>
                                                                         <span
-                                                                            style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; color: #f1f5f9;">
+                                                                            style="display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; color: var(--text-primary, #f1f5f9);">
                                                                             <i class="fas fa-microchip"
                                                                                 style="font-size: 0.8rem; color: var(--gold, #ffd700);"></i>
                                                                             <%= version.minOsVersion %>
@@ -1994,13 +2009,49 @@
                                                                         <span
                                                                             style="color: var(--silver); font-size: 0.82rem;"><i
                                                                                 class="fas fa-robot"></i> Hidden</span>
-                                                                        <% } else { %>
-                                                                            <a href="<%= (typeof createSecuredDownloadLink === 'function') ? createSecuredDownloadLink(version._id) : ('/download-file/' + version._id) %>"
-                                                                                rel="nofollow"
-                                                                                style="color: var(--gold, #ffd700); font-weight: 600; text-decoration: none;">
-                                                                                <i class="fas fa-download"></i> Download
-                                                                            </a>
-                                                                            <% } %>
+                                                                    <% } else if (version.isMultiPart && Array.isArray(version.parts) && version.parts.length > 0) { %>
+                                                                        <a href="/mods/<%= version._id %>/parts"
+                                                                            rel="nofollow"
+                                                                            style="color: #60a5fa; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;">
+                                                                            <i class="fas fa-layer-group"></i> View Parts (<%= version.parts.length %>)
+                                                                        </a>
+                                                                    <% } else if (version.category === 'ios-jailbroken' && Array.isArray(version.debArchBuilds) && version.debArchBuilds.length > 0) {
+                                                                        const verArchLabels = { arm: 'arm (Rootful)', arm64: 'arm64 (Rootless)', arm64e: 'arm64e (RootHide)' };
+                                                                        const verArchColors = { arm: '#ffa726', arm64: '#38bdf8', arm64e: '#fb7185' };
+                                                                    %>
+                                                                        <div style="display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end;">
+                                                                            <% ['arm', 'arm64', 'arm64e'].forEach(aKey => {
+                                                                                const vBuild = version.debArchBuilds.find(b => b && b.arch === aKey);
+                                                                                if (!vBuild) return;
+                                                                                const hasVB2 = Boolean(vBuild.fileKey && vBuild.fileKey !== 'external-link');
+                                                                                const rawVExt = vBuild.externalDownloadUrl || vBuild.directDownloadUrl || '';
+                                                                                if (!hasVB2 && !rawVExt) return;
+                                                                                let vHref = '';
+                                                                                if (hasVB2 && !vBuild.externalDownloadUrl) {
+                                                                                    vHref = (typeof createSecuredDownloadLink === 'function')
+                                                                                        ? createSecuredDownloadLink(version._id, { arch: aKey })
+                                                                                        : `/download-file/${encodeURIComponent(String(version._id))}?arch=${encodeURIComponent(aKey)}`;
+                                                                                } else {
+                                                                                    let vTarget = rawVExt;
+                                                                                    if (showAds && linkvertiseEnabled && !isUploaderDistributor) vTarget = generateAdLink(rawVExt);
+                                                                                    vHref = (typeof createSecuredLeaveLink === 'function')
+                                                                                        ? createSecuredLeaveLink(vTarget, `${file.name} (${verArchLabels[aKey]})`, '')
+                                                                                        : `/leave?url=${encodeURIComponent(vTarget)}`;
+                                                                                }
+                                                                            %>
+                                                                                <a href="<%= vHref %>" rel="nofollow"
+                                                                                    style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 6px; font-size: 0.76rem; font-weight: 700; text-decoration: none; color: <%= verArchColors[aKey] %>; border: 1px solid <%= verArchColors[aKey] %>55; background: rgba(255,255,255,0.03);">
+                                                                                    <i class="fas fa-download"></i> <%= verArchLabels[aKey] %>
+                                                                                </a>
+                                                                            <% }); %>
+                                                                        </div>
+                                                                    <% } else { %>
+                                                                        <a href="<%= (typeof createSecuredDownloadLink === 'function') ? createSecuredDownloadLink(version._id) : ('/download-file/' + version._id) %>"
+                                                                            rel="nofollow"
+                                                                            style="color: var(--gold, #ffd700); font-weight: 600; text-decoration: none;">
+                                                                            <i class="fas fa-download"></i> Download
+                                                                        </a>
+                                                                    <% } %>
                                                                 </td>
                                                             </tr>
                                                             <% }) %>
@@ -2033,6 +2084,8 @@
                                                                 </div>
                                                             </div>
                                                         </div>
+                                                        <% } else if (typeof hasUserReviewed !== 'undefined' && hasUserReviewed) { %>
+                                                            <!-- Review already submitted: keep form hidden so user uses Edit / Delete on their review below -->
                                                         <% } else { %>
                                                             <div class="comment-form">
                                                                 <h3>Leave a Review</h3>
@@ -2508,7 +2561,7 @@
                                                             <div
                                                                 style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
                                                                 <h2
-                                                                    style="font-size: 1.3rem; color: #fff; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 10px;">
+                                                                    style="font-size: 1.3rem; color: var(--text-primary, #fff); font-weight: 700; margin: 0; display: flex; align-items: center; gap: 10px;">
                                                                     <i class="fas fa-user-circle"
                                                                         style="color: #9b59b6;"></i> More by <%=
                                                                         file.uploader || 'Uploader' %>
@@ -2536,7 +2589,7 @@
                                                                     <div
                                                                         style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
                                                                         <h2
-                                                                            style="font-size: 1.3rem; color: #fff; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 10px;">
+                                                                            style="font-size: 1.3rem; color: var(--text-primary, #fff); font-weight: 700; margin: 0; display: flex; align-items: center; gap: 10px;">
                                                                             <i class="fas fa-code-branch"
                                                                                 style="color: #e67e22;"></i> More by <%=
                                                                                 file.developer || 'Developer' %>
@@ -2560,7 +2613,7 @@
                                                                             <div
                                                                                 style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
                                                                                 <h2
-                                                                                    style="font-size: 1.3rem; color: #fff; font-weight: 700; margin: 0; display: flex; align-items: center; gap: 10px;">
+                                                                                    style="font-size: 1.3rem; color: var(--text-primary, #fff); font-weight: 700; margin: 0; display: flex; align-items: center; gap: 10px;">
                                                                                     <i class="fas fa-mobile-alt"
                                                                                         style="color: #e91e63;"></i>
                                                                                     Also Available for Other Platforms
@@ -2883,9 +2936,9 @@
                         const submitReportBtn = document.getElementById('submitReportBtn');
 
                         if (reportForm) {
-                            reportForm.addEventListener('submit', (e) => {
+                            reportForm.addEventListener('submit', async (e) => {
+                                e.preventDefault();
                                 if (!nativeSelect.value) {
-                                    e.preventDefault();
                                     window.gplDialog
                                         ? window.gplDialog.alert('Please select a reason for reporting from the dropdown menu.', { title: 'Select Reason', danger: true })
                                         : null;
@@ -2893,11 +2946,75 @@
                                         customSelect.style.borderColor = 'var(--red)';
                                         customSelect.style.boxShadow = '0 0 10px rgba(229, 57, 53, 0.5)';
                                     }
-                                } else {
-                                    submitReportBtn.disabled = true;
-                                    submitReportBtn.style.opacity = '0.7';
-                                    submitReportBtn.innerHTML = '<i class="fas fa-spinner fa-spin" style="margin-right: 10px;"></i> Submitting...';
+                                    return;
                                 }
+                                submitReportBtn.disabled = true;
+                                submitReportBtn.style.opacity = '0.7';
+                                submitReportBtn.innerHTML = '<i class="fas fa-spinner fa-spin" style="margin-right: 10px;"></i> Submitting...';
+
+                                try {
+                                    const formBody = new URLSearchParams(new FormData(reportForm));
+                                    const resp = await fetch(reportForm.action, {
+                                        method: 'POST',
+                                        headers: {
+                                            'Accept': 'application/json',
+                                            'Content-Type': 'application/x-www-form-urlencoded'
+                                        },
+                                        body: formBody
+                                    });
+                                    const data = await resp.json().catch(() => ({}));
+                                    if (resp.ok && data.success) {
+                                        submitReportBtn.innerHTML = '<i class="fas fa-check-circle" style="margin-right: 8px;"></i> File Reported';
+                                        const triggerBtn = document.getElementById('reportModalBtn');
+                                        if (triggerBtn) {
+                                            triggerBtn.disabled = true;
+                                            triggerBtn.classList.add('is-reported', 'gpl-btn-pop');
+                                            triggerBtn.style.borderColor = 'var(--red, #e53935)';
+                                            triggerBtn.style.background = 'rgba(229, 57, 53, 0.14)';
+                                            triggerBtn.style.color = 'var(--red, #ff6b6b)';
+                                            triggerBtn.style.cursor = 'default';
+                                            triggerBtn.innerHTML = '<i class="fas fa-check-circle"></i> <span class="btn-label">File Reported</span>';
+                                        }
+                                        setTimeout(() => {
+                                            const modalEl = document.getElementById('reportModal');
+                                            if (modalEl) modalEl.style.display = 'none';
+                                        }, 500);
+                                        return;
+                                    }
+                                } catch (err) {
+                                    console.error('Report AJAX error:', err);
+                                }
+                                reportForm.submit();
+                            });
+                        }
+
+                        const reqUpdateForm = document.getElementById('requestUpdateForm');
+                        const reqUpdateBtn = document.getElementById('requestUpdateBtn');
+                        if (reqUpdateForm && reqUpdateBtn) {
+                            reqUpdateForm.addEventListener('submit', async (e) => {
+                                e.preventDefault();
+                                if (reqUpdateBtn.disabled) return;
+                                reqUpdateBtn.disabled = true;
+                                reqUpdateBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> <span class="btn-label">Requesting...</span>';
+                                try {
+                                    const resp = await fetch(reqUpdateForm.action, {
+                                        method: 'POST',
+                                        headers: { 'Accept': 'application/json' }
+                                    });
+                                    const data = await resp.json().catch(() => ({}));
+                                    if (resp.ok && data.success) {
+                                        reqUpdateBtn.classList.add('is-requested', 'gpl-btn-pop');
+                                        reqUpdateBtn.style.borderColor = 'var(--green, #2ecc71)';
+                                        reqUpdateBtn.style.background = 'rgba(46, 204, 113, 0.14)';
+                                        reqUpdateBtn.style.color = 'var(--green, #2ecc71)';
+                                        reqUpdateBtn.style.cursor = 'default';
+                                        reqUpdateBtn.innerHTML = '<i class="fas fa-check-circle"></i> <span class="btn-label">Update Requested</span>';
+                                        return;
+                                    }
+                                } catch (err) {
+                                    console.error('Request update AJAX error:', err);
+                                }
+                                reqUpdateForm.submit();
                             });
                         }
                     }
@@ -3120,9 +3237,9 @@
                         '</div>' +
                         '<p style="font-size:0.85rem;color:var(--text-secondary, #b8bcc8);margin-bottom:14px;line-height:1.5;">Add a lightweight <strong>Get It on GPLMods</strong> download mirror card to your website. It caches release metadata locally and auto-updates cleanly.</p>' +
                         '<label style="font-size:0.78rem;font-weight:700;display:block;margin-bottom:6px;">Direct Static Mirror Page</label>' +
-                        '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;width:100%;box-sizing:border-box;">' +
-                        '<input type="text" readonly value="' + mirrorUrl + '" style="flex:1 1 210px;min-width:0;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--border-color, #333);background:var(--surface-secondary, #0a0a0a);color:var(--text-primary, #fff);font-size:0.82rem;">' +
-                        '<a href="' + mirrorUrl + '" target="_blank" rel="noopener" class="btn btn-secondary" style="flex:0 0 auto;padding:10px 16px;border-radius:10px;text-decoration:none;font-size:0.84rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;"><i class="fas fa-external-link-alt"></i> Preview</a>' +
+                        '<div style="display:flex;flex-wrap:wrap;align-items:stretch;gap:8px;margin-bottom:14px;width:100%;max-width:100%;box-sizing:border-box;">' +
+                        '<input type="text" readonly value="' + mirrorUrl + '" style="flex:1 1 180px;min-width:0;max-width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--border-color, #333);background:var(--surface-secondary, #0a0a0a);color:var(--text-primary, #fff);font-size:0.82rem;">' +
+                        '<a href="' + mirrorUrl + '" target="_blank" rel="noopener" class="btn btn-secondary" style="flex:0 1 auto;max-width:100%;box-sizing:border-box;padding:10px 14px;border-radius:10px;text-decoration:none;font-size:0.84rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;"><i class="fas fa-external-link-alt"></i> Preview</a>' +
                         '</div>' +
                         '<label style="font-size:0.78rem;font-weight:700;display:block;margin-bottom:6px;">Website Auto-Refresh Embed Code</label>' +
                         '<textarea id="gplEmbedSnippetArea" readonly rows="4" style="width:100%;min-width:0;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--border-color, #333);background:var(--surface-secondary, #0a0a0a);color:var(--text-primary, #fff);font-size:0.78rem;line-height:1.45;font-family:monospace;resize:vertical;"></textarea>' +

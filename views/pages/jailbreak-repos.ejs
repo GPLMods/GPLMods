@@ -64,9 +64,9 @@
             align-items: center;
             justify-content: center;
             gap: 10px;
-            background: #1a1a1a;
-            color: var(--silver);
-            border: 1px solid #444;
+            background: var(--surface-secondary, #1a1a1a);
+            color: var(--text-primary, var(--silver));
+            border: 1px solid var(--border-color, #444);
             padding: 12px 18px;
             border-radius: 8px;
             text-decoration: none;
@@ -77,7 +77,7 @@
 
         .repo-btn:hover {
             background: var(--gold);
-            color: var(--black);
+            color: var(--accent-contrast, var(--black));
             border-color: var(--gold);
             transform: translateY(-3px);
             box-shadow: 0 5px 15px var(--glow-gold);
@@ -119,7 +119,7 @@
                 <a href="/repos" class="repo-btn" style="background: rgba(33, 150, 243, 0.15); border-color: rgba(33, 150, 243, 0.4); color: #60a5fa; font-size: 0.9em; padding: 8px 18px;">
                     <i class="fas fa-boxes"></i> View App Repositories (iOS IPA &amp; Android)
                 </a>
-                <a href="https://gplmods.freeddns.org/" target="_blank" rel="noopener noreferrer" class="repo-btn" style="background: rgba(255, 215, 0, 0.15); border-color: rgba(255, 215, 0, 0.4); color: var(--gold); font-size: 0.9em; padding: 8px 18px;">
+                <a href="https://gplmods.freeddns.org/" target="_blank" rel="noopener noreferrer" class="repo-btn" style="background: color-mix(in srgb, var(--gold) 15%, transparent); border-color: color-mix(in srgb, var(--gold) 45%, transparent); color: var(--gold); font-size: 0.9em; padding: 8px 18px;">
                     <i class="fas fa-archive"></i> iOS IPA Archive Mirror
                 </a>
             </div>
@@ -128,15 +128,15 @@
         <!-- ======== NEW: ADD REPO MASTER SECTION ======== -->
         <% const fullRepoUrl=`${baseUrl}/ios-repo`; %>
             <section class="arch-section"
-                style="border-top: 4px solid var(--gold); text-align: center; background-color: var(--black);">
-                <h2 style="color: var(--white); margin-bottom: 15px;"><i class="fas fa-link"
+                style="border-top: 4px solid var(--gold); text-align: center; background-color: var(--surface, var(--black));">
+                <h2 style="color: var(--text-primary, var(--white)); margin-bottom: 15px;"><i class="fas fa-link"
                         style="color: var(--gold);"></i> Add GPL Mods Repo</h2>
-                <p style="color: var(--silver); margin-bottom: 25px;">Add our repository to your package manager to
+                <p style="color: var(--text-secondary, var(--silver)); margin-bottom: 25px;">Add our repository to your package manager to
                     easily browse and install all available tweaks.</p>
 
                 <!-- ✅ FIX: Added word-break: break-all; and max-width: 100%; -->
-                <div
-                    style="display: inline-block; background: #111; border: 1px dashed #555; color: var(--silver); padding: 10px 20px; border-radius: 8px; font-family: monospace; font-size: 1.1em; letter-spacing: 1px; user-select: all; margin-bottom: 25px; word-break: break-all; max-width: 100%;">
+                <div class="repo-url-display"
+                    style="display: inline-block; background: var(--surface-secondary, #111); border: 1px dashed var(--border-color, #555); color: var(--text-primary, var(--silver)); padding: 10px 20px; border-radius: 8px; font-family: monospace; font-size: 1.1em; letter-spacing: 1px; user-select: all; margin-bottom: 25px; word-break: break-all; max-width: 100%;">
                     <%= fullRepoUrl %>
                 </div>
 

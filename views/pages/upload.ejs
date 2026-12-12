@@ -6,10 +6,10 @@
         max-width: 700px; 
         margin: 4rem auto; 
         padding: 3rem 2rem; 
-        background-color: var(--dark-gray); 
+        background-color: var(--surface, var(--dark-gray)); 
         border-radius: 12px; 
         text-align: center;
-        border: 1px solid #333;
+        border: 1px solid var(--border-color, #333);
         box-shadow: 0 10px 30px rgba(0,0,0,0.5);
         box-sizing: border-box;
         overflow-wrap: anywhere;
@@ -18,7 +18,7 @@
     .form-group { text-align: left; margin-bottom: 20px; box-sizing: border-box; max-width: 100%; }
     .form-group label { display: block; margin-bottom: 8px; font-weight: 600; color: var(--silver); overflow-wrap: anywhere; word-break: break-word; }
     .form-group input[type="text"], .form-group input[type="url"], .form-group textarea {
-        width: 100%; max-width: 100%; box-sizing: border-box; padding: 12px 15px; border-radius: 8px; border: 1px solid #333;
+        width: 100%; max-width: 100%; box-sizing: border-box; padding: 12px 15px; border-radius: 8px; border: 1px solid var(--border-color, #333);
         background-color: var(--black); color: var(--white); font-size: 1.1em;
         font-family: 'Poppins', sans-serif; transition: all 0.3s ease; outline: none;
     }
@@ -31,7 +31,7 @@
         margin-bottom: 1rem; width: 100%; max-width: 100%; box-sizing: border-box; text-align: center;
         overflow-wrap: anywhere; word-break: break-word;
     }
-    .file-input-label:hover { background: rgba(255, 215, 0, 0.1); }
+    .file-input-label:hover { background: var(--glow-gold, rgba(255, 215, 0, 0.1)); }
     
     .submit-button { 
         display: block; width: 100%; max-width: 100%; box-sizing: border-box; background: var(--gold); color: var(--black); 
@@ -90,7 +90,7 @@
 
         <!-- ======== UPLOAD QUOTA & TIER STATUS ======== -->
         <% if (typeof quota !== 'undefined' && quota) { %>
-            <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid #333; border-radius: 12px; padding: 20px; margin-bottom: 25px; text-align: left;">
+            <div class="gpl-upload-quota-card" style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-color, #333); border-radius: 12px; padding: 20px; margin-bottom: 25px; text-align: left;">
                 <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 12px;">
                     <div>
                         <span style="font-size: 0.8em; text-transform: uppercase; letter-spacing: 1px; color: var(--silver); display: block;">Membership Tier</span>
@@ -98,7 +98,7 @@
                     </div>
                     <div style="text-align: right;">
                         <span style="font-size: 0.8em; text-transform: uppercase; letter-spacing: 1px; color: var(--silver); display: block;">Max File Size</span>
-                        <span style="background: rgba(255, 215, 0, 0.15); color: var(--gold); border: 1px solid var(--gold); padding: 4px 10px; border-radius: 20px; font-weight: bold; font-size: 0.85em;">
+                        <span style="background: var(--glow-gold, rgba(255, 215, 0, 0.15)); color: var(--gold); border: 1px solid var(--gold); padding: 4px 10px; border-radius: 20px; font-weight: bold; font-size: 0.85em;">
                             <%= quota.maxFileSizeMb >= 1024 ? (quota.maxFileSizeMb / 1024).toFixed(1) + ' GB' : quota.maxFileSizeMb + ' MB' %>
                         </span>
                     </div>
@@ -108,18 +108,18 @@
                 <div style="margin-bottom: 10px;">
                     <div style="display: flex; justify-content: space-between; font-size: 0.85em; color: var(--silver); margin-bottom: 6px;">
                         <span>Pending Upload Slots</span>
-                        <strong <%- `style="color: ${quota.canUpload ? 'var(--white)' : 'var(--red)'};"` %>>
+                        <strong <%- `style="color: ${quota.canUpload ? 'var(--text-primary, var(--white))' : 'var(--red)'};"` %>>
                             <%= quota.totalSlots >= 9000 ? 'Unlimited Slots (Privileged Access)' : (quota.usedSlots + ' / ' + quota.totalSlots + ' Used (' + quota.remainingSlots + ' Available)') %>
                         </strong>
                     </div>
-                    <div style="background: #111; border-radius: 10px; height: 10px; overflow: hidden; border: 1px solid #333;">
+                    <div class="gpl-quota-track" style="background: #111; border-radius: 10px; height: 10px; overflow: hidden; border: 1px solid var(--border-color, #333);">
                         <% const usedPercent = quota.totalSlots >= 9000 ? 5 : Math.min(100, Math.round((quota.usedSlots / quota.totalSlots) * 100)); %>
-                        <div <%- `style="width: ${usedPercent}%; height: 100%; background: ${quota.canUpload ? 'linear-gradient(90deg, #ffb300, #ffd700)' : '#e53935'}; transition: width 0.3s ease;"` %>></div>
+                        <div <%- `style="width: ${usedPercent}%; height: 100%; background: ${quota.canUpload ? 'linear-gradient(90deg, var(--gold), var(--accent-strong, #ffd700))' : '#e53935'}; transition: width 0.3s ease;"` %>></div>
                     </div>
                 </div>
 
                 <!-- Live Replenishment Rules & Reset Time -->
-                <div style="background: rgba(0,0,0,0.3); border-radius: 8px; padding: 10px 14px; font-size: 0.82em; color: var(--silver); line-height: 1.5; border-left: 3px solid var(--gold);">
+                <div class="gpl-quota-note" style="background: rgba(0,0,0,0.3); border-radius: 8px; padding: 10px 14px; font-size: 0.82em; color: var(--silver); line-height: 1.5; border-left: 3px solid var(--gold);">
                     <div><i class="fas fa-bolt" style="color: var(--gold); margin-right: 6px;"></i><strong>Live Replenishment:</strong> +1 slot is immediately restored the moment your pending mod is approved live by staff. Updates to existing mods do not consume slots.</div>
                     <% if (quota.earliestReset) { %>
                         <div style="margin-top: 5px;"><i class="fas fa-clock" style="color: #46b5e8; margin-right: 6px;"></i><strong>Rolling Weekly Reset:</strong> Oldest pending slot will reset on <%= new Date(quota.earliestReset).toLocaleDateString() %>.</div>

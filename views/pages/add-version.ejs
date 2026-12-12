@@ -167,8 +167,22 @@
     <%- include('../partials/go-back-button', { fallback: (typeof parentFile !== 'undefined' && parentFile && parentFile.category ? ('/mods/' + parentFile.category + '/' + (parentFile.slug || parentFile._id)) : '/my-uploads') }) %>
     <!-- ======================================== -->
     <div class="upload-container">
-        <h2 style="color: var(--white); margin-bottom: 10px; font-size: 2.2em; overflow-wrap: anywhere; word-break: break-word; line-height: 1.3;">Update <span style="color: var(--gold); text-shadow: 0 0 4px var(--glow-gold); overflow-wrap: anywhere; word-break: break-word;"><%= parentFile.name %></span></h2>
-        <p style="color: var(--silver); margin-bottom: 2.5rem; overflow-wrap: anywhere; word-break: break-word;">Uploading a new version will make this file the primary download.</p>
+        <%
+            const verUpdCat = String(parentFile.category || '').toLowerCase();
+            const verUpdVerb = verUpdCat === 'android' ? 'Update APK:'
+                : (verUpdCat === 'ios-jailed' ? 'Update IPA:'
+                : (verUpdCat === 'ios-jailbroken' ? 'Update DEB:'
+                : (verUpdCat === 'wordpress' ? 'Update WP ZIP:'
+                : (verUpdCat === 'windows' ? 'Update App:' : 'Update'))));
+        %>
+        <h2 style="color: var(--white); margin-bottom: 10px; font-size: 2.2em; overflow-wrap: anywhere; word-break: break-word; line-height: 1.3;"><%= verUpdVerb %> <span style="color: var(--gold); text-shadow: 0 0 4px var(--glow-gold); overflow-wrap: anywhere; word-break: break-word;"><%= parentFile.name %></span></h2>
+        <p style="color: var(--silver); margin-bottom: 2rem; overflow-wrap: anywhere; word-break: break-word;">Uploading a new version will make this file the primary download.</p>
+        <% if (parentFile.category === 'ios-jailbroken') { %>
+            <div style="margin-bottom: 1.5rem; padding: 12px 16px; border-radius: 10px; background: rgba(255, 152, 0, 0.08); border: 1px solid rgba(255, 152, 0, 0.35); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;">
+                <span style="color: var(--silver); font-size: 0.9em;"><i class="fas fa-microchip" style="color: #ff9800; margin-right: 6px;"></i> Need to upload, replace, or delete individual <strong>arm / arm64 / arm64e</strong> .deb builds for the current version?</span>
+                <a href="/mods/<%= parentFile._id %>/deb-builds" class="btn btn-secondary" style="padding: 7px 14px; border-radius: 8px; border: 1px solid #ff9800; color: #ff9800; text-decoration: none; font-weight: 700; font-size: 0.85em; white-space: nowrap;">Open DEB Multi-Arch Manager</a>
+            </div>
+        <% } %>
 
         <!-- ONE UNIFIED FORM -->
         <form action="/mods/<%= parentFile._id %>/add-version" method="POST" enctype="multipart/form-data" id="unifiedAddVersionForm">
@@ -417,11 +431,13 @@
                         <label for="externalUrl">External Download Link*</label>
                         <input type="url" id="externalUrl" name="externalDownloadUrl" placeholder="https://linkvertise.com/...">
 
-                        <div style="margin-top: 15px;">
-                            <label for="directDownloadUrl">Direct Cloud Link (Optional)</label>
+                        <% if (parentFile.category !== 'ios-jailbroken') { %>
+                        <div id="direct-link-group" style="margin-top: 15px;">
+                            <label for="directDownloadUrl" style="display:flex; flex-wrap:wrap; align-items:center; gap:6px;"><span>Direct Cloud Link</span> <span style="color:var(--gold); font-size:0.85em; white-space:nowrap;">Optional</span></label>
                             <input type="url" id="directDownloadUrl" name="directDownloadUrl" placeholder="https://www.dropbox.com/s/.../app.zip?dl=1">
                             <span style="font-size: 0.85em; color: var(--silver); display: block; margin-top: 5px;">Optional direct link for faster downloads and 1-click install flows.</span>
                         </div>
+                        <% } %>
                     </div>
 
                     <!-- Advanced Multi-Part Configurator (Shown when checked) -->
@@ -569,9 +585,15 @@
                         <i class="fas fa-cloud-upload-alt" style="font-size: 2em; display: block; margin-bottom: 10px;"></i>
                         Click to Choose New File
                     </label>
-                    <input type="file" id="modFile" name="modFile" required style="display:none;" data-limit="<%= limitBytes %>">
+                    <input type="file" id="modFile" name="modFile" <%= parentFile.category === 'ios-jailbroken' ? '' : 'required' %> style="display:none;" data-limit="<%= limitBytes %>">
                     <div id="file-name-display">No file selected</div>
                 </div>
+
+                <% if (parentFile.category === 'ios-jailbroken') { %>
+                    <div style="margin-top: 18px; text-align: left;">
+                        <%- include('../partials/deb-multi-arch-fields', { file: parentFile }) %>
+                    </div>
+                <% } %>
                 
                 <!-- LIVE PROGRESS BAR UI -->
                 <div class="progress-wrapper" id="progressWrapper">
@@ -1368,7 +1390,12 @@
                 hiddenNote.value = (noteHtml === '<p><br></p>' || noteHtml.trim() === '') ? '' : noteHtml;
             }
 
-            if (currentMode === 'file' && (!modFileInput || modFileInput.files.length === 0)) {
+            const hasDebFilesOrLinks = Boolean(
+                Array.from(document.querySelectorAll('input[name^="debFile_"]')).some(inp => inp.files && inp.files.length > 0) ||
+                Array.from(document.querySelectorAll('input[name^="debExternalUrl_"]')).some(inp => inp.value && inp.value.trim()) ||
+                Array.from(document.querySelectorAll('input[name^="debAltUrl_"]')).some(inp => inp.value && inp.value.trim())
+            );
+            if (currentMode === 'file' && (!modFileInput || modFileInput.files.length === 0) && !hasDebFilesOrLinks) {
                 return showErrorModal("Please select a file to upload.");
             }
 

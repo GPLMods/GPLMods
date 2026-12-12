@@ -759,53 +759,56 @@
                                                     /* The Pop-out Greeting Bubble */
                                                     .gpl-chat-greeting {
                                                         position: absolute;
-                                                        right: 80px;
-                                                        background: var(--dark-gray);
+                                                        right: 76px;
+                                                        background: var(--surface, var(--dark-gray));
                                                         color: var(--gold);
-                                                        padding: 6px 12px;
-                                                        border-radius: 20px 20px 0 20px;
+                                                        padding: 5px 11px;
+                                                        border-radius: 16px 16px 0 16px;
                                                         border: 1px solid var(--gold);
-                                                        font-size: 0.8em;
-                                                        font-weight: bold;
+                                                        font-size: 0.76em;
+                                                        font-weight: 700;
                                                         white-space: nowrap;
-                                                        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.5);
+                                                        box-shadow: 0 5px 15px rgba(0, 0, 0, 0.35), 0 0 12px var(--glow-gold, rgba(255, 215, 0, 0.2));
                                                         opacity: 0;
-                                                        transform: translateX(20px);
-                                                        transition: all 0.4s ease;
+                                                        transform: translateX(14px) scale(0.95);
+                                                        transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
                                                         pointer-events: none;
                                                     }
 
                                                     .gpl-chat-greeting.show {
                                                         opacity: 1;
-                                                        transform: translateX(0);
+                                                        transform: translateX(0) scale(1);
                                                     }
 
                                                     /* Mobile: position chat button and greeting cleanly */
                                                     @media (max-width: 768px) {
                                                         .gpl-chat-btn {
-                                                            bottom: 20px;
-                                                            right: 18px;
-                                                            width: 52px;
-                                                            height: 52px;
+                                                            bottom: 16px;
+                                                            right: 14px;
+                                                            width: 48px;
+                                                            height: 48px;
                                                         }
 
                                                         .gpl-chat-btn img {
-                                                            width: 32px;
-                                                            height: 32px;
+                                                            width: 28px;
+                                                            height: 28px;
                                                         }
 
                                                         .gpl-chat-greeting {
-                                                            right: 0;
-                                                            bottom: calc(100% + 12px);
+                                                            right: 56px;
+                                                            bottom: 6px;
                                                             left: auto;
-                                                            transform: translateY(8px);
-                                                            font-size: 0.78em;
-                                                            max-width: calc(100vw - 40px);
-                                                            border-radius: 16px 16px 4px 16px;
+                                                            transform: translateX(10px) scale(0.94);
+                                                            font-size: 0.7em;
+                                                            padding: 4px 9px;
+                                                            max-width: calc(100vw - 135px);
+                                                            overflow: hidden;
+                                                            text-overflow: ellipsis;
+                                                            border-radius: 14px 14px 2px 14px;
                                                         }
 
                                                         .gpl-chat-greeting.show {
-                                                            transform: translateY(0);
+                                                            transform: translateX(0) scale(1);
                                                         }
 
                                                         .gpl-chat-window {
@@ -905,16 +908,20 @@
                                                         font-size: 0.92em;
                                                         line-height: 1.4;
                                                         word-wrap: break-word;
-                                                        animation: gplChatMessageIn .22s ease-out;
+                                                        will-change: transform, opacity;
+                                                        animation: gplChatPopIn 0.34s cubic-bezier(0.22, 1.28, 0.36, 1) both;
                                                     }
 
-                                                    @keyframes gplChatMessageIn {
-                                                        from {
+                                                    @keyframes gplChatPopIn {
+                                                        0% {
                                                             opacity: 0;
-                                                            transform: translateY(8px) scale(.98);
+                                                            transform: translateY(12px) scale(0.92);
                                                         }
-
-                                                        to {
+                                                        68% {
+                                                            opacity: 1;
+                                                            transform: translateY(-2px) scale(1.02);
+                                                        }
+                                                        100% {
                                                             opacity: 1;
                                                             transform: translateY(0) scale(1);
                                                         }
@@ -922,24 +929,28 @@
 
                                                     .bubble-user {
                                                         background: var(--gold);
-                                                        color: var(--black);
+                                                        color: var(--accent-contrast, var(--black));
                                                         align-self: flex-end;
-                                                        border-bottom-right-radius: 0;
+                                                        border-bottom-right-radius: 2px;
+                                                        transform-origin: bottom right;
+                                                        box-shadow: 0 3px 12px var(--glow-gold, rgba(255, 215, 0, 0.2));
                                                     }
 
                                                     .bubble-bot {
-                                                        background: #222;
-                                                        color: var(--silver);
+                                                        background: var(--surface-secondary, #222);
+                                                        color: var(--text-primary, var(--silver));
                                                         align-self: flex-start;
-                                                        border-bottom-left-radius: 0;
-                                                        border: 1px solid #333;
+                                                        border-bottom-left-radius: 2px;
+                                                        border: 1px solid var(--border-color, #333);
+                                                        transform-origin: bottom left;
                                                     }
 
                                                     .bubble-agent {
                                                         background: #2196F3;
                                                         color: #fff;
                                                         align-self: flex-start;
-                                                        border-bottom-left-radius: 0;
+                                                        border-bottom-left-radius: 2px;
+                                                        transform-origin: bottom left;
                                                     }
 
                                                     /* Typing Indicator & Enhanced Gemini Thinking Animation */
@@ -1889,14 +1900,22 @@
                                                             return localStorage.getItem('gplmods_policy_accepted') === 'true';
                                                         }
 
+                                                        let greetingHideTimer = null;
+                                                        function hideGreetingMessage() {
+                                                            if (greetingHideTimer) clearTimeout(greetingHideTimer);
+                                                            if (greeting) greeting.classList.remove('show');
+                                                        }
                                                         function triggerGreetingMessage() {
                                                             if (!isPolicyAccepted()) return;
                                                             if (chatWindow && !chatWindow.classList.contains('open') && greeting) {
                                                                 greeting.textContent = greetings[Math.floor(Math.random() * greetings.length)];
                                                                 greeting.classList.add('show');
-                                                                setTimeout(() => greeting.classList.remove('show'), 6000);
+                                                                if (greetingHideTimer) clearTimeout(greetingHideTimer);
+                                                                greetingHideTimer = setTimeout(hideGreetingMessage, 4200);
                                                             }
                                                         }
+                                                        window.addEventListener('scroll', hideGreetingMessage, { passive: true });
+                                                        document.addEventListener('pointerdown', hideGreetingMessage, { passive: true });
 
                                                         let greetingTimer = null;
                                                         let greetingInterval = null;

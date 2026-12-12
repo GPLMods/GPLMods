@@ -14,11 +14,11 @@
     .leave-card {
         max-width: 680px;
         width: 100%;
-        background: linear-gradient(145deg, rgba(22, 22, 26, 0.95), rgba(14, 14, 17, 0.98));
-        border: 1px solid rgba(255, 215, 0, 0.25);
+        background: var(--surface, linear-gradient(145deg, rgba(22, 22, 26, 0.95), rgba(14, 14, 17, 0.98)));
+        border: 1px solid var(--border-color, rgba(255, 215, 0, 0.25));
         border-radius: 20px;
         padding: 40px 32px;
-        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.7), 0 0 40px rgba(255, 215, 0, 0.08);
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35), 0 0 36px var(--glow-gold, rgba(255, 215, 0, 0.08));
         backdrop-filter: blur(16px);
         position: relative;
         overflow: hidden;
@@ -32,7 +32,7 @@
         left: 0;
         right: 0;
         height: 4px;
-        background: linear-gradient(90deg, #FFD700, #FF8C00, #FFD700);
+        background: linear-gradient(90deg, var(--gold, #FFD700), var(--accent-hover, #FF8C00), var(--gold, #FFD700));
         background-size: 200% auto;
         animation: leaveShimmer 3s linear infinite;
     }
@@ -48,8 +48,8 @@
         gap: 8px;
         padding: 6px 14px;
         border-radius: 50px;
-        background: rgba(255, 215, 0, 0.12);
-        border: 1px solid rgba(255, 215, 0, 0.3);
+        background: var(--glow-gold, rgba(255, 215, 0, 0.12));
+        border: 1px solid var(--gold, rgba(255, 215, 0, 0.3));
         color: var(--gold, #FFD700);
         font-size: 0.82rem;
         font-weight: 700;
@@ -61,7 +61,7 @@
     }
 
     .leave-header h1 {
-        color: #FFFFFF;
+        color: var(--text-primary, var(--white, #FFFFFF));
         font-size: 1.85rem;
         font-weight: 800;
         margin: 0 0 10px 0;
@@ -72,7 +72,7 @@
     }
 
     .leave-header p {
-        color: #A0A0A0;
+        color: var(--text-secondary, var(--silver, #A0A0A0));
         font-size: 0.95rem;
         line-height: 1.6;
         margin: 0 0 24px 0;
@@ -87,15 +87,18 @@
     }
 
     .info-card {
-        background: rgba(255, 255, 255, 0.03);
-        border: 1px solid rgba(255, 255, 255, 0.07);
+        background: var(--surface-secondary, rgba(255, 255, 255, 0.03));
+        border: 1px solid var(--border-color, rgba(255, 255, 255, 0.07));
         border-radius: 12px;
         padding: 14px 18px;
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 15px;
+        width: 100%;
+        max-width: 100%;
         min-width: 0;
+        overflow: hidden;
         box-sizing: border-box;
     }
 
@@ -103,15 +106,18 @@
         display: flex;
         align-items: center;
         gap: 12px;
+        width: 100%;
+        max-width: 100%;
         min-width: 0;
         flex: 1;
+        overflow: hidden;
     }
 
     .info-icon {
         width: 38px;
         height: 38px;
         border-radius: 10px;
-        background: rgba(255, 215, 0, 0.12);
+        background: var(--glow-gold, rgba(255, 215, 0, 0.12));
         color: var(--gold, #FFD700);
         display: flex;
         align-items: center;
@@ -122,13 +128,15 @@
 
     .info-meta {
         min-width: 0;
+        max-width: 100%;
         flex: 1;
+        overflow: hidden;
     }
 
     .info-meta-label {
         font-size: 0.75rem;
         text-transform: uppercase;
-        color: #888888;
+        color: var(--text-secondary, #888888);
         font-weight: 600;
         letter-spacing: 0.5px;
     }
@@ -136,41 +144,44 @@
     .info-meta-value {
         font-size: 0.95rem;
         font-weight: 700;
-        color: #FFFFFF;
+        color: var(--text-primary, var(--white, #FFFFFF));
         word-break: break-word;
         overflow-wrap: anywhere;
         line-height: 1.4;
+        max-width: 100%;
     }
 
     .destination-tag {
-        background: rgba(0, 255, 136, 0.12);
-        border: 1px solid rgba(0, 255, 136, 0.3);
-        color: #00FF88;
+        background: rgba(46, 204, 113, 0.12);
+        border: 1px solid rgba(46, 204, 113, 0.35);
+        color: var(--green, #00FF88);
         padding: 4px 10px;
         border-radius: 8px;
-        font-size: 0.8rem;
+        font-size: 0.78rem;
         font-weight: 600;
         font-family: monospace;
         display: inline-flex;
         align-items: center;
         gap: 6px;
         flex-shrink: 0;
+        max-width: 100%;
     }
 
     .url-display-box {
-        background: #09090C;
-        border: 1px solid #222228;
+        background: var(--surface-secondary, #09090C);
+        border: 1px solid var(--border-color, #222228);
         border-radius: 10px;
         padding: 12px 14px;
         font-family: 'Consolas', 'Courier New', monospace;
         font-size: 0.82rem;
-        color: #AAAAAA;
-        word-break: break-all;
+        color: var(--text-secondary, #AAAAAA);
+        word-break: break-word;
         overflow-wrap: anywhere;
         line-height: 1.4;
         display: flex;
         align-items: flex-start;
         gap: 10px;
+        width: 100%;
         min-width: 0;
         box-sizing: border-box;
     }
@@ -182,12 +193,13 @@
     }
 
     .leave-filename-pill {
-        display: inline-block;
+        display: block;
+        width: 100%;
         max-width: 100%;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        vertical-align: bottom;
+        white-space: normal;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+        line-height: 1.38;
     }
 
     .security-checklist {
@@ -250,9 +262,9 @@
         flex: 1;
         padding: 14px 20px;
         border-radius: 12px;
-        border: 1px solid rgba(255, 255, 255, 0.15);
-        background: rgba(255, 255, 255, 0.04);
-        color: #FFFFFF;
+        border: 1px solid var(--border-color, rgba(255, 255, 255, 0.15));
+        background: var(--surface-secondary, rgba(255, 255, 255, 0.04));
+        color: var(--text-primary, var(--white, #FFFFFF));
         font-weight: 600;
         font-size: 0.95rem;
         text-align: center;
@@ -269,8 +281,8 @@
 
     .btn-leave-back:hover {
         background: rgba(255, 255, 255, 0.1);
-        border-color: rgba(255, 255, 255, 0.3);
-        color: #FFFFFF;
+        border-color: var(--gold, rgba(255, 255, 255, 0.3));
+        color: var(--text-primary, var(--white, #FFFFFF));
         transform: translateY(-2px);
     }
 
@@ -279,8 +291,8 @@
         padding: 14px 20px;
         border-radius: 12px;
         border: none;
-        background: linear-gradient(135deg, #FFD700, #FFA500);
-        color: #000000;
+        background: linear-gradient(135deg, var(--gold, #FFD700), var(--accent-hover, #FFA500));
+        color: var(--black, #000000);
         font-weight: 800;
         font-size: 0.98rem;
         text-align: center;
@@ -289,7 +301,7 @@
         align-items: center;
         justify-content: center;
         gap: 8px;
-        box-shadow: 0 4px 20px rgba(255, 215, 0, 0.35);
+        box-shadow: 0 4px 20px var(--glow-gold, rgba(255, 215, 0, 0.35));
         transition: all 0.2s ease;
         cursor: pointer;
         min-height: 48px;
@@ -298,8 +310,8 @@
 
     .btn-leave-proceed:hover {
         transform: translateY(-2px);
-        box-shadow: 0 6px 26px rgba(255, 215, 0, 0.5);
-        color: #000000;
+        box-shadow: 0 6px 26px var(--glow-gold, rgba(255, 215, 0, 0.5));
+        color: var(--black, #000000);
     }
 
     @media (max-width: 600px) {
@@ -331,14 +343,14 @@
     <div class="leave-card">
         <div class="leave-badge">
             <i class="fas <%= isGplCloudMode ? 'fa-cloud' : 'fa-shield-alt' %>"></i>
-            <%= isGplCloudMode ? 'GPLCloud Direct Storage Vault' : 'External Redirection Gateway' %>
+            <%= isGplCloudMode ? 'GPLCloud Official B2 Cloud Of GPLMods' : 'External Redirection Gateway' %>
         </div>
 
         <div class="leave-header">
-            <h1><%= isGplCloudMode ? 'Downloaded from GPLCloud' : 'Leaving GPL Mods' %></h1>
+            <h1><%= isGplCloudMode ? 'Download via GPLCloud' : 'Leaving GPL Mods' %></h1>
             <p>
                 <% if (isGplCloudMode) { %>
-                    Your direct Backblaze B2 / <strong>GPLCloud</strong> file transfer is verified and locked to your IP address below.
+                    Your transfer from <strong>GPLCloud Official B2 Cloud Of GPLMods</strong> is ready and valid for your IP address for 24 hours.
                 <% } else { %>
                     You are about to be redirected to an external host or distributor's link to complete your download.
                 <% } %>
@@ -371,28 +383,30 @@
                     </div>
                 </div>
                 <div class="destination-tag">
-                    <i class="fas fa-lock"></i> <%= isGplCloudMode ? '24h IP-Locked • GPLCloud' : '24h IP-Locked & Masked' %>
+                    <i class="fas fa-lock"></i> <%= isGplCloudMode ? '24h IP-Locked' : '24h IP-Locked & Masked' %>
                 </div>
             </div>
 
             <!-- Masked Security Notice (Raw Cloud URL intentionally omitted to prevent direct copying) -->
             <div class="url-display-box">
                 <i class="fas fa-user-shield"></i>
-                <span><strong>This download link is valid for 24 hours</strong> for your current IP address &bull; <%= isGplCloudMode ? 'Direct GPLCloud Storage' : 'Cloud Gateway' %> for <strong><%= resolvedProvider %></strong></span>
+                <span><strong>This download link is valid for 24 hours</strong> for your current IP address &bull; Source: <strong><%= resolvedProvider %></strong></span>
             </div>
         </div>
 
-        <!-- Security Advisory -->
+        <% if (!isGplCloudMode) { %>
+        <!-- Security Advisory (Shown only for third-party external hosts, not GPLCloud) -->
         <div class="security-checklist">
             <div class="security-title">
                 <i class="fas fa-exclamation-triangle"></i> Safe Browsing &amp; 24-Hour Link Policy
             </div>
             <ul class="security-list">
-                <li>This protected <%= isGplCloudMode ? 'GPLCloud' : 'cloud' %> download link is available for <strong>your IP address only for 24 hours</strong>.</li>
+                <li>This protected cloud download link is available for <strong>your IP address only for 24 hours</strong>.</li>
                 <li>Download starts automatically in <strong>10 seconds</strong>, or click <strong>Manual Download</strong> below (which cancels the auto-timer so your file only downloads once).</li>
-                <li>Ensure the downloaded file name matches <strong class="leave-filename-pill" style="max-width: 280px; vertical-align: middle;" title="<%= filename %>"><%= filename %></strong> before running or installing.</li>
+                <li>Ensure the downloaded file name matches <strong class="leave-filename-pill" style="display: inline; max-width: 100%;" title="<%= filename %>"><%= filename %></strong> before running or installing.</li>
             </ul>
         </div>
+        <% } %>
 
         <div class="countdown-indicator" id="autoRedirectBox">
             Download starting automatically in <span class="countdown-timer-num" id="countdownSecs">10</span> seconds...

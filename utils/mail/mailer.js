@@ -197,7 +197,12 @@ async function sendSmtp2GoDirect(payload, meta = {}) {
 
     try {
         const resp = await axios.post('https://api.smtp2go.com/v3/email/send', finalPayload);
-        const msgId = resp?.data?.data?.email_id || resp?.data?.request_id || '';
+        const smtpData = (resp && resp.data && resp.data.data) ? resp.data.data : {};
+        if (Number(smtpData.failed || 0) > 0 && Number(smtpData.succeeded || 0) === 0) {
+            const failDetail = Array.isArray(smtpData.failures) && smtpData.failures.length ? JSON.stringify(smtpData.failures) : 'SMTP2GO rejected recipient';
+            throw new Error(`SMTP2GO delivery failed: ${failDetail}`);
+        }
+        const msgId = smtpData.email_id || (resp && resp.data && resp.data.request_id) || '';
         await recordEmailLog({
             direction: meta.direction || 'outbound',
             category: meta.category || 'system',
@@ -243,48 +248,87 @@ async function sendSmtp2GoDirect(payload, meta = {}) {
     }
 }
 
+const __emailInFlightLocks = new Map();
+const __emailRecentResults = new Map();
+const EMAIL_IDEMPOTENCY_TTL_MS = 60 * 1000;
+
 async function sendSmtpEmail(payload, meta = {}) {
-    const stateCfg = await getActiveEmailRoutingState();
-    const mode = normalizeEmailMode(meta.providerPreference || stateCfg.emailProviderMode);
-
-    let chain = ['resend', 'smtp2go'];
-    if (mode === 'resend') chain = ['resend'];
-    else if (mode === 'smtp2go') chain = ['smtp2go'];
-    else if (mode === 'smtp2go_primary') chain = ['smtp2go', 'resend'];
-
-    let lastError = null;
-    const errors = [];
-
-    for (let i = 0; i < chain.length; i++) {
-        const providerName = chain[i];
-        const attemptMeta = {
-            ...meta,
-            _isFallback: i > 0,
-            metadata: {
-                ...(meta.metadata || {}),
-                providerMode: mode,
-                attemptedProviders: chain.slice(0, i + 1)
-            }
-        };
-        try {
-            if (providerName === 'resend') {
-                const res = await sendResendEmail(payload, attemptMeta);
-                return { ...res, fallbackUsed: i > 0, primaryError: errors[0] || null };
-            }
-            const smtpRes = await sendSmtp2GoDirect(payload, attemptMeta);
-            return { ...smtpRes, fallbackUsed: i > 0, primaryError: errors[0] || null };
-        } catch (err) {
-            lastError = err;
-            const msg = `${providerName}: ${err.message || err}`;
-            errors.push(msg);
-            if (i < chain.length - 1) {
-                console.warn(`[Email Failover] Primary ${providerName} failed (${err.message}). Falling back to ${chain[i + 1]}...`);
-            }
+    const dedupeKey = meta.idempotencyKey ? String(meta.idempotencyKey).trim() : '';
+    if (dedupeKey && !meta.forceResend) {
+        const recent = __emailRecentResults.get(dedupeKey);
+        if (recent && (Date.now() - recent.ts) < EMAIL_IDEMPOTENCY_TTL_MS) {
+            return { ...recent.result, deduplicated: true };
+        }
+        if (__emailInFlightLocks.has(dedupeKey)) {
+            return __emailInFlightLocks.get(dedupeKey);
         }
     }
 
-    const combinedErr = new Error(errors.join(' | ') || (lastError && lastError.message) || 'Email delivery failed');
-    throw combinedErr;
+    const executeSend = (async () => {
+        const stateCfg = await getActiveEmailRoutingState();
+        const mode = normalizeEmailMode(meta.providerPreference || stateCfg.emailProviderMode);
+
+        let chain = ['resend', 'smtp2go'];
+        if (mode === 'resend') chain = ['resend'];
+        else if (mode === 'smtp2go') chain = ['smtp2go'];
+        else if (mode === 'smtp2go_primary') chain = ['smtp2go', 'resend'];
+
+        let lastError = null;
+        const errors = [];
+
+        for (let i = 0; i < chain.length; i++) {
+            const providerName = chain[i];
+            const attemptMeta = {
+                ...meta,
+                _isFallback: i > 0,
+                metadata: {
+                    ...(meta.metadata || {}),
+                    providerMode: mode,
+                    attemptedProviders: chain.slice(0, i + 1)
+                }
+            };
+            try {
+                let resObj;
+                if (providerName === 'resend') {
+                    const res = await sendResendEmail(payload, attemptMeta);
+                    resObj = { ...res, fallbackUsed: i > 0, primaryError: errors[0] || null };
+                } else {
+                    const smtpRes = await sendSmtp2GoDirect(payload, attemptMeta);
+                    resObj = { ...smtpRes, fallbackUsed: i > 0, primaryError: errors[0] || null };
+                }
+                if (dedupeKey) {
+                    __emailRecentResults.set(dedupeKey, { ts: Date.now(), result: resObj });
+                    if (__emailRecentResults.size > 500) {
+                        const oldestKey = __emailRecentResults.keys().next().value;
+                        __emailRecentResults.delete(oldestKey);
+                    }
+                }
+                return resObj;
+            } catch (err) {
+                lastError = err;
+                const msg = `${providerName}: ${err.message || err}`;
+                errors.push(msg);
+                if (i < chain.length - 1) {
+                    console.warn(`[Email Failover] Primary ${providerName} failed (${err.message}). Falling back to ${chain[i + 1]}...`);
+                }
+            }
+        }
+
+        const combinedErr = new Error(errors.join(' | ') || (lastError && lastError.message) || 'Email delivery failed');
+        throw combinedErr;
+    })();
+
+    if (dedupeKey && !meta.forceResend) {
+        __emailInFlightLocks.set(dedupeKey, executeSend);
+    }
+
+    try {
+        return await executeSend;
+    } finally {
+        if (dedupeKey) {
+            __emailInFlightLocks.delete(dedupeKey);
+        }
+    }
 }
 
 function getEmailProviderStatus() {
@@ -361,11 +405,20 @@ const getBrandedEmailHtml = (content) => `
 
 exports.sendVerificationEmail = async (user, options = {}) => {
     try {
-        const otpCode = user.verificationOtp;
+        if (!user || !user.email || !user.verificationOtp) {
+            return { success: false, error: 'Missing user email or verification code.' };
+        }
+        const otpCode = String(user.verificationOtp).trim();
+        const isFinalAutoRetry = Boolean(options.isFinalAutoRetry);
+        const introLine = isFinalAutoRetry
+            ? 'We noticed you have not completed your account verification yet. Here is your final automatic verification code (after this, please click <strong>Resend Code</strong> manually on the verification page if needed):'
+            : 'Thank you for registering at GPL Mods. To complete your registration and secure your account, please enter the verification code below:';
+        const validityText = isFinalAutoRetry ? '60 minutes' : '10 minutes';
+
         const emailContent = `
-            <h2 style="margin: 0 0 20px 0; color: #ffffff; font-size: 24px; text-align: center;">Welcome to the community!</h2>
+            <h2 style="margin: 0 0 20px 0; color: #ffffff; font-size: 24px; text-align: center;">${isFinalAutoRetry ? 'Final Automatic Verification Reminder' : 'Welcome to the community!'}</h2>
             <p style="margin: 0 0 20px 0; color: #c0c0c0; font-size: 16px; line-height: 1.6; text-align: center;">
-                Thank you for registering at GPL Mods. To complete your registration and secure your account, please enter the verification code below:
+                ${introLine}
             </p>
             <div style="text-align: center; margin: 40px 0;">
                 <span style="display: inline-block; padding: 20px 40px; background-color: #0a0a0a; border: 2px dashed #FFD700; color: #FFD700; font-size: 38px; font-weight: bold; letter-spacing: 12px; border-radius: 10px; box-shadow: 0 0 20px rgba(255,215,0,0.1);">
@@ -373,7 +426,7 @@ exports.sendVerificationEmail = async (user, options = {}) => {
                 </span>
             </div>
             <p style="margin: 0; color: #888888; font-size: 14px; text-align: center;">
-                For security reasons, this code will expire in <strong>10 minutes</strong>.
+                For security reasons, this code will expire in <strong>${validityText}</strong>.
             </p>
         `;
 
@@ -381,17 +434,18 @@ exports.sendVerificationEmail = async (user, options = {}) => {
             api_key: process.env.SMTP2GO_API_KEY,
             to: [user.email],
             sender: process.env.EMAIL_FROM,
-            subject: 'Your GPL Mods Verification Code',
-            text_body: `Welcome to GPL Mods! Your verification code is: ${otpCode}. This code expires in 10 minutes.`,
+            subject: isFinalAutoRetry ? 'Final Reminder: Your GPL Mods Verification Code' : 'Your GPL Mods Verification Code',
+            text_body: `Welcome to GPL Mods! Your verification code is: ${otpCode}. This code expires in ${validityText}.`,
             html_body: getBrandedEmailHtml(emailContent)
         };
 
         const sendRes = await sendSmtpEmail(payload, {
             direction: 'verification',
             category: 'verification',
-            triggeredBy: 'registration-verification',
+            triggeredBy: isFinalAutoRetry ? 'registration-auto-retry-30m' : (options.triggeredBy || 'registration-verification'),
             relatedUser: user._id || null,
-            idempotencyKey: `verify-${user._id || user.email}-${otpCode}`,
+            idempotencyKey: options.idempotencyKey || `${isFinalAutoRetry ? 'verify-auto30m' : 'verify'}-${user._id || user.email}-${otpCode}`,
+            forceResend: Boolean(options.forceResend),
             providerPreference: options.providerPreference,
             fromOverride: options.fromOverride,
             replyTo: options.replyTo
@@ -430,15 +484,18 @@ exports.sendPasswordResetEmail = async (user, resetURL) => {
             html_body: getBrandedEmailHtml(emailContent)
         };
 
-        await sendSmtpEmail(payload, {
+        const sendRes = await sendSmtpEmail(payload, {
             direction: 'outbound',
             category: 'password-reset',
             triggeredBy: 'password-reset',
-            relatedUser: user._id || null
+            relatedUser: user._id || null,
+            idempotencyKey: `reset-${user._id || user.email}-${String(resetURL).slice(-16)}`
         });
         console.log(`Password reset email sent successfully to ${user.email}`);
+        return sendRes;
     } catch (error) {
         console.error("SMTP2GO Password Reset Error:", error.response ? error.response.data : error.message);
+        return { success: false, error: error.message };
     }
 };
 
@@ -531,10 +588,18 @@ exports.sendDeletionOtpEmail = async (user, otp) => {
             html_body: getBrandedEmailHtml(emailContent)
         };
 
-        await sendSmtpEmail(payload);
+        const sendRes = await sendSmtpEmail(payload, {
+            direction: 'outbound',
+            category: 'deletion-otp',
+            triggeredBy: 'account-deletion',
+            relatedUser: user._id || null,
+            idempotencyKey: `delete-${user._id || user.email}-${otp}`
+        });
         console.log(`Deletion OTP email sent successfully to ${user.email}`);
+        return sendRes;
     } catch (error) {
         console.error("SMTP2GO Deletion OTP Error:", error.response ? error.response.data : error.message);
+        return { success: false, error: error.message };
     }
 };
 
@@ -564,15 +629,18 @@ exports.send2faEmail = async (user, otp) => {
             html_body: getBrandedEmailHtml(emailContent)
         };
 
-        await sendSmtpEmail(payload, {
+        const sendRes = await sendSmtpEmail(payload, {
             direction: 'outbound',
             category: '2fa',
             triggeredBy: '2fa-code',
-            relatedUser: user._id || null
+            relatedUser: user._id || null,
+            idempotencyKey: `2fa-${user._id || user.email}-${otp}`
         });
         console.log(`2FA OTP email sent successfully to ${user.email}`);
+        return sendRes;
     } catch (error) {
         console.error("SMTP2GO 2FA Error:", error.response ? error.response.data : error.message);
+        return { success: false, error: error.message };
     }
 };
 

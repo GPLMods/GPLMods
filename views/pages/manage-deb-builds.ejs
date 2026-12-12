@@ -1,0 +1,379 @@
+<%- include('../partials/header') %>
+<%
+    const debDefs = [
+        { key: 'arm', title: 'arm (Rootful)', desc: 'Rootful jailbreak tweaks installed to (/) filesystem.', accent: '#ff9800', icon: 'fas fa-hdd' },
+        { key: 'arm64', title: 'arm64 (Rootless)', desc: 'Rootless tweaks (Dopamine / Palera1n /var/jb) — convertible to Rootful.', accent: '#38bdf8', icon: 'fas fa-shield-alt' },
+        { key: 'arm64e', title: 'arm64e (RootHide)', desc: 'RootHide architecture tweaks — anti-jailbreak detection bypass by default.', accent: '#fb7185', icon: 'fas fa-user-secret' }
+    ];
+    const existingBuilds = Array.isArray(file && file.debArchBuilds) ? file.debArchBuilds : [];
+    const hasMainB2 = Boolean(file && file.fileKey && file.fileKey !== 'external-link');
+    const validArches = ['arm', 'arm64', 'arm64e'];
+    const currentPrimary = (file && validArches.includes(file.primaryDebArch))
+        ? file.primaryDebArch
+        : (file && file.isRootHideCompatible ? 'arm64e' : 'arm64');
+
+    function resolveCloudSvg(prov, url) {
+        const str = `${prov || ''} ${url || ''}`.toLowerCase();
+        if (str.includes('proton')) return '/images/cloud/proton-drive.svg';
+        if (str.includes('onedrive') || str.includes('1drv.ms')) return '/images/cloud/onedrive.svg';
+        if (str.includes('dropbox')) return '/images/cloud/dropbox.svg';
+        if (/(?:^|\/\/|\.)box\.com/i.test(str) || /\bbox\b/.test(str)) return '/images/cloud/box.svg';
+        if (str.includes('mega')) return '/images/cloud/mega.svg';
+        if (str.includes('drive') || str.includes('google')) return '/images/cloud/google-drive.svg';
+        if (str.includes('mediafire')) return '/images/cloud/mediafire.svg';
+        return '';
+    }
+%>
+
+<style>
+    .deb-mgr-wrap {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 18px 16px 60px;
+        box-sizing: border-box;
+    }
+    .deb-mgr-hero {
+        background: var(--surface, var(--dark-gray));
+        border: 1px solid var(--border-color, #333);
+        border-radius: 16px;
+        padding: 20px;
+        margin-bottom: 22px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+    }
+    .deb-mgr-hero-left {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        min-width: 0;
+        flex: 1 1 260px;
+    }
+    .deb-mgr-icon {
+        width: 58px;
+        height: 58px;
+        border-radius: 14px;
+        object-fit: cover;
+        border: 1px solid var(--border-color, #444);
+        flex-shrink: 0;
+        background: var(--black);
+    }
+    .deb-mgr-card {
+        background: var(--surface, var(--dark-gray));
+        border: 1px solid var(--border-color, #333);
+        border-radius: 16px;
+        padding: 20px;
+        margin-bottom: 18px;
+        box-sizing: border-box;
+    }
+    .deb-mgr-card-top {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 14px;
+    }
+    .deb-mgr-stored {
+        background: rgba(34, 197, 94, 0.1);
+        border: 1px solid rgba(34, 197, 94, 0.35);
+        border-radius: 10px;
+        padding: 12px 14px;
+        margin-bottom: 14px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        word-break: break-word;
+        overflow-wrap: anywhere;
+    }
+    .deb-mgr-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+        gap: 14px;
+        margin-bottom: 14px;
+    }
+    .deb-mgr-input, .deb-mgr-file {
+        width: 100%;
+        padding: 10px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--border-color, #333);
+        background: var(--surface-secondary, var(--black));
+        color: var(--white);
+        font-family: inherit;
+        font-size: 0.9rem;
+        box-sizing: border-box;
+    }
+    .deb-mgr-mirror-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        background: var(--surface-secondary, rgba(255,255,255,0.03));
+        border: 1px solid var(--border-color, rgba(255,255,255,0.08));
+        padding: 9px 10px;
+        border-radius: 10px;
+    }
+    .deb-mgr-mirror-row input {
+        margin: 0;
+        min-width: 0;
+        padding: 8px 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border-color, #333);
+        background: var(--surface, var(--black));
+        color: var(--white);
+        font-family: inherit;
+        font-size: 0.86rem;
+        box-sizing: border-box;
+    }
+    .deb-mgr-footer {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        justify-content: flex-end;
+        align-items: center;
+        margin-top: 22px;
+    }
+    @media (max-width: 560px) {
+        .deb-mgr-hero, .deb-mgr-card {
+            padding: 15px 13px;
+        }
+        .deb-mgr-mirror-row input {
+            flex: 1 1 100% !important;
+        }
+        .deb-mgr-footer a, .deb-mgr-footer button {
+            width: 100%;
+            justify-content: center;
+        }
+    }
+</style>
+
+<main class="container" style="padding-top: 1.5rem;">
+    <%- include('../partials/go-back-button', { fallback: `/mods/${file._id}/edit` }) %>
+
+    <div class="deb-mgr-wrap">
+        <% if (typeof error !== 'undefined' && error) { %>
+            <div style="margin-bottom: 16px; padding: 12px 16px; border-radius: 10px; background: rgba(239,68,68,0.12); border: 1px solid rgba(239,68,68,0.4); color: #f87171; font-weight: 600;">
+                <i class="fas fa-exclamation-triangle" style="margin-right: 6px;"></i><%= error %>
+            </div>
+        <% } %>
+        <% if (typeof success !== 'undefined' && success) { %>
+            <div style="margin-bottom: 16px; padding: 12px 16px; border-radius: 10px; background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.4); color: #2ecc71; font-weight: 600;">
+                <i class="fas fa-check-circle" style="margin-right: 6px;"></i><%= success %>
+            </div>
+        <% } %>
+
+        <div class="deb-mgr-hero">
+            <div class="deb-mgr-hero-left">
+                <img src="<%= iconUrl || '/images/default-app-icon.png' %>" alt="<%= file.name %>" class="deb-mgr-icon" onerror="this.src='/images/default-app-icon.png'">
+                <div style="min-width: 0; flex: 1;">
+                    <span style="display: inline-block; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #ff9800; background: rgba(255,152,0,0.12); border: 1px solid rgba(255,152,0,0.35); padding: 2px 9px; border-radius: 999px; margin-bottom: 5px;">
+                        iOS DEB Multi-Architecture Manager
+                    </span>
+                    <h1 style="margin: 0; font-size: 1.38rem; color: var(--white); word-break: break-word;"><%= file.name %></h1>
+                    <div style="font-size: 0.85rem; color: var(--silver); margin-top: 3px;">
+                        Version <strong><%= file.version || '1.0' %></strong> &bull; Manage <strong>arm</strong>, <strong>arm64</strong>, &amp; <strong>arm64e</strong> files, links, and cloud mirrors
+                    </div>
+                </div>
+            </div>
+            <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                <a href="/mods/<%= file._id %>/edit" class="btn btn-secondary" style="padding: 9px 14px; border-radius: 10px; font-size: 0.85rem; text-decoration: none;">
+                    <i class="fas fa-pen"></i> Edit Mod Info
+                </a>
+                <a href="/mods/<%= file._id %>/add-version" class="btn btn-secondary" style="padding: 9px 14px; border-radius: 10px; font-size: 0.85rem; text-decoration: none; border-color: var(--gold); color: var(--gold);">
+                    <i class="fas fa-arrow-up"></i> Update DEB
+                </a>
+            </div>
+        </div>
+
+        <form action="/mods/<%= file._id %>/deb-builds" method="POST" enctype="multipart/form-data">
+            <div class="deb-mgr-card">
+                <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;">
+                    <div style="flex: 1 1 260px;">
+                        <h3 style="margin: 0 0 4px 0; font-size: 1.02rem; color: var(--white); display: flex; align-items: center; gap: 8px;">
+                            <i class="fas fa-star" style="color: var(--gold);"></i> Primary Uploaded DEB Architecture
+                        </h3>
+                        <p style="margin: 0; font-size: 0.84rem; color: var(--silver);">
+                            <% if (hasMainB2) { %>
+                                Main GPLCloud File: <strong style="color: var(--white); word-break: break-word;"><%= file.originalFilename || file.fileKey %></strong>
+                                <% if (file.fileSize) { %>(<%= (file.fileSize / (1024 * 1024)).toFixed(2) %> MB)<% } %>
+                            <% } else { %>
+                                Choose which architecture represents the main/default package when no separate primary .deb is stored.
+                            <% } %>
+                        </p>
+                    </div>
+                    <div style="min-width: 205px; flex: 0 1 240px;">
+                        <select name="primaryDebArch" id="mgrPrimaryDebArch" class="gpl-select" aria-label="Primary DEB architecture">
+                            <option value="arm" <%= currentPrimary === 'arm' ? 'selected' : '' %>>arm (Rootful)</option>
+                            <option value="arm64" <%= currentPrimary === 'arm64' ? 'selected' : '' %>>arm64 (Rootless)</option>
+                            <option value="arm64e" <%= currentPrimary === 'arm64e' ? 'selected' : '' %>>arm64e (RootHide)</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <% debDefs.forEach(def => {
+                const build = existingBuilds.find(b => b && b.arch === def.key) || null;
+                const isPrimaryCard = Boolean(hasMainB2 && currentPrimary === def.key);
+                const hasArchStored = Boolean(build && build.fileKey && build.fileKey !== 'external-link');
+                const isChecked = Boolean(isPrimaryCard || (build && (build.fileKey || build.externalDownloadUrl || build.directDownloadUrl || (build.alternativeLinks && build.alternativeLinks.length))));
+                const mirrors = (build && Array.isArray(build.alternativeLinks)) ? build.alternativeLinks : [];
+            %>
+                <div class="deb-mgr-card" style="border-left: 4px solid <%= def.accent %>;">
+                    <div class="deb-mgr-card-top">
+                        <label style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; flex: 1 1 220px; min-width: 0; margin: 0;">
+                            <input type="checkbox" name="debArchEnabled_<%= def.key %>" id="debArchEnabled_<%= def.key %>" value="true"
+                                <%= isChecked ? 'checked' : '' %>
+                                onchange="document.getElementById('debMgrBody_<%= def.key %>').style.display = this.checked ? 'block' : 'none';"
+                                style="accent-color: <%= def.accent %>; width: 18px; height: 18px; margin-top: 3px; flex-shrink: 0;">
+                            <span style="min-width: 0;">
+                                <strong style="color: var(--white); font-size: 1.04rem; display: inline-flex; align-items: center; gap: 7px;">
+                                    <i class="<%= def.icon %>" style="color: <%= def.accent %>;"></i> <%= def.title %>
+                                </strong>
+                                <span style="display: block; color: var(--silver); font-size: 0.84rem; margin-top: 2px;"><%= def.desc %></span>
+                            </span>
+                        </label>
+                        <div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center;">
+                            <% if (isPrimaryCard || hasArchStored) { %>
+                                <span style="font-size: 0.74rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(34,197,94,0.14); color: #2ecc71; border: 1px solid rgba(34,197,94,0.35);">
+                                    <i class="fas fa-check"></i> File Stored
+                                </span>
+                            <% } %>
+                            <span style="font-size: 0.74rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: <%= def.accent %>22; color: <%= def.accent %>; border: 1px solid <%= def.accent %>66;">
+                                <%= def.key %>
+                            </span>
+                        </div>
+                    </div>
+
+                    <div id="debMgrBody_<%= def.key %>" style="display: <%= isChecked ? 'block' : 'none' %>; padding-top: 14px; border-top: 1px solid var(--border-color, rgba(255,255,255,0.08));">
+                        <% if (isPrimaryCard) { %>
+                            <div class="deb-mgr-stored">
+                                <span style="color: var(--green, #2ecc71); font-size: 0.86rem; font-weight: 600;">
+                                    <i class="fas fa-check-circle"></i> Primary File: <strong style="color: var(--white);"><%= file.originalFilename || file.fileKey %></strong>
+                                    <% if (file.fileSize) { %> (<%= (file.fileSize / (1024 * 1024)).toFixed(2) %> MB)<% } %>
+                                </span>
+                                <span style="font-size: 0.78rem; color: var(--silver);">Change Primary Architecture selector above to reassign or upload below.</span>
+                            </div>
+                        <% } %>
+
+                        <% if (hasArchStored) { %>
+                            <div class="deb-mgr-stored">
+                                <span style="color: var(--green, #2ecc71); font-size: 0.86rem; font-weight: 600;">
+                                    <i class="fas fa-archive"></i> Stored <%= def.key %>: <strong style="color: var(--white);"><%= build.originalFilename || build.fileKey %></strong>
+                                    <% if (build.fileSize) { %> (<%= (build.fileSize / (1024 * 1024)).toFixed(2) %> MB)<% } %>
+                                </span>
+                                <label style="display: inline-flex; align-items: center; gap: 6px; color: var(--red, #f87171); font-size: 0.84rem; font-weight: 600; cursor: pointer; margin: 0;">
+                                    <input type="checkbox" name="debRemoveFile_<%= def.key %>" value="true" style="accent-color: #ef4444;"> Delete Stored File
+                                </label>
+                            </div>
+                        <% } %>
+
+                        <div class="deb-mgr-grid">
+                            <div>
+                                <label for="debFile_<%= def.key %>" style="display: flex; align-items: center; gap: 6px; font-size: 0.84rem; font-weight: 600; color: var(--silver); margin-bottom: 6px;">
+                                    <i class="fas fa-file-upload" style="color: <%= def.accent %>;"></i> <%= (isPrimaryCard || hasArchStored) ? `Replace ${def.key} .deb File` : `Upload ${def.key} .deb File` %>
+                                </label>
+                                <input type="file" id="debFile_<%= def.key %>" name="debFile_<%= def.key %>" accept=".deb,.zip,.tar.gz" class="deb-mgr-file">
+                            </div>
+                            <div>
+                                <label for="debExternalUrl_<%= def.key %>" style="display: flex; align-items: center; gap: 6px; font-size: 0.84rem; font-weight: 600; color: var(--silver); margin-bottom: 6px;">
+                                    <i class="fas fa-link" style="color: <%= def.accent %>;"></i> Direct Download / External URL (<%= def.key %>)
+                                </label>
+                                <input type="url" id="debExternalUrl_<%= def.key %>" name="debExternalUrl_<%= def.key %>" class="deb-mgr-input"
+                                    placeholder="https://dropbox.com/... or direct .deb URL"
+                                    value="<%= (build && (build.externalDownloadUrl || build.directDownloadUrl)) || '' %>">
+                            </div>
+                        </div>
+
+                        <div>
+                            <div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px;">
+                                <span style="font-size: 0.84rem; font-weight: 600; color: var(--silver); display: inline-flex; align-items: center; gap: 6px;">
+                                    <i class="fas fa-cloud" style="color: var(--gold);"></i> Cloud Alternative Links (<%= def.key %>)
+                                </span>
+                                <button type="button" class="btn btn-secondary deb-mgr-add-mirror" data-arch="<%= def.key %>" style="padding: 5px 12px; font-size: 0.78rem; border-radius: 8px;">
+                                    <i class="fas fa-plus"></i> Add Cloud Mirror
+                                </button>
+                            </div>
+                            <div id="debMgrMirrors_<%= def.key %>" style="display: flex; flex-direction: column; gap: 8px;">
+                                <% mirrors.forEach(m => {
+                                    const svg = resolveCloudSvg(m.providerName, m.url);
+                                %>
+                                    <div class="deb-mgr-mirror-row">
+                                        <img class="mgr-cloud-img" src="<%= svg %>" alt="" style="width: 18px; height: 18px; object-fit: contain; display: <%= svg ? 'inline-block' : 'none' %>;">
+                                        <i class="fas fa-cloud mgr-cloud-fa" style="color: var(--gold); display: <%= svg ? 'none' : 'inline-block' %>;"></i>
+                                        <input type="text" name="debAltProvider_<%= def.key %>" value="<%= m.providerName || '' %>" placeholder="Provider (Dropbox, Drive, Mega, Box, OneDrive, Proton)" style="flex: 1 1 160px;">
+                                        <input type="url" name="debAltUrl_<%= def.key %>" value="<%= m.url || '' %>" placeholder="https://..." style="flex: 2 1 220px;">
+                                        <button type="button" class="btn btn-secondary" onclick="this.closest('.deb-mgr-mirror-row').remove()" style="padding: 6px 10px; color: #f87171; border-color: rgba(239,68,68,0.4);" title="Remove mirror"><i class="fas fa-times"></i></button>
+                                    </div>
+                                <% }) %>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            <% }) %>
+
+            <div class="deb-mgr-footer">
+                <a href="/mods/<%= file._id %>" class="btn btn-secondary" style="padding: 11px 20px; border-radius: 12px; text-decoration: none;">
+                    View Download Page
+                </a>
+                <button type="submit" class="btn btn-primary" style="padding: 12px 26px; border-radius: 12px; font-weight: 800; background: var(--gold); color: var(--black); border: none; box-shadow: 0 4px 16px var(--glow-gold); cursor: pointer;">
+                    <i class="fas fa-save" style="margin-right: 6px;"></i> Save All DEB Builds
+                </button>
+            </div>
+        </form>
+    </div>
+</main>
+
+<script>
+(function () {
+    function detectCloudSvg(txt) {
+        var s = String(txt || '').toLowerCase();
+        if (s.includes('proton')) return '/images/cloud/proton-drive.svg';
+        if (s.includes('onedrive') || s.includes('1drv.ms')) return '/images/cloud/onedrive.svg';
+        if (s.includes('dropbox')) return '/images/cloud/dropbox.svg';
+        if (/(?:^|\/\/|\.)box\.com/i.test(s) || /\bbox\b/.test(s)) return '/images/cloud/box.svg';
+        if (s.includes('mega')) return '/images/cloud/mega.svg';
+        if (s.includes('drive') || s.includes('google')) return '/images/cloud/google-drive.svg';
+        if (s.includes('mediafire')) return '/images/cloud/mediafire.svg';
+        return '';
+    }
+    function bindMirrorRow(row) {
+        var prov = row.querySelector('input[name^="debAltProvider_"]');
+        var url = row.querySelector('input[name^="debAltUrl_"]');
+        var img = row.querySelector('.mgr-cloud-img');
+        var fa = row.querySelector('.mgr-cloud-fa');
+        var update = function () {
+            var res = detectCloudSvg((prov ? prov.value : '') + ' ' + (url ? url.value : ''));
+            if (img && fa) {
+                if (res) { img.src = res; img.style.display = 'inline-block'; fa.style.display = 'none'; }
+                else { img.style.display = 'none'; fa.style.display = 'inline-block'; }
+            }
+        };
+        if (prov) prov.addEventListener('input', update);
+        if (url) url.addEventListener('input', update);
+    }
+    document.querySelectorAll('.deb-mgr-mirror-row').forEach(bindMirrorRow);
+    document.querySelectorAll('.deb-mgr-add-mirror').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var arch = btn.dataset.arch;
+            var list = document.getElementById('debMgrMirrors_' + arch);
+            if (!list) return;
+            var row = document.createElement('div');
+            row.className = 'deb-mgr-mirror-row';
+            row.innerHTML = '<img class="mgr-cloud-img" src="" alt="" style="width:18px;height:18px;object-fit:contain;display:none;">' +
+                '<i class="fas fa-cloud mgr-cloud-fa" style="color:var(--gold);display:inline-block;"></i>' +
+                '<input type="text" name="debAltProvider_' + arch + '" placeholder="Provider (Dropbox, Drive, Mega, Box, OneDrive, Proton)" style="flex:1 1 160px;">' +
+                '<input type="url" name="debAltUrl_' + arch + '" placeholder="https://..." style="flex:2 1 220px;">' +
+                '<button type="button" class="btn btn-secondary" onclick="this.closest(\'.deb-mgr-mirror-row\').remove()" style="padding:6px 10px;color:#f87171;border-color:rgba(239,68,68,0.4);"><i class="fas fa-times"></i></button>';
+            list.appendChild(row);
+            bindMirrorRow(row);
+        });
+    });
+})();
+</script>
+
+<%- include('../partials/footer') %>

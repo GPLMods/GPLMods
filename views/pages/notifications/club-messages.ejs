@@ -10,7 +10,7 @@
         align-items: center;
         justify-content: space-between;
         margin-bottom: 24px;
-        border-bottom: 1px solid #282a36;
+        border-bottom: 1px solid var(--border-color, #282a36);
         padding-bottom: 16px;
         flex-wrap: wrap;
         gap: 16px;
@@ -18,7 +18,7 @@
     .club-notifs-title h1 {
         font-size: 2rem;
         font-weight: 800;
-        color: #fff;
+        color: var(--text-primary, #fff);
         margin: 0 0 6px 0;
         display: flex;
         align-items: center;
@@ -131,18 +131,19 @@
     }
 
     .club-notif-card {
-        background: #14151b;
-        border: 1px solid #282a36;
+        background: var(--surface, #14151b);
+        border: 1px solid var(--border-color, #282a36);
         border-radius: 16px;
         padding: 20px;
         display: flex;
         align-items: flex-start;
         justify-content: space-between;
         gap: 18px;
-        transition: transform 0.2s, border-color 0.2s;
+        transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
     }
     .club-notif-card:hover {
-        border-color: rgba(255, 215, 0, 0.4);
+        border-color: var(--gold);
+        box-shadow: 0 8px 20px var(--glow-gold, rgba(255, 215, 0, 0.15));
         transform: translateY(-2px);
     }
     .notif-left-col {
@@ -154,7 +155,7 @@
         width: 48px;
         height: 48px;
         border-radius: 14px;
-        background: rgba(255, 215, 0, 0.12);
+        background: var(--glow-gold, rgba(255, 215, 0, 0.12));
         color: var(--gold);
         display: flex;
         align-items: center;
@@ -165,11 +166,11 @@
     .notif-content-info h3 {
         margin: 0 0 6px 0;
         font-size: 1.05rem;
-        color: #fff;
+        color: var(--text-primary, #fff);
     }
     .notif-content-info p {
         margin: 0 0 8px 0;
-        color: var(--silver);
+        color: var(--text-secondary, var(--silver));
         font-size: 0.9rem;
         line-height: 1.5;
     }
@@ -213,12 +214,12 @@
         color: #fff;
     }
     .empty-notifs-box {
-        background: #14151b;
-        border: 1px dashed #282a36;
+        background: var(--surface, #14151b);
+        border: 1px dashed var(--border-color, #282a36);
         border-radius: 16px;
         padding: 60px 20px;
         text-align: center;
-        color: var(--silver);
+        color: var(--text-secondary, var(--silver));
     }
 </style>
 
@@ -227,13 +228,17 @@
     <%- include('../../partials/go-back-button', { fallback: '/notifications' }) %>
     <!-- ======================================== -->
 
-    <div class="club-notifs-header" style="margin-top: 1rem;">
+    <div class="club-notifs-header" style="margin-top: 1rem; gap: 14px; flex-wrap: wrap;">
         <div class="club-notifs-title">
             <h1><i class="fas fa-users" style="color: var(--gold);"></i> Club Alerts &amp; Requests</h1>
             <p>Manage community join requests, invitations, and alerts for your clubs.</p>
         </div>
 
-        <div>
+        <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; flex: 1 1 320px; justify-content: flex-end;">
+            <div style="flex:1 1 200px; max-width:300px; display:flex; align-items:center; gap:8px; background:var(--surface, #14151b); border:1px solid var(--border-color, #282a36); border-radius:10px; padding:9px 12px;">
+                <i class="fas fa-search" style="color: var(--gold);"></i>
+                <input type="text" id="clubAlertSearchInput" placeholder="Filter club alerts..." oninput="filterNotifications(document.getElementById('notifTypeFilter').value)" style="width:100%; background:transparent; border:none; outline:none; color:var(--white); font-size:0.9rem; font-family:inherit;">
+            </div>
             <!-- Custom Styled Dropdown UI -->
             <div class="custom-select-wrapper" id="notifDropdownWrapper">
                 <div class="custom-select" id="notifCustomSelect">
@@ -332,21 +337,24 @@
 
 <script>
     function filterNotifications(filterValue) {
+        const q = (document.getElementById('clubAlertSearchInput')?.value || '').trim().toLowerCase();
         const cards = document.querySelectorAll('.club-notif-card');
         cards.forEach(card => {
-            if (filterValue === 'all') {
-                card.style.display = 'flex';
-            } else if (filterValue === 'requests' && card.classList.contains('notif-item-requests')) {
-                card.style.display = 'flex';
-            } else if (filterValue === 'invites' && card.classList.contains('notif-item-invites')) {
-                card.style.display = 'flex';
-            } else if (filterValue === 'updates' && card.classList.contains('notif-item-updates')) {
-                card.style.display = 'flex';
-            } else {
-                card.style.display = 'none';
-            }
+            const textMatch = !q || card.textContent.toLowerCase().includes(q);
+            let catMatch = false;
+            if (filterValue === 'all') catMatch = true;
+            else if (filterValue === 'requests' && card.classList.contains('notif-item-requests')) catMatch = true;
+            else if (filterValue === 'invites' && card.classList.contains('notif-item-invites')) catMatch = true;
+            else if (filterValue === 'updates' && card.classList.contains('notif-item-updates')) catMatch = true;
+            card.style.display = (textMatch && catMatch) ? 'flex' : 'none';
         });
     }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        if (typeof window.refreshNotificationBadge === 'function') {
+            window.refreshNotificationBadge();
+        }
+    });
 
     async function handleJoinRequest(clubSlug, requestId, action) {
         try {

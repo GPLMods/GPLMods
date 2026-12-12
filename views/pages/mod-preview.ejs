@@ -100,16 +100,20 @@
     }
     .meta-info li {
         display: grid;
-        grid-template-columns: minmax(105px, 38%) minmax(0, 1fr);
-        gap: 12px;
+        grid-template-columns: minmax(96px, 42%) minmax(0, 1fr);
+        gap: 8px 12px;
         padding: 10px 0;
-        border-bottom: 1px solid #2a2a2a;
+        border-bottom: 1px solid var(--border-color, #2a2a2a);
         color: var(--silver);
         align-items: start;
     }
     .meta-info li > span:first-child {
         min-width: 0;
         text-align: left;
+        justify-self: start;
+        white-space: normal;
+        overflow-wrap: break-word;
+        word-break: normal;
     }
     .meta-info .meta-value {
         min-width: 0;
@@ -523,37 +527,57 @@
         flex-shrink: 0;
     }
     .preview-vote-row {
-        display: flex;
-        gap: 6px;
-        margin-top: 6px;
-        justify-content: flex-end;
-        flex-wrap: wrap;
-    }
-    .preview-vote-btn {
         display: inline-flex;
         align-items: center;
-        gap: 5px;
-        padding: 4px 10px;
-        border-radius: 8px;
-        font-size: 0.78em;
-        font-weight: 700;
+        gap: 6px;
+        background: rgba(0, 0, 0, 0.35);
+        padding: 3px 5px;
+        border-radius: 20px;
+        border: 1px solid var(--border-color, #2a2a2a);
+    }
+    html[data-color-mode="light"] .preview-vote-row {
+        background: var(--surface-secondary, #f0f0ee);
+    }
+    .preview-vote-btn {
+        border: 1px solid transparent;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        font-size: 0.82em;
         cursor: pointer;
-        border: 1px solid #444;
-        background: rgba(255,255,255,0.04);
+        transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--surface-secondary, #1e1e1e);
         color: var(--silver);
-        transition: all 0.2s ease;
+        outline: none;
+    }
+    .preview-vote-btn.working {
+        background: rgba(46, 125, 50, 0.14);
+        color: #66bb6a;
+        border-color: rgba(76, 175, 80, 0.35);
     }
     .preview-vote-btn.working:hover,
     .preview-vote-btn.working.active {
-        background: rgba(46, 204, 113, 0.18);
-        color: #4ade80;
-        border-color: rgba(46, 204, 113, 0.55);
+        background: linear-gradient(135deg, #43a047, #2e7d32);
+        color: #ffffff;
+        border-color: #81c784;
+        box-shadow: 0 0 12px rgba(76, 175, 80, 0.65);
+        transform: scale(1.08);
+    }
+    .preview-vote-btn.broken {
+        background: rgba(211, 47, 47, 0.14);
+        color: #ef5350;
+        border-color: rgba(239, 83, 80, 0.35);
     }
     .preview-vote-btn.broken:hover,
     .preview-vote-btn.broken.active {
-        background: rgba(239, 68, 68, 0.18);
-        color: #f87171;
-        border-color: rgba(239, 68, 68, 0.55);
+        background: linear-gradient(135deg, #e53935, #c62828);
+        color: #ffffff;
+        border-color: #e57373;
+        box-shadow: 0 0 12px rgba(229, 57, 53, 0.65);
+        transform: scale(1.08);
     }
     .preview-rank-badge {
         display: inline-flex;
@@ -593,17 +617,33 @@
     }
     .preview-reply-card {
         margin-top: 12px;
-        margin-left: 18px;
+        margin-left: 14px;
         padding: 12px 14px;
-        background: rgba(10, 10, 14, 0.9);
+        background: var(--surface-secondary, rgba(10, 10, 14, 0.9));
         border-left: 3px solid var(--gold);
         border-radius: 0 8px 8px 0;
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+    .preview-reply-card p {
+        overflow-wrap: anywhere;
+        word-break: break-word;
+    }
+    .preview-reply-card .demo-del-reply-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 9px;
+        border-radius: 6px;
+        background: rgba(239, 68, 68, 0.1);
+        border: 1px solid rgba(239, 68, 68, 0.3) !important;
+        flex-shrink: 0;
     }
     .preview-reply-form {
         margin-top: 12px;
         padding: 12px;
-        background: rgba(12, 13, 18, 0.92);
-        border: 1px dashed rgba(56, 189, 248, 0.45);
+        background: var(--surface-secondary, rgba(12, 13, 18, 0.92));
+        border: 1px dashed color-mix(in srgb, var(--gold) 45%, transparent);
         border-radius: 8px;
     }
 </style>
@@ -694,15 +734,15 @@
                     <strong style="color: var(--blue);"><i class="fas fa-file-alt"></i> Draft Preview</strong>
                 </div>
                 <div class="working-summary">
-                    <span>Working Rate (Demo Vote)</span>
+                    <span>Working</span>
                     <div class="working-summary-value">
-                        <strong id="preview-working-rate" style="color: var(--green);">100% (1 / 1)</strong>
+                        <strong id="preview-working-rate" style="color: var(--green);">100%</strong>
                         <div class="preview-vote-row">
-                            <button type="button" class="preview-vote-btn working" id="btn-demo-working">
-                                <i class="fas fa-thumbs-up"></i> Working (<span id="demo-working-count">1</span>)
+                            <button type="button" class="preview-vote-btn working" id="btn-demo-working" title="Vote: It Works (Demo: 1)" aria-label="Vote Working (Demo)">
+                                <i class="fas fa-check"></i>
                             </button>
-                            <button type="button" class="preview-vote-btn broken" id="btn-demo-broken">
-                                <i class="fas fa-thumbs-down"></i> Not Working (<span id="demo-broken-count">0</span>)
+                            <button type="button" class="preview-vote-btn broken" id="btn-demo-broken" title="Vote: Broken / Not Working (Demo: 0)" aria-label="Vote Broken (Demo)">
+                                <i class="fas fa-times"></i>
                             </button>
                         </div>
                     </div>
@@ -793,7 +833,7 @@
 
             <!-- Alternative Mirrors Preview (if added) -->
             <% if (file.alternativeLinks && file.alternativeLinks.length > 0) { %>
-                <div class="mirrors-panel" style="background-color: #222; border-radius: 10px; padding: 15px; margin-bottom: 20px; border: 1px solid #333; text-align: left;">
+                <div class="mirrors-panel" style="background-color: var(--surface-secondary, #222); border-radius: 10px; padding: 15px; margin-bottom: 20px; border: 1px solid var(--border-color, #333); text-align: left;">
                     <span style="color: var(--silver); font-size: 0.85em; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; display: block; margin-bottom: 10px;">
                         <i class="fas fa-link" style="margin-right: 5px; color: var(--gold);"></i> Alternative Mirrors (Preview)
                     </span>
@@ -831,7 +871,7 @@
             <!-- 1-Click iOS Installers Preview (Matches Download Page: Sideloading Tools for IPA, Package Managers for DEB) -->
             <% const isIosCategory = (file.category === 'ios-jailed' || file.category === 'ios-jailbroken'); %>
             <% if (isIosCategory) { %>
-                <div class="install-panel" style="background-color: var(--black); border: 1px solid #333; border-radius: 12px; padding: 18px; margin-bottom: 20px; text-align: left;">
+                <div class="install-panel" style="background-color: var(--surface-secondary, var(--black)); border: 1px solid var(--border-color, #333); border-radius: 12px; padding: 18px; margin-bottom: 20px; text-align: left;">
                     <h3 style="color: var(--white); font-size: 1.05em; margin-bottom: 6px; display: flex; align-items: center; gap: 8px;">
                         <i class="fab fa-apple"></i> 1-Click Direct Install (Preview)
                     </h3>
@@ -944,7 +984,7 @@
                                     else if (arch === 'arm64e') pArchLabel = 'arm64e (RootHide)';
                                 }
                             %>
-                                <span style="background: #222; border: 1px solid #444; padding: 2px 8px; border-radius: 4px; font-size: 0.85em; color: var(--silver);">
+                                <span style="background: var(--surface-secondary, #222); border: 1px solid var(--border-color, #444); padding: 2px 8px; border-radius: 4px; font-size: 0.85em; color: var(--text-secondary, var(--silver));">
                                     <%= pArchLabel %>
                                 </span>
                             <% }) %>
@@ -1314,7 +1354,7 @@
                         </div>
                         <div>
                             <label for="demoReviewerRank" style="display:block; font-size:0.78em; color:var(--silver); margin-bottom:4px;">Demo User Rank</label>
-                            <select id="demoReviewerRank">
+                            <select id="demoReviewerRank" class="gpl-select">
                                 <option value="member">Member (Standard)</option>
                                 <option value="gpl-lite">GPL Lite (Silver)</option>
                                 <option value="gpl-pro" selected>GPL Pro (Gold)</option>
@@ -1468,13 +1508,18 @@
             const total = workingVotes + brokenVotes;
             const pct = total > 0 ? Math.round((workingVotes / total) * 100) : 100;
             if (rateEl) {
-                rateEl.textContent = `${pct}% (${workingVotes} / ${total})`;
+                rateEl.textContent = total > 0 ? `${pct}%` : 'N/A';
+                rateEl.title = `Working: ${workingVotes}, Broken: ${brokenVotes}`;
                 rateEl.style.color = pct >= 70 ? 'var(--green)' : (pct >= 40 ? 'var(--gold)' : 'var(--red)');
             }
-            if (workCountEl) workCountEl.textContent = String(workingVotes);
-            if (brokenCountEl) brokenCountEl.textContent = String(brokenVotes);
-            if (btnDemoWork) btnDemoWork.classList.toggle('active', activeDemoVote === 'working');
-            if (btnDemoBroken) btnDemoBroken.classList.toggle('active', activeDemoVote === 'broken');
+            if (btnDemoWork) {
+                btnDemoWork.classList.toggle('active', activeDemoVote === 'working');
+                btnDemoWork.title = `Vote: It Works (Demo Working: ${workingVotes})`;
+            }
+            if (btnDemoBroken) {
+                btnDemoBroken.classList.toggle('active', activeDemoVote === 'broken');
+                btnDemoBroken.title = `Vote: Broken / Not Working (Demo Broken: ${brokenVotes})`;
+            }
         }
 
         if (btnDemoWork) {
@@ -1630,9 +1675,9 @@
                             </button>
                         </div>
 
-                        <div class="preview-reply-form" id="demo-edit-box-${escHtml(rev.id)}" style="display: none; border-color: rgba(255, 215, 0, 0.5);">
+                        <div class="preview-reply-form" id="demo-edit-box-${escHtml(rev.id)}" style="display: none; border-color: color-mix(in srgb, var(--gold) 50%, transparent);">
                             <div style="display:flex; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
-                                <select id="demo-edit-stars-${escHtml(rev.id)}" style="background:var(--black); color:var(--white); border:1px solid #333; padding:6px 10px; border-radius:6px;">
+                                <select id="demo-edit-stars-${escHtml(rev.id)}" class="gpl-select" style="background:var(--surface, var(--black)); color:var(--text-primary, var(--white)); border:1px solid var(--border-color, #333); padding:6px 10px; border-radius:6px;">
                                     <option value="5" ${Number(rev.rating) === 5 ? 'selected' : ''}>★★★★★ (5)</option>
                                     <option value="4" ${Number(rev.rating) === 4 ? 'selected' : ''}>★★★★☆ (4)</option>
                                     <option value="3" ${Number(rev.rating) === 3 ? 'selected' : ''}>★★★☆☆ (3)</option>
@@ -1640,7 +1685,7 @@
                                     <option value="1" ${Number(rev.rating) === 1 ? 'selected' : ''}>★☆☆☆☆ (1)</option>
                                 </select>
                             </div>
-                            <textarea id="demo-edit-input-${escHtml(rev.id)}" style="width:100%; background:var(--black); color:var(--white); border:1px solid #333; border-radius:6px; padding:8px; min-height:70px;">${escHtml(rev.comment)}</textarea>
+                            <textarea id="demo-edit-input-${escHtml(rev.id)}" style="width:100%; background:var(--surface, var(--black)); color:var(--text-primary, var(--white)); border:1px solid var(--border-color, #333); border-radius:6px; padding:8px; min-height:70px; box-sizing:border-box;">${escHtml(rev.comment)}</textarea>
                             <div style="text-align:right; margin-top:8px;">
                                 <button type="button" class="btn btn-primary demo-save-edit-btn" data-review-id="${escHtml(rev.id)}" style="padding:5px 14px; font-size:0.84em;">Save Edit</button>
                             </div>
@@ -1649,7 +1694,7 @@
                         <div class="preview-reply-form" id="demo-reply-box-${escHtml(rev.id)}" style="display: none;">
                             <div class="sandbox-controls-grid" style="margin-bottom: 8px;">
                                 <input type="text" id="demo-reply-name-${escHtml(rev.id)}" value="<%= (file.uploader || 'Uploader').replace(/"/g, '') %>" placeholder="Responder Name">
-                                <select id="demo-reply-rank-${escHtml(rev.id)}">
+                                <select id="demo-reply-rank-${escHtml(rev.id)}" class="gpl-select">
                                     <option value="owner">Owner</option>
                                     <option value="admin">Admin</option>
                                     <option value="support">Support</option>
@@ -1659,7 +1704,7 @@
                                     <option value="member">Member</option>
                                 </select>
                             </div>
-                            <textarea id="demo-reply-input-${escHtml(rev.id)}" placeholder="Write a sandbox reply..." style="width:100%; background:var(--black); color:var(--white); border:1px solid #333; border-radius:6px; padding:8px; min-height:68px;"></textarea>
+                            <textarea id="demo-reply-input-${escHtml(rev.id)}" placeholder="Write a sandbox reply..." style="width:100%; background:var(--surface, var(--black)); color:var(--text-primary, var(--white)); border:1px solid var(--border-color, #333); border-radius:6px; padding:8px; min-height:68px; box-sizing:border-box;"></textarea>
                             <div style="text-align:right; margin-top:8px;">
                                 <button type="button" class="btn btn-secondary demo-post-reply-btn" data-review-id="${escHtml(rev.id)}" style="padding:5px 14px; font-size:0.84em; border-color:var(--blue); color:var(--blue);">Post Reply</button>
                             </div>
@@ -1669,6 +1714,9 @@
                     </div>
                 `;
             }).join('');
+            if (typeof window.initGplCustomSelects === 'function') {
+                window.initGplCustomSelects(reviewListEl);
+            }
         }
 
         if (reviewFormEl) {

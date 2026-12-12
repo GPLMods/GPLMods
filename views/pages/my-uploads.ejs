@@ -12,20 +12,20 @@
     .filter-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
     .filter-row-label { font-size: 0.85em; text-transform: uppercase; color: var(--silver); letter-spacing: 0.6px; font-weight: 700; min-width: 90px; display: inline-flex; align-items: center; gap: 6px; }
     .filter-tabs { display: flex; flex-wrap: wrap; gap: 8px; flex-grow: 1; }
-    .filter-btn { background-color: var(--dark-gray); color: var(--silver); padding: 8px 18px; border: 1px solid #333; border-radius: 20px; cursor: pointer; transition: all 0.25s ease; font-size: 0.85em; font-family: inherit; font-weight: 500; }
-    .filter-btn:hover, .filter-btn.active { background-color: var(--gold); color: var(--black); border-color: var(--gold); font-weight: 700; box-shadow: 0 0 10px var(--glow-gold); }
+    .filter-btn { background-color: var(--surface-secondary, var(--dark-gray)); color: var(--text-secondary, var(--silver)); padding: 8px 18px; border: 1px solid var(--border-color, #333); border-radius: 20px; cursor: pointer; transition: all 0.25s ease; font-size: 0.85em; font-family: inherit; font-weight: 500; }
+    .filter-btn:hover, .filter-btn.active { background-color: var(--gold); color: var(--accent-contrast, var(--black)); border-color: var(--gold); font-weight: 700; box-shadow: 0 0 10px var(--glow-gold); }
 
-    .status-filter-btn { background-color: var(--dark-gray); color: var(--silver); padding: 8px 16px; border: 1px solid #333; border-radius: 20px; cursor: pointer; transition: all 0.25s ease; font-size: 0.85em; font-family: inherit; display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
-    .status-filter-btn:hover { border-color: var(--gold); color: var(--white); }
-    .status-filter-btn.active { background-color: var(--gold); color: var(--black); border-color: var(--gold); font-weight: 700; box-shadow: 0 0 10px var(--glow-gold); }
+    .status-filter-btn { background-color: var(--surface-secondary, var(--dark-gray)); color: var(--text-secondary, var(--silver)); padding: 8px 16px; border: 1px solid var(--border-color, #333); border-radius: 20px; cursor: pointer; transition: all 0.25s ease; font-size: 0.85em; font-family: inherit; display: inline-flex; align-items: center; gap: 6px; font-weight: 500; }
+    .status-filter-btn:hover { border-color: var(--gold); color: var(--text-primary, var(--white)); }
+    .status-filter-btn.active { background-color: var(--gold); color: var(--accent-contrast, var(--black)); border-color: var(--gold); font-weight: 700; box-shadow: 0 0 10px var(--glow-gold); }
     .status-count-badge { font-size: 0.8em; padding: 2px 7px; border-radius: 10px; background: rgba(0,0,0,0.3); font-weight: 700; }
-    .status-filter-btn.active .status-count-badge { background: rgba(0,0,0,0.25); color: var(--black); }
+    .status-filter-btn.active .status-count-badge { background: rgba(0,0,0,0.2); color: inherit; }
 
     .uploads-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 25px; }
-    .upload-item { background-color: var(--dark-gray); border-radius: 15px; overflow: hidden; display: flex; flex-direction: column; border: 1px solid #333; transition: transform 0.3s ease, box-shadow 0.3s ease; }
-    .upload-item:hover { transform: translateY(-5px); border-color: var(--gold); box-shadow: 0 10px 25px rgba(255, 215, 0, 0.15); }
+    .upload-item { background-color: var(--surface, var(--dark-gray)); border-radius: 15px; overflow: hidden; display: flex; flex-direction: column; border: 1px solid var(--border-color, #333); transition: transform 0.3s ease, box-shadow 0.3s ease; }
+    .upload-item:hover { transform: translateY(-5px); border-color: var(--gold); box-shadow: 0 10px 25px var(--glow-gold, rgba(255, 215, 0, 0.15)); }
 
-    .mod-card-image { width: 100%; height: 160px; background-color: #1a1a1a; display: flex; align-items: center; justify-content: center; padding: 15px; border-bottom: 1px solid #222; position: relative; }
+    .mod-card-image { width: 100%; height: 160px; background-color: var(--surface-secondary, #1a1a1a); display: flex; align-items: center; justify-content: center; padding: 15px; border-bottom: 1px solid var(--border-color, #222); position: relative; }
     .mod-card-image img { max-width: 100%; max-height: 100%; object-fit: contain; filter: drop-shadow(0 4px 6px rgba(0,0,0,0.4)); }
 
     .status-badge-top { position: absolute; top: 10px; left: 10px; padding: 5px 12px; border-radius: 20px; font-size: 0.75em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; z-index: 2; }
@@ -64,12 +64,12 @@
     }
 
     .mod-card-content { padding: 20px; display: flex; flex-direction: column; flex-grow: 1; }
-    .mod-card-content h3 { font-size: 1.4em; margin-bottom: 15px; color: var(--white); word-break: break-word; }
+    .mod-card-content h3 { font-size: 1.4em; margin-bottom: 15px; color: var(--text-primary, var(--white)); word-break: break-word; }
 
-    .item-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 15px 10px; margin-bottom: 20px; background: #111; padding: 15px; border-radius: 8px; border: 1px solid #222; }
+    .item-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 15px 10px; margin-bottom: 20px; background: var(--surface-secondary, #111); padding: 15px; border-radius: 8px; border: 1px solid var(--border-color, #222); }
     .stat-row { display: flex; flex-direction: column; }
-    .stat-label { color: var(--silver); font-size: 0.8em; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 3px; }
-    .stat-value { color: var(--white); font-weight: 600; font-size: 1em; }
+    .stat-label { color: var(--text-secondary, var(--silver)); font-size: 0.8em; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 3px; }
+    .stat-value { color: var(--text-primary, var(--white)); font-weight: 600; font-size: 1em; }
     .stat-value.gold { color: var(--gold); }
     .stat-value.green { color: var(--green); }
     .stat-value.stat-na {
@@ -271,8 +271,21 @@
             <% } %>
         </div>
 
-        <!-- DUAL-AXIS FILTERS: PLATFORM & STATUS -->
+        <!-- DUAL-AXIS FILTERS: SEARCH + PLATFORM + STATUS -->
         <div class="filter-section">
+            <div class="filter-row" style="gap: 10px;">
+                <div style="flex: 1 1 240px; display: flex; align-items: center; gap: 10px; background: var(--surface, var(--dark-gray)); border: 1px solid var(--border-color, #333); border-radius: 10px; padding: 9px 14px;">
+                    <i class="fas fa-search" style="color: var(--gold);"></i>
+                    <input type="text" id="myUploadsSearchInput" placeholder="Search your mods by name, version, or tag..." style="width: 100%; background: transparent; border: none; outline: none; color: var(--white); font-size: 0.94rem; font-family: inherit;">
+                </div>
+                <div style="min-width: 175px;">
+                    <select id="myUploadsSortSelect" class="gpl-select" aria-label="Sort your uploads">
+                        <option value="default">Newest First</option>
+                        <option value="downloads">Most Downloads</option>
+                        <option value="name">Name (A-Z)</option>
+                    </select>
+                </div>
+            </div>
             <div class="filter-row">
                 <span class="filter-row-label"><i class="fas fa-layer-group" style="color: var(--gold);"></i> Platform:</span>
                 <div class="filter-tabs" id="platformFilterTabs">
@@ -386,7 +399,7 @@
         <div class="uploads-list">
             <% if(uploads && uploads.length > 0) { %>
                 <% uploads.forEach(file => { %>
-                    <div class="upload-item" data-category="<%= file.category %>" data-status="<%= file.status %>">
+                    <div class="upload-item" data-category="<%= file.category %>" data-status="<%= file.status %>" data-name="<%= (file.name || '').toLowerCase() %> <%= (file.version || '').toLowerCase() %>" data-downloads="<%= Number(file.downloads || 0) %>">
                         
                         <div class="mod-card-image">
                             <!-- Absolute Status Badge -->
@@ -479,12 +492,24 @@
                                         </a>
                                     <% } %>
                                     <% if (file.status === 'live') { %>
+                                        <%
+                                            const updCat = String(file.category || '').toLowerCase();
+                                            const platformUpdateText = updCat === 'android' ? 'Update APK'
+                                                : (updCat === 'ios-jailed' ? 'Update IPA'
+                                                : (updCat === 'ios-jailbroken' ? 'Update DEB'
+                                                : (updCat === 'wordpress' ? 'Update WP ZIP'
+                                                : (updCat === 'windows' ? 'Update App' : 'Update File'))));
+                                        %>
                                         <a href="/mods/<%= file._id %>" class="action-btn btn-view">
                                             <i class="fas fa-eye"></i> View
                                         </a>
-                                        <!-- ✅ FIX: Restored the Add New Version (Update) Button -->
                                         <a href="/mods/<%= file._id %>/add-version" class="action-btn btn-draft">
-                                            <i class="fas fa-arrow-up"></i> Update Mod
+                                            <i class="fas fa-arrow-up"></i> <%= platformUpdateText %>
+                                        </a>
+                                    <% } %>
+                                    <% if (file.category === 'ios-jailbroken' && file.status !== 'processing') { %>
+                                        <a href="/mods/<%= file._id %>/deb-builds" class="action-btn btn-secondary" style="border-color: #ff9800; color: #ff9800;">
+                                            <i class="fas fa-microchip"></i> DEB Builds
                                         </a>
                                     <% } %>
                                     
@@ -598,16 +623,21 @@
 
         let selectedPlatform = 'all';
         let selectedStatus = 'all';
+        const searchModsInput = document.getElementById('myUploadsSearchInput');
+        const sortModsSelect = document.getElementById('myUploadsSortSelect');
 
         function applyCombinedFilters() {
+            const q = (searchModsInput && searchModsInput.value ? searchModsInput.value : '').trim().toLowerCase();
             let visibleRegularCount = 0;
             let visibleDmcaCount = 0;
 
             uploadItems.forEach(item => {
                 const itemPlatform = item.dataset.category || '';
                 const itemStatus = item.dataset.status || '';
+                const itemSearchText = ((item.dataset.name || '') + ' ' + item.textContent).toLowerCase();
 
                 const platformMatch = (selectedPlatform === 'all' || itemPlatform === selectedPlatform);
+                const searchMatch = (!q || itemSearchText.includes(q));
                 
                 let statusMatch = false;
                 if (selectedStatus === 'all') {
@@ -624,7 +654,7 @@
                     statusMatch = false; // DMCA items are in dmcaSection
                 }
 
-                if (platformMatch && statusMatch) {
+                if (platformMatch && statusMatch && searchMatch) {
                     item.style.display = 'flex';
                     visibleRegularCount++;
                 } else {
@@ -635,10 +665,12 @@
             // Handle DMCA Section
             dmcaCards.forEach(card => {
                 const cardPlatform = card.dataset.category || '';
+                const cardText = card.textContent.toLowerCase();
                 const platformMatch = (selectedPlatform === 'all' || cardPlatform === selectedPlatform);
                 const statusMatch = (selectedStatus === 'all' || selectedStatus === 'dmca');
+                const searchMatch = (!q || cardText.includes(q));
 
-                if (platformMatch && statusMatch) {
+                if (platformMatch && statusMatch && searchMatch) {
                     card.style.display = 'flex';
                     visibleDmcaCount++;
                 } else {
@@ -658,6 +690,22 @@
             if (noUploadsBanner) {
                 noUploadsBanner.style.display = totalVisible === 0 ? 'block' : 'none';
             }
+        }
+
+        if (searchModsInput) searchModsInput.addEventListener('input', applyCombinedFilters);
+        if (sortModsSelect) {
+            sortModsSelect.addEventListener('change', () => {
+                const list = document.querySelector('.uploads-list');
+                if (!list) return;
+                const cards = Array.from(list.querySelectorAll('.upload-item'));
+                const mode = sortModsSelect.value;
+                cards.sort((a, b) => {
+                    if (mode === 'downloads') return (Number(b.dataset.downloads || 0) - Number(a.dataset.downloads || 0));
+                    if (mode === 'name') return (a.dataset.name || '').localeCompare(b.dataset.name || '');
+                    return 0;
+                });
+                cards.forEach(c => list.appendChild(c));
+            });
         }
 
         platformButtons.forEach(button => {
@@ -682,6 +730,7 @@
             resetFiltersBtn.addEventListener('click', () => {
                 selectedPlatform = 'all';
                 selectedStatus = 'all';
+                if (searchModsInput) searchModsInput.value = '';
                 platformButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.category === 'all'));
                 statusButtons.forEach(btn => btn.classList.toggle('active', btn.dataset.status === 'all'));
                 applyCombinedFilters();

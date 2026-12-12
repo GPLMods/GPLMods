@@ -256,6 +256,18 @@ const UserSchema = new Schema({
         adminMessages: { type: Boolean, default: true },
         soundEnabled: { type: Boolean, default: true }
     },
+    readAnnouncementIds: [{
+        type: Schema.Types.ObjectId,
+        ref: 'Announcement'
+    }],
+    lastVisitedFollowingAt: {
+        type: Date,
+        default: null
+    },
+    lastVisitedClubsAt: {
+        type: Date,
+        default: null
+    },
     trackedCreators: [{
         creator: {
             type: Schema.Types.ObjectId,
@@ -299,6 +311,12 @@ const UserSchema = new Schema({
     }],
     deletionOtp: { type: String },
     deletionOtpExpires: { type: Date },
+    lastVerificationEmailSentAt: { type: Date },
+    autoVerifyRetrySent: { type: Boolean, default: false },
+    lastDeletionEmailSentAt: { type: Date },
+    lastPasswordResetEmailSentAt: { type: Date },
+    last2faEmailSentAt: { type: Date },
+    lastEmailSentAt: { type: Date },
 
     twoFactorEnabled: { type: Boolean, default: false },
     twoFactorMethod: { 

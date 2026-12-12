@@ -417,8 +417,19 @@
         }
         
         .health-header h1 {
-            font-size: clamp(1.22rem, 5.2vw, 1.55rem);
+            font-size: clamp(1.12rem, 4.4vw, 1.48rem);
             gap: 6px 8px;
+        }
+        .diag-brand-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .diag-heading-text {
+            min-width: 0;
+            overflow-wrap: anywhere;
+            word-break: break-word;
         }
 
         .admin-status-shortcuts {
@@ -451,8 +462,8 @@
         <div class="health-header">
             <div class="health-header-left">
                 <h1>
-                    <span class="logo-gold-glow">GPL</span> <span class="logo-silver-glow">Mods</span>
-                    <i class="fas fa-server" style="color: var(--gold); font-size: 0.9em;"></i> System Diagnostics
+                    <span class="diag-brand-group"><span class="logo-gold-glow">GPL</span> <span class="logo-silver-glow">Mods</span> <i class="fas fa-server" style="color: var(--gold); font-size: 0.9em;"></i></span>
+                    <span class="diag-heading-text">System Diagnostics</span>
                 </h1>
                 <div class="admin-status-shortcuts">
                     <a href="/admin" class="btn-stat-pill"><i class="fas fa-sliders-h"></i> AdminJS</a>

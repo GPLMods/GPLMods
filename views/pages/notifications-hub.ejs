@@ -148,7 +148,42 @@
     }
     .btn-gold:hover {
         transform: translateY(-2px);
-        box-shadow: 0 4px 15px rgba(255, 215, 0, 0.3);
+        box-shadow: 0 4px 15px var(--glow-gold, rgba(255, 215, 0, 0.3));
+    }
+    .notif-hub-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-bottom: 22px;
+        align-items: center;
+    }
+    .notif-hub-search {
+        flex: 1 1 240px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        background: var(--surface, var(--dark-gray));
+        border: 1px solid var(--border-color, #333);
+        border-radius: 10px;
+        padding: 10px 14px;
+    }
+    .notif-hub-search i { color: var(--gold); }
+    .notif-hub-search input {
+        width: 100%;
+        background: transparent;
+        border: none;
+        outline: none;
+        color: var(--white);
+        font-size: 0.94rem;
+        font-family: inherit;
+    }
+    .cat-badge.is-dot {
+        width: 14px;
+        height: 14px;
+        min-width: 14px;
+        padding: 0;
+        font-size: 0;
+        border-radius: 50%;
     }
 </style>
 
@@ -175,13 +210,29 @@
             </div>
         </div>
 
+        <!-- Hub Search & Filter Bar -->
+        <div class="notif-hub-toolbar">
+            <div class="notif-hub-search">
+                <i class="fas fa-search"></i>
+                <input type="text" id="hubSearchInput" placeholder="Search notifications, updates, announcements, or alerts..." autocomplete="off">
+            </div>
+            <div style="min-width: 195px;">
+                <select id="hubCategoryFilter" class="gpl-select" aria-label="Filter notification categories">
+                    <option value="all">All Notifications</option>
+                    <option value="unread">Unread Only</option>
+                    <option value="site-mods">Site &amp; Mod Updates</option>
+                    <option value="personal-clubs">Personal &amp; Clubs</option>
+                </select>
+            </div>
+        </div>
+
         <!-- ALL CARDS MUST BE INSIDE THIS DIV -->
         <div class="notification-categories">
             
-            <!-- ✅ FIX: Logged-in Users Only -->
+            <!-- Logged-in Users Only -->
             <% if (user) { %>
                 <!-- Category 1: Admin Responses (Personal) -->
-                <a href="/notifications/admin-messages" class="category-card">
+                <a href="/notifications/admin-messages" class="category-card" id="admin-msgs-card" data-group="personal-clubs" data-search="admin responses direct messages warnings support ticket replies">
                     <div class="category-info">
                         <div class="category-icon" style="background: transparent; border: none;">
                             <lottie-player src="<%= cdnUrl %>/animations/massage.json" background="transparent" speed="1" style="width: 80px; height: 80px; transform: scale(1.5);" loop autoplay></lottie-player>
@@ -193,7 +244,7 @@
                     </div>
                     
                     <% if (typeof unreadPersonalCount !== 'undefined' && unreadPersonalCount > 0) { %>
-                        <div class="cat-badge">
+                        <div class="cat-badge" id="personal-badge">
                             <%= unreadPersonalCount > 9 ? '9+' : unreadPersonalCount %> New
                         </div>
                     <% } else { %>
@@ -203,7 +254,7 @@
             <% } %>
 
             <!-- Category 2: Site Updates (Global - Visible to Everyone) -->
-            <a href="/notifications/site-updates" class="category-card" id="site-updates-card" data-total-updates="<%= typeof recentAnnouncementsCount !== 'undefined' ? recentAnnouncementsCount : 0 %>">
+            <a href="/notifications/site-updates" class="category-card" id="site-updates-card" data-group="site-mods" data-search="site updates global announcements features patch notes" data-total-updates="<%= typeof recentAnnouncementsCount !== 'undefined' ? recentAnnouncementsCount : 0 %>">
                 <div class="category-info">
                     <div class="category-icon" style="background: transparent; border: none;">
                         <lottie-player src="<%= cdnUrl %>/animations/update.json" background="transparent" speed="1" style="width: 80px; height: 80px; transform: scale(1.5);" loop autoplay></lottie-player>
@@ -218,7 +269,7 @@
             </a>
 
             <!-- Category 3: New Uploads (24h - Visible to Everyone) -->
-            <a href="/notifications/new-uploads" class="category-card" id="new-uploads-card">
+            <a href="/notifications/new-uploads" class="category-card" id="new-uploads-card" data-group="site-mods" data-search="new uploads 24h fresh mods added platform today">
                 <div class="category-info">
                     <div class="category-icon" style="background: transparent; border: none;">
                         <lottie-player src="<%= cdnUrl %>/animations/upload.json" background="transparent" speed="1" style="width: 80px; height: 80px; transform: scale(1.5);" loop autoplay></lottie-player>
@@ -233,7 +284,7 @@
             </a>
 
             <!-- Category 4: New Updates (24h - Visible to Everyone) -->
-            <a href="/notifications/new-updates" class="category-card" id="new-updates-card">
+            <a href="/notifications/new-updates" class="category-card" id="new-updates-card" data-group="site-mods" data-search="recent updates 24h existing mods updated today">
                 <div class="category-info">
                     <div class="category-icon" style="background: transparent; border: none;">
                         <lottie-player src="<%= cdnUrl %>/animations/sync.json" background="transparent" speed="1" style="width: 80px; height: 80px; transform: scale(1.5);" loop autoplay></lottie-player>
@@ -247,10 +298,10 @@
                 <i class="fas fa-chevron-right card-arrow" id="mods-update-arrow"></i>
             </a>
 
-            <!-- ✅ FIX: Logged-in Users Only -->
+            <!-- Logged-in Users Only -->
             <% if (user) { %>
                 <!-- Category 5: Following Feed -->
-                 <a href="/notifications/following" class="category-card" id="following-card">
+                 <a href="/notifications/following" class="category-card" id="following-card" data-group="personal-clubs" data-search="following updates creators members follow">
                     <div class="category-info">
                         <div class="category-icon" style="background: transparent; border: none;">
                             <lottie-player src="<%= cdnUrl %>/animations/group.json" background="transparent" speed="1" style="width: 80px; height: 80px; transform: scale(1.5);" loop autoplay></lottie-player>
@@ -265,9 +316,9 @@
                 </a>
 
                 <!-- Category 6: Clubs & Community Alerts -->
-                <a href="/notifications/clubs" class="category-card" id="clubs-notifs-card">
+                <a href="/notifications/clubs" class="category-card" id="clubs-notifs-card" data-group="personal-clubs" data-search="clubs community alerts join requests invites announcements">
                     <div class="category-info">
-                        <div class="category-icon" style="background: rgba(255, 215, 0, 0.15); border: 2px solid var(--gold); color: var(--gold); display: flex; align-items: center; justify-content: center;">
+                        <div class="category-icon" style="background: var(--glow-gold, rgba(255, 215, 0, 0.15)); border: 2px solid var(--gold); color: var(--gold); display: flex; align-items: center; justify-content: center;">
                             <i class="fas fa-users" style="font-size: 1.5rem;"></i>
                         </div>
                         <div class="category-text">
@@ -276,7 +327,7 @@
                         </div>
                     </div>
                     <% if (typeof clubNotificationsCount !== 'undefined' && clubNotificationsCount > 0) { %>
-                        <div class="cat-badge">
+                        <div class="cat-badge" id="clubs-badge">
                             <%= clubNotificationsCount > 9 ? '9+' : clubNotificationsCount %> New
                         </div>
                     <% } else { %>
@@ -286,35 +337,51 @@
             <% } %>
 
         </div> <!-- Closes .notification-categories -->
+        <div id="hubNoFilterResults" style="display:none; text-align:center; padding: 30px; color: var(--silver); background: var(--surface, var(--dark-gray)); border: 1px dashed var(--border-color, #444); border-radius: 12px; margin-top: 14px;">
+            No notification categories match your current filter.
+        </div>
     </div> <!-- Closes .hub-container -->
 </main>
 
 <script>
     (function() {
         const currentUserId = '<%= user ? user._id : 'guest' %>';
+        const isGuest = <%= user ? 'false' : 'true' %>;
         const storagePrefix = `gplmods_notifications_${currentUserId}_`;
 
-        function setupBadge(cardId, badgeId, arrowId, localStorageKey, currentCount) {
+        function setupBadge(cardId, badgeId, arrowId, localStorageKey, currentCount, opts = {}) {
             const card = document.getElementById(cardId);
             const badge = document.getElementById(badgeId);
             const arrow = document.getElementById(arrowId);
-            
+
             if (card && badge) {
-                const lastSeen = parseInt(localStorage.getItem(storagePrefix + localStorageKey) || '0', 10);
+                const useLocalStorageSeen = opts.useLocalStorageSeen !== false;
+                const lastSeen = useLocalStorageSeen
+                    ? parseInt(localStorage.getItem(storagePrefix + localStorageKey) || '0', 10)
+                    : 0;
                 const unread = Math.max(0, currentCount - lastSeen);
-                
+
+                badge.classList.remove('is-dot');
                 if (unread > 0) {
                     badge.textContent = (unread > 9 ? '9+' : unread) + ' New';
                     badge.style.display = 'flex';
+                    card.dataset.unreadCount = String(unread);
+                    if (arrow) arrow.style.display = 'none';
+                } else if (opts.showDot) {
+                    badge.textContent = '';
+                    badge.classList.add('is-dot');
+                    badge.style.display = 'flex';
+                    card.dataset.unreadCount = '1';
                     if (arrow) arrow.style.display = 'none';
                 } else {
                     badge.style.display = 'none';
+                    card.dataset.unreadCount = '0';
                     if (arrow) arrow.style.display = '';
                 }
-                
-                if (!card._hasBoundClick) {
+
+                if (useLocalStorageSeen && !card._hasBoundClick) {
                     card.addEventListener('click', () => {
-                        localStorage.setItem(storagePrefix + localStorageKey, currentCount.toString());
+                        localStorage.setItem(storagePrefix + localStorageKey, String(currentCount));
                         if (typeof window.refreshNotificationBadge === 'function') {
                             window.refreshNotificationBadge();
                         }
@@ -326,20 +393,58 @@
 
         function refreshHubBadges() {
             const totalUpdates = <%= typeof recentAnnouncementsCount !== 'undefined' ? recentAnnouncementsCount : 0 %>;
+            const serverSiteDot = <%= (typeof siteUpdatesDot !== 'undefined' && siteUpdatesDot) ? 'true' : 'false' %>;
+            const latestAnnId = '<%= typeof latestAnnouncementId !== 'undefined' ? latestAnnouncementId : '' %>';
+            const guestCheckedLatest = localStorage.getItem('gplmods_guest_latest_ann_id') || '';
+            const showSiteDot = Boolean(isGuest && totalUpdates === 0 && serverSiteDot && (!latestAnnId || guestCheckedLatest !== latestAnnId));
+
             const totalUploads = <%= typeof newUploadsCount !== 'undefined' ? newUploadsCount : 0 %>;
             const totalModsUpdates = <%= typeof newUpdatesCount !== 'undefined' ? newUpdatesCount : 0 %>;
             const totalFollowing = <%= typeof followingCount !== 'undefined' ? followingCount : 0 %>;
 
-            setupBadge('site-updates-card', 'global-badge', 'global-arrow', 'lastSeenUpdates', totalUpdates);
-            setupBadge('new-uploads-card', 'uploads-badge', 'uploads-arrow', 'lastSeenUploads', totalUploads);
-            setupBadge('new-updates-card', 'mods-update-badge', 'mods-update-arrow', 'lastSeenModsUpd', totalModsUpdates);
-            
+            // Registered users must read individual Site Updates (not auto-cleared by visiting), Following/Clubs use server timestamps
+            setupBadge('site-updates-card', 'global-badge', 'global-arrow', 'lastSeenUpdates', totalUpdates, {
+                useLocalStorageSeen: isGuest,
+                showDot: showSiteDot
+            });
+            setupBadge('new-uploads-card', 'uploads-badge', 'uploads-arrow', 'lastSeenUploads', totalUploads, { useLocalStorageSeen: true });
+            setupBadge('new-updates-card', 'mods-update-badge', 'mods-update-arrow', 'lastSeenModsUpd', totalModsUpdates, { useLocalStorageSeen: true });
+
             if (document.getElementById('following-card')) {
-                setupBadge('following-card', 'following-badge', 'following-arrow', 'lastSeenFollowing', totalFollowing);
+                setupBadge('following-card', 'following-badge', 'following-arrow', 'lastSeenFollowing', totalFollowing, { useLocalStorageSeen: false });
             }
+            const adminCard = document.getElementById('admin-msgs-card');
+            if (adminCard) adminCard.dataset.unreadCount = '<%= typeof unreadPersonalCount !== 'undefined' ? unreadPersonalCount : 0 %>';
+            const clubCard = document.getElementById('clubs-notifs-card');
+            if (clubCard) clubCard.dataset.unreadCount = '<%= typeof clubNotificationsCount !== 'undefined' ? clubNotificationsCount : 0 %>';
         }
 
-        document.addEventListener('DOMContentLoaded', refreshHubBadges);
+        function filterHubCards() {
+            const q = (document.getElementById('hubSearchInput')?.value || '').trim().toLowerCase();
+            const cat = document.getElementById('hubCategoryFilter')?.value || 'all';
+            const cards = document.querySelectorAll('.notification-categories .category-card');
+            let visible = 0;
+            cards.forEach(c => {
+                const hay = ((c.dataset.search || '') + ' ' + c.textContent).toLowerCase();
+                const grp = c.dataset.group || '';
+                const unreadCnt = parseInt(c.dataset.unreadCount || '0', 10);
+                const matchesSearch = !q || hay.includes(q);
+                const matchesCat = cat === 'all' || (cat === 'unread' && unreadCnt > 0) || grp === cat;
+                const show = matchesSearch && matchesCat;
+                c.style.display = show ? 'flex' : 'none';
+                if (show) visible++;
+            });
+            const emptyBox = document.getElementById('hubNoFilterResults');
+            if (emptyBox) emptyBox.style.display = visible === 0 ? 'block' : 'none';
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            refreshHubBadges();
+            const sInput = document.getElementById('hubSearchInput');
+            const cSel = document.getElementById('hubCategoryFilter');
+            if (sInput) sInput.addEventListener('input', filterHubCards);
+            if (cSel) cSel.addEventListener('change', filterHubCards);
+        });
         window.addEventListener('pageshow', refreshHubBadges);
         window.addEventListener('focus', refreshHubBadges);
     })();

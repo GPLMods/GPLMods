@@ -19,10 +19,10 @@
 
         .platform-section {
             margin-bottom: 50px;
-            background: var(--dark-gray);
+            background: var(--surface, var(--dark-gray));
             padding: 30px;
             border-radius: 15px;
-            border: 1px solid #333;
+            border: 1px solid var(--border-color, #333);
             max-width: 100%;
             box-sizing: border-box;
         }
@@ -32,9 +32,9 @@
             align-items: center;
             gap: 15px;
             font-size: 2em;
-            color: var(--white);
+            color: var(--text-primary, var(--white));
             margin-bottom: 20px;
-            border-bottom: 1px solid #444;
+            border-bottom: 1px solid var(--border-color, #444);
             padding-bottom: 15px;
             flex-wrap: wrap;
             word-break: break-word;
@@ -42,13 +42,13 @@
 
         /* Repo Box */
         .repo-box {
-            background: var(--black);
+            background: var(--surface-secondary, var(--black));
             border: 1px solid var(--gold);
             border-radius: 12px;
             padding: 25px;
             margin-bottom: 30px;
             text-align: center;
-            box-shadow: 0 5px 20px rgba(255, 215, 0, 0.05);
+            box-shadow: 0 5px 20px var(--glow-gold, rgba(255, 215, 0, 0.08));
             max-width: 100%;
             box-sizing: border-box;
         }
@@ -72,9 +72,9 @@
 
         .repo-url-display {
             display: inline-block;
-            background: #111;
-            border: 1px dashed #555;
-            color: var(--silver);
+            background: var(--surface-secondary, #111);
+            border: 1px dashed var(--border-color, #555);
+            color: var(--text-primary, var(--silver));
             padding: 10px 20px;
             border-radius: 8px;
             font-family: monospace;
@@ -98,9 +98,9 @@
             align-items: center;
             justify-content: center;
             gap: 10px;
-            background: #1a1a1a;
-            color: var(--silver);
-            border: 1px solid #444;
+            background: var(--surface-secondary, #1a1a1a);
+            color: var(--text-primary, var(--silver));
+            border: 1px solid var(--border-color, #444);
             padding: 12px 15px;
             border-radius: 8px;
             text-decoration: none;
@@ -111,7 +111,7 @@
 
         .repo-btn:hover {
             background: var(--gold);
-            color: var(--black);
+            color: var(--accent-contrast, var(--black));
             border-color: var(--gold);
             transform: translateY(-3px);
             box-shadow: 0 5px 15px var(--glow-gold);
